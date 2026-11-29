@@ -97,7 +97,7 @@ public class MigrationChainTests : IDisposable
         Assert.Contains(constraints, sql => sql.Contains("CK_Transactions_FinishedPrice_NonNegative", StringComparison.Ordinal));
 
         var connectors = _context.Database
-            .SqlQueryRaw<ConnectorRow>("SELECT Id, Name FROM "Connectors" ORDER BY Id")
+            .SqlQueryRaw<ConnectorRow>("SELECT Id, Name FROM \"Connectors\" ORDER BY Id")
             .AsEnumerable()
             .Select(row => (row.Id, row.Name))
             .ToList();
@@ -191,15 +191,15 @@ public class MigrationChainTests : IDisposable
         _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
 
         var cableConnectors = _context.Database
-            .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM "Cables"")
+            .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM \"Cables\"")
             .Single();
         Assert.Equal(0, cableConnectors.Connector1);
         Assert.Equal(2, cableConnectors.Connector2);
-        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM "Products"").Single());
-        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM "Cables"").Single());
+        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM \"Products\"").Single());
+        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM \"Cables\"").Single());
 
         var connectors = _context.Database
-            .SqlQueryRaw<ConnectorRow>("SELECT Id, Name FROM "Connectors" ORDER BY Id")
+            .SqlQueryRaw<ConnectorRow>("SELECT Id, Name FROM \"Connectors\" ORDER BY Id")
             .AsEnumerable()
             .Select(row => (row.Id, row.Name))
             .ToList();
@@ -213,7 +213,7 @@ public class MigrationChainTests : IDisposable
         Assert.Equal(0, tableCount);
 
         var restoredCableConnectors = _context.Database
-            .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM "Cables"")
+            .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM \"Cables\"")
             .Single();
         Assert.Equal(0, restoredCableConnectors.Connector1);
         Assert.Equal(2, restoredCableConnectors.Connector2);
