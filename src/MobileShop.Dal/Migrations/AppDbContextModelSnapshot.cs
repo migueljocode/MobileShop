@@ -282,6 +282,34 @@ namespace MobileShop.Dal.Migrations
                     b.ToTable("Colors");
                 });
 
+            modelBuilder.Entity("MobileShop.Models.Entities.Connector", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("TimeStamp")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("IsDeleted = 0");
+
+                    b.ToTable("Connectors");
+                });
+
             modelBuilder.Entity("MobileShop.Models.Entities.Cpu", b =>
                 {
                     b.Property<int>("Id")

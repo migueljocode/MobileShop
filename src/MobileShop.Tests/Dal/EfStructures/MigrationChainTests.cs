@@ -37,7 +37,8 @@ public class MigrationChainTests : IDisposable
                 "20261104100000_AddAppleIdSecurityAnswers",
                 "20261107120000_SeedZoneMobileShopParty",
                 "20261119153500_AddShopProfile",
-                "20261121100000_AddHeadphones"
+                "20261121100000_AddHeadphones",
+                "20261122100000_CreateConnectorsTable"
             },
             migrations);
     }
@@ -94,6 +95,20 @@ public class MigrationChainTests : IDisposable
 
         Assert.Contains(constraints, sql => sql.Contains("CK_Products_Price_NonNegative", StringComparison.Ordinal));
         Assert.Contains(constraints, sql => sql.Contains("CK_Transactions_FinishedPrice_NonNegative", StringComparison.Ordinal));
+
+        var connectors = _context.Database
+            .SqlQueryRaw<ConnectorRow>("SELECT Id, Name FROM "Connectors" ORDER BY Id")
+            .AsEnumerable()
+            .Select(row => (row.Id, row.Name))
+            .ToList();
+        Assert.Equal(ConnectorTestData.All, connectors);
+
+        var connectorIndexSql = _context.Database
+            .SqlQueryRaw<string>(
+                "SELECT sql AS Value FROM sqlite_master WHERE type = 'index' AND name = 'IX_Connectors_Name'")
+            .Single();
+        Assert.Contains("UNIQUE", connectorIndexSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("IsDeleted = 0", connectorIndexSql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -157,6 +172,63 @@ public class MigrationChainTests : IDisposable
         Assert.Empty(_context.Headphones.ToList());
         var applied = _context.Database.GetAppliedMigrations();
         Assert.Contains("20261121100000_AddHeadphones", applied);
+    }
+
+    [Fact]
+    public void Connectors_migration_leaves_stored_data_alone()
+    {
+        _context.GetService<IMigrator>().Migrate("20261121100000_AddHeadphones");
+
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'TestMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Cable', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Test Cable', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 250000, 1, 'cable001', 0);
+            INSERT INTO Cables (Id, ProductId, Connector1, Connector2, Length, Notes, IsDeleted)
+                VALUES (1, 1, 0, 2, 1.5, 'Braided', 0);
+            """);
+
+        _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
+
+        var cableConnectors = _context.Database
+            .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM "Cables"")
+            .Single();
+        Assert.Equal(0, cableConnectors.Connector1);
+        Assert.Equal(2, cableConnectors.Connector2);
+        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM "Products"").Single());
+        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM "Cables"").Single());
+
+        var connectors = _context.Database
+            .SqlQueryRaw<ConnectorRow>("SELECT Id, Name FROM "Connectors" ORDER BY Id")
+            .AsEnumerable()
+            .Select(row => (row.Id, row.Name))
+            .ToList();
+        Assert.Equal(ConnectorTestData.All, connectors);
+
+        _context.GetService<IMigrator>().Migrate("20261121100000_AddHeadphones");
+
+        var tableCount = _context.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name = 'Connectors'")
+            .Single();
+        Assert.Equal(0, tableCount);
+
+        var restoredCableConnectors = _context.Database
+            .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM "Cables"")
+            .Single();
+        Assert.Equal(0, restoredCableConnectors.Connector1);
+        Assert.Equal(2, restoredCableConnectors.Connector2);
+    }
+
+    private sealed class ConnectorRow
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class LegacyCableRow
+    {
+        public int Connector1 { get; set; }
+        public int Connector2 { get; set; }
     }
 
     public void Dispose()

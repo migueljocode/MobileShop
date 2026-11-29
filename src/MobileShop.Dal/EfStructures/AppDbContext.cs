@@ -23,6 +23,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public virtual DbSet<StorageCapacity> StorageCapacities => Set<StorageCapacity>();
     public virtual DbSet<Cpu> Cpus => Set<Cpu>();
     public virtual DbSet<Gpu> Gpus => Set<Gpu>();
+    public virtual DbSet<Connector> Connectors => Set<Connector>();
 
     // product profiles (all 1:1 with Product)
     public virtual DbSet<DeviceSpec> DeviceSpecs => Set<DeviceSpec>();
