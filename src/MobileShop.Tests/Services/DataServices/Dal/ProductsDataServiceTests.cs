@@ -2969,7 +2969,7 @@ public class ProductsDataServiceTests : RepoTestBase
         {
             ProductId = product.Id, Type = "Power Bank", Identifier = product.Barcode, Price = product.Price,
             CapacityMah = 12000, MaxWattage = 30, PortCount = 2,
-            PortTypes = [(int)CableConnector.Hdmi, (int)CableConnector.Lightning], Pd = true
+            PortTypes = [ConnectorTestData.Hdmi, ConnectorTestData.Lightning], Pd = true
         });
         Assert.True(result.Succeeded);
         var updated = await Context.PowerBanks.AsNoTracking().Include(bank => bank.Ports).SingleAsync(bank => bank.ProductId == product.Id);
@@ -2987,12 +2987,61 @@ public class ProductsDataServiceTests : RepoTestBase
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
             ProductId = product.Id, Type = "Power Bank", Identifier = "should-not-save", Price = product.Price + 100,
-            PortCount = 2, PortTypes = [(int)CableConnector.UsbA]
+            PortCount = 2, PortTypes = [ConnectorTestData.UsbA]
         });
         Assert.False(result.Succeeded);
         var unchanged = await Context.Products.AsNoTracking().SingleAsync(item => item.Id == product.Id);
         Assert.Equal(product.Barcode, unchanged.Barcode);
         Assert.Equal(product.Price, unchanged.Price);
+    }
+
+    [Fact]
+    public async Task UpdateProductAsync_power_bank_rejects_invalid_connector_ids_and_preserves_port_order()
+    {
+        var product = TestDataHelpers.CreateProduct(Context);
+        Context.PowerBanks.Add(new PowerBank
+        {
+            ProductId = product.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 2,
+            Ports = [new PowerBankPort { PortNumber = 1, Connector = CableConnector.UsbC }, new PowerBankPort { PortNumber = 2, Connector = CableConnector.UsbA }]
+        });
+        await Context.SaveChangesAsync();
+
+        foreach (var badId in new[] { 0, 10 })
+        {
+            var rejected = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Power Bank",
+                Identifier = product.Barcode,
+                Price = product.Price,
+                CapacityMah = 10000,
+                MaxWattage = 20,
+                PortCount = 2,
+                PortTypes = [ConnectorTestData.UsbC, badId],
+            });
+            Assert.False(rejected.Succeeded);
+            Assert.Equal(nameof(MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel.PortTypes), rejected.ErrorField);
+        }
+
+        var reordered = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
+        {
+            ProductId = product.Id,
+            Type = "Power Bank",
+            Identifier = product.Barcode,
+            Price = product.Price,
+            CapacityMah = 10000,
+            MaxWattage = 20,
+            PortCount = 2,
+            PortTypes = [ConnectorTestData.Jack35, ConnectorTestData.UsbC],
+        });
+        Assert.True(reordered.Succeeded);
+        var updatedPorts = await Context.PowerBankPorts
+            .AsNoTracking()
+            .Where(port => port.PowerBankNavigation.ProductId == product.Id)
+            .OrderBy(port => port.PortNumber)
+            .ToListAsync();
+        Assert.Equal([1, 2], updatedPorts.Select(port => port.PortNumber).ToArray());
+        Assert.Equal([CableConnector.Jack35, CableConnector.UsbC], updatedPorts.Select(port => port.Connector).ToArray());
     }
 
     [Fact]

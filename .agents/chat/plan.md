@@ -296,7 +296,7 @@ public static class LegacyConnector
 - Risk: MEDIUM
 - Confidence: MEDIUM
 
-## [ ] Step 2.5 — Edit form: power-bank ports take Ids
+## ~~[x] Step 2.5 — Edit form: power-bank ports take Ids~~
 - Files: modify 5: `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`.
 - Symbols: `EditProductInputModel.PortTypes` (already `List<int>`), `parsedPortTypes` in `ProductsDataService` (~1203 to 1216, ~1348 to 1356).
 - Current -> Desired: `PortTypes` holds enum values 0 to 8. Afterwards it holds connector Ids 1 to 9.

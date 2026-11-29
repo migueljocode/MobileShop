@@ -1244,10 +1244,10 @@ public class ProductsDataService(
                 return new ServiceResult(false, "Power Bank values must be non-negative and port count must be at least 1.", null, null);
             if (input.PortTypes is null || input.PortTypes.Count == 0 || input.PortTypes.Count != input.PortCount)
                 return new ServiceResult(false, "Add at least one connector and make sure the port count matches the connector rows.", nameof(input.PortTypes), null);
+            var live = await GetConnectorsAsync();
             foreach (var portType in input.PortTypes)
             {
-                var connector = (CableConnector)portType;
-                if (!Enum.IsDefined(connector))
+                if (!IsLiveConnector(live, portType) || !LegacyConnector.TryFromId(portType, out var connector))
                     return new ServiceResult(false, "Select a valid connector for every port.", nameof(input.PortTypes), null);
                 parsedPortTypes.Add(connector);
             }

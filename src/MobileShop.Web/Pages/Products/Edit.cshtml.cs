@@ -225,7 +225,7 @@ public class EditModel(
             // Power Bank-specific
             CapacityMah = product.PowerBankProfile?.CapacityMah,
             MaxWattage = product.PowerBankProfile?.MaxWattage,
-            PortTypes = product.PowerBankProfile?.Ports?.OrderBy(p => p.PortNumber).Select(p => (int)p.Connector).ToList() ?? [],
+            PortTypes = product.PowerBankProfile?.Ports?.OrderBy(p => p.PortNumber).Select(p => LegacyConnector.ToId(p.Connector)).ToList() ?? [],
             // Portable Storage-specific
             StorageKind = product.PortableStorageProfile?.Kind,
             StorageCapacityId = product.PortableStorageProfile?.StorageCapacityId,

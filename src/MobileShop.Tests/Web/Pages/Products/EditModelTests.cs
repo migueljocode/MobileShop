@@ -154,7 +154,7 @@ public class EditModelTests : RepoTestBase
                 break;
             case "Power Bank":
                 Assert.Equal(1, page.Product.PortCount);
-                Assert.Equal([(int)CableConnector.UsbC], page.Product.PortTypes);
+                Assert.Equal([ConnectorTestData.UsbC], page.Product.PortTypes);
                 break;
             case "Portable Storage":
                 Assert.Equal(StorageKind.UsbFlash, page.Product.StorageKind);
@@ -221,7 +221,7 @@ public class EditModelTests : RepoTestBase
                 input.CapacityMah = 10000;
                 input.MaxWattage = 20;
                 input.PortCount = 1;
-                input.PortTypes = [(int)CableConnector.UsbC];
+                input.PortTypes = [ConnectorTestData.UsbC];
                 input.Pd = true;
                 break;
             case "Portable Storage":

@@ -362,7 +362,7 @@
                 {
                     <div class="col-md-6" data-port-row><label class="form-label" data-port-label for="Product_PortTypes_@index">Port @(index + 1) connector</label><div class="input-group">
                         <select name="Product.PortTypes" id="Product_PortTypes_@index" class="form-select" data-port-select required><option value="">-- Select connector --</option>
-                            @foreach (var connector in Enum.GetValues<MobileShop.Models.Enums.CableConnector>()) { <option value="@((int)connector)" selected="@(index < Model.Product.PortTypes.Count && Model.Product.PortTypes[index] == (int)connector)">@connector</option> }
+                            @foreach (var connector in Model.Connectors) { <option value="@connector.Id" selected="@(index < Model.Product.PortTypes.Count && Model.Product.PortTypes[index] == connector.Id)">@connector.Name</option> }
                         </select><button type="button" class="btn btn-outline-secondary" data-remove-port>Remove</button>
                     </div></div>
                 }
@@ -372,7 +372,7 @@
         <div class="col-md-12"><label asp-for="Product.Notes" class="form-label">Notes</label><textarea asp-for="Product.Notes" class="form-control" rows="3"></textarea></div>
     </div></div>
     <template id="powerBankPortTemplate"><div class="col-md-6" data-port-row><label class="form-label" data-port-label>Port connector</label><div class="input-group">
-        <select class="form-select" name="Product.PortTypes" data-port-select required><option value="">-- Select connector --</option>@foreach (var connector in Enum.GetValues<MobileShop.Models.Enums.CableConnector>()) { <option value="@((int)connector)">@connector</option> }</select>
+        <select class="form-select" name="Product.PortTypes" data-port-select required><option value="">-- Select connector --</option>@foreach (var connector in Model.Connectors) { <option value="@connector.Id">@connector.Name</option> }</select>
         <button type="button" class="btn btn-outline-secondary" data-remove-port>Remove</button>
     </div></div></template>
 }
