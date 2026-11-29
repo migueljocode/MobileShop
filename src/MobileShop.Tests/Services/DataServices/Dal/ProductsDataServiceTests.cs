@@ -2463,7 +2463,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Context.StorageCapacities.Add(capacity);
         Context.SaveChanges();
 
-        var cable = await _service.CreateCablesAsync(new CreateCableInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = cableModel.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbC, Length = 1.5m, Price = 1000, ProfitPercent = 10, Count = 2 });
+        var cable = await _service.CreateCablesAsync(new CreateCableInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = cableModel.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbC, Length = 1.5m, Price = 1000, ProfitPercent = 10, Count = 2 });
         var charger = await _service.CreateChargersAsync(new CreateChargerInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = chargerModel.Id, Wattage = 65, Pd = true, PortCount = 2, Price = 2000, ProfitAmount = 500, Count = 2 });
         var powerBank = await _service.CreatePowerBanksAsync(new CreatePowerBankInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = powerBankModel.Id, CapacityMah = 20000, MaxWattage = 30, PortCount = 2, PortTypes = [CableConnector.UsbC, CableConnector.UsbA], Pd = true, Price = 3000, Count = 2 });
         var storage = await _service.CreatePortableStoragesAsync(new CreatePortableStorageInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = storageModel.Id, StorageKind = StorageKind.Ssd, StorageCapacityId = capacity.Id, Speed = 1000, Price = 4000, Count = 2 });
@@ -2506,7 +2506,7 @@ public class ProductsDataServiceTests : RepoTestBase
         var capacity = new StorageCapacity { Gb = 256 };
         Context.StorageCapacities.Add(capacity);
         Context.SaveChanges();
-        await _service.CreateCablesAsync(new CreateCableInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = cableModel.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.Hdmi, Length = 2, Price = 100 });
+        await _service.CreateCablesAsync(new CreateCableInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = cableModel.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.Hdmi, Length = 2, Price = 100 });
         await _service.CreateChargersAsync(new CreateChargerInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = chargerModel.Id, Wattage = 45, Pd = true, PortCount = 1, Price = 100 });
         await _service.CreatePowerBanksAsync(new CreatePowerBankInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = powerBankModel.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 2, PortTypes = [CableConnector.UsbC, CableConnector.Hdmi], Pd = false, Price = 100 });
         await _service.CreatePortableStoragesAsync(new CreatePortableStorageInputModel { SellerId = 1, ManufacturerId = manufacturer.Id, ModelId = storageModel.Id, StorageKind = StorageKind.UsbFlash, StorageCapacityId = capacity.Id, Speed = 200, Price = 100 });
@@ -2552,6 +2552,66 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.False(result.Succeeded);
         Assert.Equal(nameof(CreatePortableStorageInputModel.StorageCapacityId), result.ErrorField);
         Assert.Empty(Context.Products);
+    }
+
+    [Fact]
+    public async Task CreateCablesAsync_maps_connector_ids_and_rejects_invalid_or_soft_deleted_ids()
+    {
+        SeedCatalog(out _, out _);
+        var manufacturer = new Manufacturer { Name = "CableCo" };
+        var category = new Category { Name = "Cable" };
+        Context.Manufacturers.Add(manufacturer);
+        Context.Categories.Add(category);
+        Context.SaveChanges();
+        var model = new Model { ManufacturerId = manufacturer.Id, CategoryId = category.Id, Name = "USB-C to Lightning" };
+        Context.Models.Add(model);
+        var softDeleted = await Context.Connectors.SingleAsync(item => item.Id == ConnectorTestData.UsbB);
+        softDeleted.IsDeleted = true;
+        Context.SaveChanges();
+
+        var valid = await _service.CreateCablesAsync(new CreateCableInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = manufacturer.Id,
+            ModelId = model.Id,
+            Connector1Id = ConnectorTestData.UsbC,
+            Connector2Id = ConnectorTestData.Lightning,
+            Length = 1.2m,
+            Price = 100
+        });
+        Assert.True(valid.Succeeded);
+        var cable = await Context.Cables.SingleAsync();
+        Assert.Equal(CableConnector.UsbC, cable.Connector1);
+        Assert.Equal(CableConnector.Lightning, cable.Connector2);
+
+        foreach (var badId in new[] { 0, 10, ConnectorTestData.UsbB })
+        {
+            var bad1 = await _service.CreateCablesAsync(new CreateCableInputModel
+            {
+                SellerId = 1,
+                ManufacturerId = manufacturer.Id,
+                ModelId = model.Id,
+                Connector1Id = badId,
+                Connector2Id = ConnectorTestData.UsbC,
+                Length = 1m,
+                Price = 100
+            });
+            Assert.False(bad1.Succeeded);
+            Assert.Equal(nameof(CreateCableInputModel.Connector1Id), bad1.ErrorField);
+
+            var bad2 = await _service.CreateCablesAsync(new CreateCableInputModel
+            {
+                SellerId = 1,
+                ManufacturerId = manufacturer.Id,
+                ModelId = model.Id,
+                Connector1Id = ConnectorTestData.UsbC,
+                Connector2Id = badId,
+                Length = 1m,
+                Price = 100
+            });
+            Assert.False(bad2.Succeeded);
+            Assert.Equal(nameof(CreateCableInputModel.Connector2Id), bad2.ErrorField);
+        }
     }
 
     // ── UpdateProductAsync ───────────────────────────────

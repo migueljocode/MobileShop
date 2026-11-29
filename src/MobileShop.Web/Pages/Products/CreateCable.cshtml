@@ -28,8 +28,8 @@
 <div class="form-section col-12">
     <h2 class="form-section__title">Cable details</h2>
     <div class="row g-3">
-        <div class="col-md-3"><label asp-for="Input.Connector1" class="form-label">Connector 1</label><select asp-for="Input.Connector1" asp-items="Html.GetEnumSelectList<MobileShop.Models.Enums.CableConnector>()" class="form-select"></select></div>
-        <div class="col-md-3"><label asp-for="Input.Connector2" class="form-label">Connector 2</label><select asp-for="Input.Connector2" asp-items="Html.GetEnumSelectList<MobileShop.Models.Enums.CableConnector>()" class="form-select"></select></div>
+        <div class="col-md-3"><label asp-for="Input.Connector1Id" class="form-label">Connector 1</label><select asp-for="Input.Connector1Id" asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))" class="form-select"></select></div>
+        <div class="col-md-3"><label asp-for="Input.Connector2Id" class="form-label">Connector 2</label><select asp-for="Input.Connector2Id" asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))" class="form-select"></select></div>
         <div class="col-md-3"><label asp-for="Input.Length" class="form-label">Length</label><input asp-for="Input.Length" class="form-control" type="number" step="0.01" min="0" /></div>
         <div class="col-md-3"><label asp-for="Input.Count" class="form-label">Count</label><input asp-for="Input.Count" class="form-control" min="1" /></div>
     </div>

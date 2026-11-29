@@ -979,9 +979,19 @@ public class ProductsDataService(
         return await CreateDeviceAsync(input.SellerId, input.ManufacturerId, input.ModelId, "Laptop", input.Price, input.ProfitPercent, input.ProfitAmount, input.IsSecondHand, input.TestPeriodDays, input.SecondHandNotes, input.HasGuarantee, input.GuaranteeCorporation, input.GuaranteeExpiry, input.GuaranteeNotes, new Laptop { CpuId = input.CpuId, GpuId = input.GpuId, DisplaySize = input.DisplaySize, Notes = NormalizeNote(input.Notes) });
     }
 
-    public Task<ServiceResult> CreateCablesAsync(CreateCableInputModel input) =>
-        CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "Cable",
-            product => product.CableProfile = new Cable { Connector1 = input.Connector1, Connector2 = input.Connector2, Length = input.Length });
+    private static bool IsLiveConnector(IReadOnlyList<DropdownOptionViewModel> live, int id) => live.Any(option => option.Id == id);
+
+    public async Task<ServiceResult> CreateCablesAsync(CreateCableInputModel input)
+    {
+        var live = await GetConnectorsAsync();
+        if (!IsLiveConnector(live, input.Connector1Id) || !LegacyConnector.TryFromId(input.Connector1Id, out var connector1))
+            return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(CreateCableInputModel.Connector1Id), null);
+        if (!IsLiveConnector(live, input.Connector2Id) || !LegacyConnector.TryFromId(input.Connector2Id, out var connector2))
+            return new ServiceResult(false, "Select a valid connector for Connector 2.", nameof(CreateCableInputModel.Connector2Id), null);
+
+        return await CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "Cable",
+            product => product.CableProfile = new Cable { Connector1 = connector1, Connector2 = connector2, Length = input.Length });
+    }
 
     public Task<ServiceResult> CreateChargersAsync(CreateChargerInputModel input) =>
         CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "Charger",

@@ -6,8 +6,8 @@ public sealed class CreateCableInputModel
     public int SellerId { get; set; }
     [Required] public int ManufacturerId { get; set; }
     [Required] public int ModelId { get; set; }
-    public CableConnector Connector1 { get; set; }
-    public CableConnector Connector2 { get; set; }
+    public int Connector1Id { get; set; }
+    public int Connector2Id { get; set; }
     [Range(0, double.MaxValue)] public decimal Length { get; set; }
     [Range(0, MoneyLimits.MaxRials)] public long Price { get; set; }
     [Range(0, double.MaxValue)] public decimal? ProfitPercent { get; set; }
