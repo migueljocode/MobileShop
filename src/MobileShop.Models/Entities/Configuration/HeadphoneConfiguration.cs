@@ -8,5 +8,10 @@ public class HeadphoneConfiguration : IEntityTypeConfiguration<Headphone>
             .WithOne(product => product.HeadphoneProfile)
             .HasForeignKey<Headphone>(h => h.ProductId)
             .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne(h => h.ConnectorNavigation)
+            .WithMany()
+            .HasForeignKey(h => h.ConnectorId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

@@ -127,7 +127,7 @@
                 <dt class="col-sm-4 text-muted">Noise cancelling</dt>
                 <dd class="col-sm-8">@(Model.Product.NoiseCancelling == true ? "Yes" : "No")</dd>
                 <dt class="col-sm-4 text-muted">Connector</dt>
-                <dd class="col-sm-8">@(Model.Product.HeadphoneConnector?.ToString() ?? "N/A")</dd>
+                <dd class="col-sm-8">@(Model.Product.HeadphoneConnectorName ?? "N/A")</dd>
                 <dt class="col-sm-4 text-muted">Microphone</dt>
                 <dd class="col-sm-8">@(Model.Product.HasMicrophone.HasValue ? (Model.Product.HasMicrophone.Value ? "Yes" : "No") : "N/A")</dd>
                 <dt class="col-sm-4 text-muted">Notes</dt>

@@ -9,7 +9,9 @@ public class Headphone : BaseEntity
     public HeadphoneKind Kind { get; set; }
     public HeadphoneConnection Connection { get; set; }
     public bool NoiseCancelling { get; set; }
-    public CableConnector? Connector { get; set; }
+    public int? ConnectorId { get; set; }
+
+    public virtual Connector? ConnectorNavigation { get; set; }
     public bool? HasMicrophone { get; set; }
 
     [StringLength(500, ErrorMessage = "{0} cannot exceed {1} characters.")]

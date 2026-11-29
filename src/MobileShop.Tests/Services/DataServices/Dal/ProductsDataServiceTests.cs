@@ -3126,7 +3126,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Assert.Equal(HeadphoneKind.OverEar, h.Kind);
             Assert.Equal(HeadphoneConnection.WiredAndWireless, h.Connection);
             Assert.True(h.NoiseCancelling);
-            Assert.Equal(CableConnector.UsbC, h.Connector);
+            Assert.Equal(ConnectorTestData.UsbC, h.ConnectorId);
             Assert.True(h.HasMicrophone);
             Assert.Equal(color.Id, h.ProductNavigation.ColorId);
             Assert.Equal(11_000_000, h.ProductNavigation.Price);
@@ -3170,7 +3170,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Null(product.ColorId);
         Assert.Null(product.GuaranteeProfile);
         Assert.NotNull(product.HeadphoneProfile);
-        Assert.Null(product.HeadphoneProfile!.Connector);
+        Assert.Null(product.HeadphoneProfile!.ConnectorId);
         Assert.Null(product.HeadphoneProfile.HasMicrophone);
     }
 
@@ -3194,7 +3194,7 @@ public class ProductsDataServiceTests : RepoTestBase
         });
         Assert.True(withConnector.Succeeded);
         var saved = await Context.Headphones.SingleAsync(h => h.ProductId == withConnector.EntityId);
-        Assert.Equal(CableConnector.Jack35, saved.Connector);
+        Assert.Equal(ConnectorTestData.Jack35, saved.ConnectorId);
 
         foreach (var badId in new[] { 0, 10, ConnectorTestData.UsbB })
         {
@@ -3309,14 +3309,14 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Equal(HeadphoneKind.OverEar, detailsWithColor.HeadphoneKind);
         Assert.Equal(HeadphoneConnection.WiredAndWireless, detailsWithColor.HeadphoneConnection);
         Assert.True(detailsWithColor.NoiseCancelling);
-        Assert.Equal(CableConnector.Jack35, detailsWithColor.HeadphoneConnector);
+        Assert.Equal("3.5 mm jack", detailsWithColor.HeadphoneConnectorName);
         Assert.True(detailsWithColor.HasMicrophone);
 
         var detailsNoColor = await _service.GetDetailsAsync(withoutColorResult.EntityId!.Value, "headphone");
         Assert.NotNull(detailsNoColor);
         Assert.Null(detailsNoColor!.Color);
         Assert.Equal("None", detailsNoColor.GuaranteeLabel);
-        Assert.Null(detailsNoColor.HeadphoneConnector);
+        Assert.Null(detailsNoColor.HeadphoneConnectorName);
         Assert.Null(detailsNoColor.HasMicrophone);
     }
 
@@ -3377,7 +3377,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Equal(HeadphoneKind.Headset, updated.HeadphoneProfile!.Kind);
         Assert.Equal(HeadphoneConnection.WiredAndWireless, updated.HeadphoneProfile.Connection);
         Assert.True(updated.HeadphoneProfile.NoiseCancelling);
-        Assert.Equal(CableConnector.Jack35, updated.HeadphoneProfile.Connector);
+        Assert.Equal(ConnectorTestData.Jack35, updated.HeadphoneProfile.ConnectorId);
         Assert.False(updated.HeadphoneProfile.HasMicrophone);
         Assert.Equal("Edited notes", updated.HeadphoneProfile.Notes);
     }
@@ -3416,7 +3416,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.True(cleared.Succeeded);
         Assert.True(cleared.Changed);
         var afterClear = await Context.Headphones.AsNoTracking().SingleAsync(h => h.ProductId == product.Id);
-        Assert.Null(afterClear.Connector);
+        Assert.Null(afterClear.ConnectorId);
         Assert.Null(afterClear.HasMicrophone);
 
         // Guarantee-only edit must be detected as changed

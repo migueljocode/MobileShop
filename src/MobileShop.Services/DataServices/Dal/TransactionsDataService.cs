@@ -518,6 +518,7 @@ public class TransactionsDataService(
             .ThenInclude(p => p.PortableStorageProfile)
             .ThenInclude(s => s!.StorageCapacityNavigation)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.HeadphoneProfile)
+        .Include(t => t.ProductNavigation).ThenInclude(p => p.HeadphoneProfile).ThenInclude(headphone => headphone!.ConnectorNavigation)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.CaseProfile).ThenInclude(c => c!.ModelFits)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.GlassProfile).ThenInclude(g => g!.ModelFits)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.TabletProfile)

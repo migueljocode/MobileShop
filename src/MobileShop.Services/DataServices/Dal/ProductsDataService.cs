@@ -331,7 +331,7 @@ public class ProductsDataService(
                     HeadphoneKind = product.HeadphoneProfile!.Kind,
                     HeadphoneConnection = product.HeadphoneProfile.Connection,
                     NoiseCancelling = product.HeadphoneProfile.NoiseCancelling,
-                    HeadphoneConnector = product.HeadphoneProfile.Connector,
+                    HeadphoneConnectorName = product.HeadphoneProfile.ConnectorNavigation == null ? null : product.HeadphoneProfile.ConnectorNavigation.Name,
                     HasMicrophone = product.HeadphoneProfile.HasMicrophone,
                     Notes = product.HeadphoneProfile.Notes,
                 });
@@ -1045,13 +1045,11 @@ public class ProductsDataService(
             return new ServiceResult(false, "Select a valid headphone kind.", nameof(CreateHeadphoneInputModel.Kind), null);
         if (!Enum.IsDefined(input.Connection))
             return new ServiceResult(false, "Select a valid headphone connection.", nameof(CreateHeadphoneInputModel.Connection), null);
-        CableConnector? connector = null;
         if (input.ConnectorId.HasValue)
         {
             var live = await GetConnectorsAsync();
-            if (!IsLiveConnector(live, input.ConnectorId.Value) || !LegacyConnector.TryFromId(input.ConnectorId.Value, out var mappedConnector))
+            if (!IsLiveConnector(live, input.ConnectorId.Value))
                 return new ServiceResult(false, "Select a valid connector.", nameof(CreateHeadphoneInputModel.ConnectorId), null);
-            connector = mappedConnector;
         }
         if (input.ColorId is > 0 && await colors.FindAsync(input.ColorId.Value) is null)
             return new ServiceResult(false, "Selected color not found.", nameof(CreateHeadphoneInputModel.ColorId), null);
@@ -1075,7 +1073,7 @@ public class ProductsDataService(
                     Kind = input.Kind,
                     Connection = input.Connection,
                     NoiseCancelling = input.NoiseCancelling,
-                    Connector = connector,
+                    ConnectorId = input.ConnectorId,
                     HasMicrophone = input.HasMicrophone,
                 };
                 product.ColorId = input.ColorId is > 0 ? input.ColorId : null;
@@ -1263,7 +1261,6 @@ public class ProductsDataService(
             if (input.Speed is < 0)
                 return new ServiceResult(false, "Storage speed cannot be negative.", nameof(input.Speed), null);
         }
-        CableConnector? headphoneConnector = null;
         if (actualType == "Headphone")
         {
             if (input.HeadphoneKind.HasValue && !Enum.IsDefined(input.HeadphoneKind.Value))
@@ -1273,9 +1270,8 @@ public class ProductsDataService(
             if (input.HeadphoneConnectorId.HasValue)
             {
                 var live = await GetConnectorsAsync();
-                if (!IsLiveConnector(live, input.HeadphoneConnectorId.Value) || !LegacyConnector.TryFromId(input.HeadphoneConnectorId.Value, out var hc))
+                if (!IsLiveConnector(live, input.HeadphoneConnectorId.Value))
                     return new ServiceResult(false, "Select a valid connector.", nameof(input.HeadphoneConnectorId), null);
-                headphoneConnector = hc;
             }
         }
 
@@ -1411,7 +1407,7 @@ public class ProductsDataService(
                 product.HeadphoneProfile!.Kind = input.HeadphoneKind ?? product.HeadphoneProfile.Kind;
                 product.HeadphoneProfile.Connection = input.HeadphoneConnection ?? product.HeadphoneProfile.Connection;
                 product.HeadphoneProfile.NoiseCancelling = input.HeadphoneNoiseCancelling ?? product.HeadphoneProfile.NoiseCancelling;
-                product.HeadphoneProfile.Connector = headphoneConnector;
+                product.HeadphoneProfile.ConnectorId = input.HeadphoneConnectorId;
                 product.HeadphoneProfile.HasMicrophone = input.HeadphoneHasMicrophone;
                 product.HeadphoneProfile.Notes = NormalizeNote(input.Notes);
                 break;
@@ -1559,7 +1555,7 @@ public class ProductsDataService(
                 product.HeadphoneProfile!.Kind,
                 product.HeadphoneProfile.Connection,
                 product.HeadphoneProfile.NoiseCancelling,
-                product.HeadphoneProfile.Connector,
+                product.HeadphoneProfile.ConnectorId,
                 product.HeadphoneProfile.HasMicrophone,
                 product.HeadphoneProfile.Notes,
             },

@@ -571,7 +571,7 @@ namespace MobileShop.Dal.Migrations
                     b.Property<int>("Connection")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("Connector")
+                    b.Property<int?>("ConnectorId")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool?>("HasMicrophone")
@@ -599,6 +599,8 @@ namespace MobileShop.Dal.Migrations
                         .HasColumnType("BLOB");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConnectorId");
 
                     b.HasIndex("ProductId")
                         .IsUnique();
@@ -1430,11 +1432,18 @@ namespace MobileShop.Dal.Migrations
 
             modelBuilder.Entity("MobileShop.Models.Entities.Headphone", b =>
                 {
+                    b.HasOne("MobileShop.Models.Entities.Connector", "ConnectorNavigation")
+                        .WithMany()
+                        .HasForeignKey("ConnectorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MobileShop.Models.Entities.Product", "ProductNavigation")
                         .WithOne("HeadphoneProfile")
                         .HasForeignKey("MobileShop.Models.Entities.Headphone", "ProductId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("ConnectorNavigation");
 
                     b.Navigation("ProductNavigation");
                 });

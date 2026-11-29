@@ -235,7 +235,7 @@ public class EditModel(
             HeadphoneKind = product.HeadphoneProfile?.Kind,
             HeadphoneConnection = product.HeadphoneProfile?.Connection,
             HeadphoneNoiseCancelling = product.HeadphoneProfile?.NoiseCancelling,
-            HeadphoneConnectorId = product.HeadphoneProfile?.Connector is { } connector ? LegacyConnector.ToId(connector) : null,
+            HeadphoneConnectorId = product.HeadphoneProfile?.ConnectorId,
             HeadphoneHasMicrophone = product.HeadphoneProfile?.HasMicrophone,
             // Case/Glass-specific
             CompatibleModels = product.CaseProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList() ??

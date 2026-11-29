@@ -112,7 +112,7 @@ public static class ProductSpecExtensions
                 headphone.Kind.ToString(),
                 headphone.Connection.ToString(),
                 headphone.NoiseCancelling.ToString(),
-                headphone.Connector?.ToString() ?? string.Empty,
+                headphone.ConnectorId?.ToString() ?? string.Empty,
                 headphone.HasMicrophone?.ToString() ?? string.Empty,
             ];
 
