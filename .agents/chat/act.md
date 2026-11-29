@@ -1,9 +1,9 @@
-# Act — Step 2.2 — Headphone create form takes a connector Id
+# Act — Step 2.3 — Power-bank create form takes connector Ids per port
 
-- Commit: `418036d` (`refactor(web): create headphones with a connector Id`)
+- Commit: `9010dcc` (`refactor(web): create power banks with connector Ids`)
 - Verification:
-  - `Action: #799 — Success`
-  - `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreateHeadphoneInputModel.cs` -> empty
+  - `Action: #800 — Success`
+  - `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreatePowerBankInputModel.cs` -> empty
 - Limitations: None
 - Friction noted: None
 - Problems: None
