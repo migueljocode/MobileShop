@@ -1,8 +1,21 @@
-# Act — Step 2.4 — Edit form: cable and headphone connectors take Ids
+# Act — Step 2.5 — Edit form: power-bank ports take Ids
 
-- Commit: `693ed31` (`refactor(web): edit cable and headphone connectors by Id`)
+- Commit: `cd90d9b` (`refactor(web): edit power-bank ports by connector Id`)
 - Verification:
-  - `Action: #801 — Success`
+  - `Action: #802 — Success`
+  - Stage 2 validation (b) `grep -rl 'CableConnector' src/MobileShop.Web src/MobileShop.Models/ViewModels`:
+    - `src/MobileShop.Models/ViewModels/Web/ProductDetailsViewModel.cs`
+  - Stage 2 validation (c) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Models/Entities`:
+    - `src/MobileShop.Models/Entities/Configuration/ConnectorConfiguration.cs`
+    - `src/MobileShop.Models/Entities/Connector.cs`
+  - Stage 2 validation (d) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Dal`:
+    - `src/MobileShop.Dal/EfStructures/AppDbContext.cs`
+    - `src/MobileShop.Dal/Initialization/SampleDataInitializer.cs`
+    - `src/MobileShop.Dal/Initialization/SampleDataLoader.cs`
+    - `src/MobileShop.Dal/Initialization/sample-data.json`
+    - `src/MobileShop.Dal/Migrations/20261122100000_CreateConnectorsTable.Designer.cs`
+    - `src/MobileShop.Dal/Migrations/20261122100000_CreateConnectorsTable.cs`
+    - `src/MobileShop.Dal/Migrations/AppDbContextModelSnapshot.cs`
 - Limitations: None
 - Friction noted: None
 - Problems: None
