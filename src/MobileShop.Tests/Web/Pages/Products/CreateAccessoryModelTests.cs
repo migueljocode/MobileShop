@@ -148,7 +148,7 @@ public class CreateAccessoryModelTests : RepoTestBase
             Assert.Equal("Shop Warranty", p.GuaranteeProfile!.Corporation);
             Assert.Equal(HeadphoneKind.OverEar, p.HeadphoneProfile!.Kind);
             Assert.True(p.HeadphoneProfile.NoiseCancelling);
-            Assert.Equal(CableConnector.UsbC, p.HeadphoneProfile.Connector);
+            Assert.Equal(ConnectorTestData.UsbC, p.HeadphoneProfile.ConnectorId);
             Assert.True(p.HeadphoneProfile.HasMicrophone);
         });
     }

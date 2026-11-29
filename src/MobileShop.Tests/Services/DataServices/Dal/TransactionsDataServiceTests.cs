@@ -822,7 +822,7 @@ public class TransactionsDataServiceTests : RepoTestBase
                 Kind = HeadphoneKind.OverEar,
                 Connection = HeadphoneConnection.WiredAndWireless,
                 NoiseCancelling = true,
-                Connector = CableConnector.Jack35,
+                ConnectorId = ConnectorTestData.Jack35,
                 HasMicrophone = true,
             },
         };
@@ -876,7 +876,7 @@ public class TransactionsDataServiceTests : RepoTestBase
                 Kind = HeadphoneKind.Earbuds,
                 Connection = HeadphoneConnection.Wireless,
                 NoiseCancelling = true,
-                Connector = CableConnector.UsbC,
+                ConnectorId = ConnectorTestData.UsbC,
                 HasMicrophone = true,
                 Notes = "Sealed box",
             },
@@ -891,7 +891,7 @@ public class TransactionsDataServiceTests : RepoTestBase
                 Kind = HeadphoneKind.Headset,
                 Connection = HeadphoneConnection.Wired,
                 NoiseCancelling = false,
-                Connector = null,
+                ConnectorId = null,
                 HasMicrophone = null,
             },
         };
@@ -908,7 +908,7 @@ public class TransactionsDataServiceTests : RepoTestBase
         Assert.Contains(("Kind", "Earbuds"), fullInvoice!.ProductExtras);
         Assert.Contains(("Connection", "Wireless"), fullInvoice.ProductExtras);
         Assert.Contains(("Noise cancelling", "Yes"), fullInvoice.ProductExtras);
-        Assert.Contains(("Connector", "UsbC"), fullInvoice.ProductExtras);
+        Assert.Contains(("Connector", "USB-C"), fullInvoice.ProductExtras);
         Assert.Contains(("Microphone", "Yes"), fullInvoice.ProductExtras);
         Assert.Contains(("Notes", "Sealed box"), fullInvoice.ProductExtras);
 

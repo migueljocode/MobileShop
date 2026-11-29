@@ -509,7 +509,7 @@ public class EditModelTests : RepoTestBase
                     Kind = HeadphoneKind.OverEar,
                     Connection = HeadphoneConnection.WiredAndWireless,
                     NoiseCancelling = true,
-                    Connector = CableConnector.UsbC,
+                    ConnectorId = ConnectorTestData.UsbC,
                     HasMicrophone = true,
                     Notes = "original note"
                 });
@@ -620,7 +620,7 @@ public class EditModelTests : RepoTestBase
         Assert.Equal(HeadphoneKind.Earbuds, updated.HeadphoneProfile!.Kind);
         Assert.Equal(HeadphoneConnection.Wireless, updated.HeadphoneProfile.Connection);
         Assert.False(updated.HeadphoneProfile.NoiseCancelling);
-        Assert.Null(updated.HeadphoneProfile.Connector);
+        Assert.Null(updated.HeadphoneProfile.ConnectorId);
         Assert.False(updated.HeadphoneProfile.HasMicrophone);
         Assert.Equal("edited headphone note", updated.HeadphoneProfile.Notes);
         Assert.NotNull(updated.GuaranteeProfile);
