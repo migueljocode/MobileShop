@@ -997,23 +997,30 @@ public class ProductsDataService(
         CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "Charger",
             product => product.ChargerProfile = new Charger { Wattage = input.Wattage, Pd = input.Pd, PortCount = input.PortCount });
 
-    public Task<ServiceResult> CreatePowerBanksAsync(CreatePowerBankInputModel input)
+    public async Task<ServiceResult> CreatePowerBanksAsync(CreatePowerBankInputModel input)
     {
         if (input.PortCount < 1)
-            return Task.FromResult(new ServiceResult(false, "Port count must be at least 1.", nameof(CreatePowerBankInputModel.PortCount), null));
+            return new ServiceResult(false, "Port count must be at least 1.", nameof(CreatePowerBankInputModel.PortCount), null);
         if (input.PortTypes is null || input.PortTypes.Count != input.PortCount)
-            return Task.FromResult(new ServiceResult(false, "Select a connector type for every port.", nameof(CreatePowerBankInputModel.PortTypes), null));
-        if (input.PortTypes.Any(type => !Enum.IsDefined(type)))
-            return Task.FromResult(new ServiceResult(false, "Select a valid connector type for every port.", nameof(CreatePowerBankInputModel.PortTypes), null));
+            return new ServiceResult(false, "Select a connector type for every port.", nameof(CreatePowerBankInputModel.PortTypes), null);
 
-        return CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "PowerBank",
+        var live = await GetConnectorsAsync();
+        List<CableConnector> mappedPorts = [];
+        foreach (var id in input.PortTypes)
+        {
+            if (!IsLiveConnector(live, id) || !LegacyConnector.TryFromId(id, out var connector))
+                return new ServiceResult(false, "Select a valid connector type for every port.", nameof(CreatePowerBankInputModel.PortTypes), null);
+            mappedPorts.Add(connector);
+        }
+
+        return await CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "PowerBank",
             product => product.PowerBankProfile = new PowerBank
             {
                 CapacityMah = input.CapacityMah,
                 MaxWattage = input.MaxWattage,
                 PortCount = input.PortCount,
                 Pd = input.Pd,
-                Ports = input.PortTypes.Select((connector, index) => new PowerBankPort
+                Ports = mappedPorts.Select((connector, index) => new PowerBankPort
                 {
                     PortNumber = index + 1,
                     Connector = connector

@@ -26,7 +26,7 @@
     <h2 class="form-section__title">Power bank details</h2>
     <div class="row g-3">
         <div class="col-md-3"><label asp-for="Input.CapacityMah">Capacity (mAh)</label><input asp-for="Input.CapacityMah" class="form-control" min="0" /></div><div class="col-md-3"><label asp-for="Input.MaxWattage">Max wattage</label><input asp-for="Input.MaxWattage" class="form-control" min="0" /></div><div class="col-md-3"><label asp-for="Input.PortCount">Ports</label><input asp-for="Input.PortCount" class="form-control" min="1" /></div><div class="col-md-3"><div class="form-check mt-4"><input asp-for="Input.Pd" class="form-check-input" /><label asp-for="Input.Pd" class="form-check-label">USB Power Delivery</label></div></div>
-        <div id="portTypeFields" class="col-12 row g-3" data-selected-types="@string.Join(",", Model.Input.PortTypes.Select(type => (int)type))"></div>
+        <div id="portTypeFields" class="col-12 row g-3" data-selected-types="@string.Join(",", Model.Input.PortTypes)"></div>
         <div class="col-md-4"><label asp-for="Input.Count">Count</label><input asp-for="Input.Count" class="form-control" min="1" /></div>
     </div>
 </div>
@@ -42,9 +42,9 @@
     <template id="portTypeSelectTemplate">
         <select class="form-select" name="Input.PortTypes">
             <option value="">-- Select connector --</option>
-            @foreach (var option in Html.GetEnumSelectList<MobileShop.Models.Enums.CableConnector>())
+            @foreach (var connector in Model.Connectors)
             {
-                <option value="@option.Value">@option.Text</option>
+                <option value="@connector.Id">@connector.Name</option>
             }
         </select>
     </template>

@@ -266,7 +266,7 @@ public static class LegacyConnector
 - Risk: LOW
 - Confidence: HIGH
 
-## [ ] Step 2.3 — Power-bank create form takes connector Ids per port
+## ~~[x] Step 2.3 — Power-bank create form takes connector Ids per port~~
 - Files: modify 6: `Models/ViewModels/Web/BindModels/CreatePowerBankInputModel.cs`, `Web/Pages/Products/CreatePowerBank.cshtml`, `Web/Pages/Products/CreatePowerBank.cshtml.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`.
 - Symbols: `CreatePowerBankInputModel.PortTypes`, `CreatePowerBankModel.Connectors` and `PopulateAsync` (one line, line 9), `ProductsDataService.CreatePowerBanksAsync` (~985 to 1000).
 - Current -> Desired: `List<CableConnector> PortTypes`. Afterwards `List<int> PortTypes` holding connector Ids.

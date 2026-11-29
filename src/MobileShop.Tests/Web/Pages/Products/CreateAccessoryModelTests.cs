@@ -44,7 +44,7 @@ public class CreateAccessoryModelTests : RepoTestBase
     [Fact] public async Task PowerBank_Create_Works()
     {
         var (m, model) = Seed("PowerBank");
-        var page = new CreatePowerBankModel(Service()) { Input = new CreatePowerBankInputModel { SellerId = 1, ManufacturerId = m.Id, ModelId = model.Id, CapacityMah = 20000, MaxWattage = 30, PortCount = 2, PortTypes = [CableConnector.UsbC, CableConnector.UsbA], Pd = true, Price = 100, Count = 2 } };
+        var page = new CreatePowerBankModel(Service()) { Input = new CreatePowerBankInputModel { SellerId = 1, ManufacturerId = m.Id, ModelId = model.Id, CapacityMah = 20000, MaxWattage = 30, PortCount = 2, PortTypes = [ConnectorTestData.UsbC, ConnectorTestData.UsbA], Pd = true, Price = 100, Count = 2 } };
         Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
         Assert.Equal(2, Context.PowerBanks.Count()); Assert.All(Context.PowerBanks, x => Assert.Equal(20000, x.CapacityMah));
         Assert.All(Context.PowerBanks, x => Assert.Equal([CableConnector.UsbC, CableConnector.UsbA], x.Ports.OrderBy(port => port.PortNumber).Select(port => port.Connector).ToArray()));
@@ -53,7 +53,7 @@ public class CreateAccessoryModelTests : RepoTestBase
     [Fact] public async Task PowerBank_Create_Requires_a_type_for_each_port()
     {
         var (m, model) = Seed("PowerBank");
-        var page = new CreatePowerBankModel(Service()) { Input = new CreatePowerBankInputModel { ManufacturerId = m.Id, ModelId = model.Id, CapacityMah = 20000, MaxWattage = 30, PortCount = 2, PortTypes = [CableConnector.UsbC], Price = 100 } };
+        var page = new CreatePowerBankModel(Service()) { Input = new CreatePowerBankInputModel { ManufacturerId = m.Id, ModelId = model.Id, CapacityMah = 20000, MaxWattage = 30, PortCount = 2, PortTypes = [ConnectorTestData.UsbC], Price = 100 } };
 
         Assert.IsType<PageResult>(await page.OnPostAsync());
         Assert.Empty(Context.Products);
