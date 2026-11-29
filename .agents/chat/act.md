@@ -1,22 +1,11 @@
-# Act — Step 2.5 — Edit form: power-bank ports take Ids
+# Act — Step 3.1 — Headphones: Connector becomes ConnectorId (M2 starts here)
 
-- Commit: `cd90d9b` (`refactor(web): edit power-bank ports by connector Id`)
+- Commit: `96d261e` (`refactor(dal): move headphone connectors into the Connectors lookup`) and `21c5623` (`test(dal): complete headphone connector and migration tests for Step 3.1`)
 - Verification:
-  - `Action: #802 — Success`
-  - Stage 2 validation (b) `grep -rl 'CableConnector' src/MobileShop.Web src/MobileShop.Models/ViewModels`:
-    - `src/MobileShop.Models/ViewModels/Web/ProductDetailsViewModel.cs`
-  - Stage 2 validation (c) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Models/Entities`:
-    - `src/MobileShop.Models/Entities/Configuration/ConnectorConfiguration.cs`
-    - `src/MobileShop.Models/Entities/Connector.cs`
-  - Stage 2 validation (d) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Dal`:
-    - `src/MobileShop.Dal/EfStructures/AppDbContext.cs`
-    - `src/MobileShop.Dal/Initialization/SampleDataInitializer.cs`
-    - `src/MobileShop.Dal/Initialization/SampleDataLoader.cs`
-    - `src/MobileShop.Dal/Initialization/sample-data.json`
-    - `src/MobileShop.Dal/Migrations/20261122100000_CreateConnectorsTable.Designer.cs`
-    - `src/MobileShop.Dal/Migrations/20261122100000_CreateConnectorsTable.cs`
-    - `src/MobileShop.Dal/Migrations/AppDbContextModelSnapshot.cs`
+  - `Action: #804 — Success` (on `21c5623`; `#803` failed on `96d261e` before remaining test updates were committed in `21c5623`)
+  - Designer splice check: `IDENTICAL`
+  - `grep -rn 'HeadphoneConnector\b' src --include='*.cs' --include='*.cshtml'`: no output
 - Limitations: None
-- Friction noted: None
+- Friction noted: Step 3.1 spanned two commits because the first push omitted five test file updates that were resolved in `21c5623`.
 - Problems: None
 - Status: COMPLETE
