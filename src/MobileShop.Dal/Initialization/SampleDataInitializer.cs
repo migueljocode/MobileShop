@@ -73,6 +73,7 @@ public static class SampleDataInitializer
         ProcessInsert(context, context.Tablets, data.Tablets);
         ProcessInsert(context, context.SmartWatches, data.SmartWatches);
         ProcessInsert(context, context.Laptops, data.Laptops);
+        ProcessInsert(context, context.Connectors, data.Connectors);
         ProcessInsert(context, context.Cables, data.Cables);
         ProcessInsert(context, context.Chargers, data.Chargers);
         ProcessInsert(context, context.PowerBanks, data.PowerBanks);

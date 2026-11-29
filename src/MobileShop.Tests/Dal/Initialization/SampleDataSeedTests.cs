@@ -61,6 +61,7 @@ public class SampleDataSeedTests : IDisposable
         Assert.Contains(context.Categories, category => category.Name == "SmartWatch");
         Assert.Contains(context.Categories, category => category.Name == "Laptop");
         Assert.Equal(6, context.Colors.Count());
+        Assert.Equal(9, context.Connectors.Count());
         Assert.Equal(4, context.StorageCapacities.Count());
         Assert.Equal(16, context.Models.Count());
         Assert.Equal(17, context.Products.Count());
@@ -96,6 +97,21 @@ public class SampleDataSeedTests : IDisposable
         Assert.Equal(0, context.SmartWatches.Count());
         Assert.Equal(0, context.Laptops.Count());
         Assert.Equal(0, context.PortableStorages.Count());
+    }
+
+    [Fact]
+    public void Seeded_connectors_match_the_shared_list()
+    {
+        using var context = SeedFreshDatabase();
+
+        var connectors = context.Connectors
+            .OrderBy(connector => connector.Id)
+            .Select(connector => new { connector.Id, connector.Name })
+            .AsEnumerable()
+            .Select(connector => (connector.Id, connector.Name))
+            .ToList();
+
+        Assert.Equal(ConnectorTestData.All, connectors);
     }
 
     [Fact]

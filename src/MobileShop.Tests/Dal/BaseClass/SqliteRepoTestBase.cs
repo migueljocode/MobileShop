@@ -21,6 +21,7 @@ public abstract class SqliteRepoTestBase : IDisposable
             .Options;
         Context = new AppDbContext(options);
         Context.Database.EnsureCreated();
+        ConnectorTestData.Seed(Context);
     }
 
     public void Dispose()

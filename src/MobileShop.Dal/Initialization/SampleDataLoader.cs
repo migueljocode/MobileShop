@@ -9,6 +9,7 @@ internal sealed class SampleDataSet
     public List<Manufacturer> Manufacturers { get; init; } = [];
     public List<Category> Categories { get; init; } = [];
     public List<Color> Colors { get; init; } = [];
+    public List<Connector> Connectors { get; init; } = [];
     public List<StorageCapacity> StorageCapacities { get; init; } = [];
     public List<Model> Models { get; init; } = [];
     public List<Product> Products { get; init; } = [];
@@ -58,6 +59,7 @@ internal static class SampleDataLoader
             Manufacturers = Deserialize<Manufacturer>(root, "manufacturers"),
             Categories = Deserialize<Category>(root, "categories"),
             Colors = Deserialize<Color>(root, "colors"),
+            Connectors = Deserialize<Connector>(root, "connectors"),
             StorageCapacities = Deserialize<StorageCapacity>(root, "storageCapacities"),
             Models = Deserialize<Model>(root, "models"),
             Products = Deserialize<Product>(root, "products"),

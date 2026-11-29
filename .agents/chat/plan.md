@@ -177,7 +177,7 @@ Adds the table, its seed and `GetConnectorsAsync`. Nothing that reads the enum c
 - Risk: MEDIUM
 - Confidence: MEDIUM
 
-## [ ] Step 1.2 — Seed the development and test databases
+## ~~[x] Step 1.2 — Seed the development and test databases~~
 - Files: modify 6: `Dal/Initialization/SampleDataLoader.cs`, `Dal/Initialization/SampleDataInitializer.cs`, `Dal/Initialization/sample-data.json`, `Tests/Dal/BaseClass/RepoTestBase.cs`, `Tests/Dal/BaseClass/SqliteRepoTestBase.cs`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`. Do not touch anything else (`ClearData` stays unchanged, as it does for Cpus and Gpus).
 - Symbols: `SampleDataSet.Connectors`, `SampleDataLoader.Load`, `SampleDataInitializer.SeedData`, `SampleDataInitializer.ProcessInsert` (local function), `ConnectorTestData.Seed`, `SampleDataSeedTests.Development_startup_recreates_and_seeds_database_with_expected_counts`, `SampleDataSeedTests.SeedFreshDatabase`.
 - Current -> Desired: databases built by `EnsureCreated` (the development database through `DatabaseInitializer.InitializeForDevelopment`, and both test base classes) have the `Connectors` table but no rows. Afterwards the sample data seeds the nine rows and both test base classes seed them too.

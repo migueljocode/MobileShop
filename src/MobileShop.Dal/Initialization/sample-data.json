@@ -198,6 +198,44 @@
       "name": "Silver"
     }
   ],
+  "connectors": [
+    {
+      "id": 1,
+      "name": "USB-C"
+    },
+    {
+      "id": 2,
+      "name": "USB-A"
+    },
+    {
+      "id": 3,
+      "name": "Lightning"
+    },
+    {
+      "id": 4,
+      "name": "Micro-USB"
+    },
+    {
+      "id": 5,
+      "name": "Mini-USB"
+    },
+    {
+      "id": 6,
+      "name": "USB-B"
+    },
+    {
+      "id": 7,
+      "name": "HDMI"
+    },
+    {
+      "id": 8,
+      "name": "3.5 mm jack"
+    },
+    {
+      "id": 9,
+      "name": "Other"
+    }
+  ],
   "storageCapacities": [
     {
       "id": 1,

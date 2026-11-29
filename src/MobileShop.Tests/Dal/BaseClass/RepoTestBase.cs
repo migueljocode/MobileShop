@@ -15,6 +15,7 @@ public abstract class RepoTestBase : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         Context = new AppDbContext(options);
+        ConnectorTestData.Seed(Context);
     }
 
     public void Dispose()
