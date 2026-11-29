@@ -1,9 +1,9 @@
-# Act — Step 2.1 — Cable create form takes connector Ids
+# Act — Step 2.2 — Headphone create form takes a connector Id
 
-- Commit: `cf44bac` (`refactor(web): create cables with connector Ids`)
+- Commit: `418036d` (`refactor(web): create headphones with a connector Id`)
 - Verification:
-  - `Action: #798 — Success`
-  - `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreateCableInputModel.cs` -> empty
+  - `Action: #799 — Success`
+  - `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreateHeadphoneInputModel.cs` -> empty
 - Limitations: None
 - Friction noted: None
 - Problems: None

@@ -1,3 +1,3 @@
-# Audit — Job B — Step 2.1 — Cable create form takes connector Ids
+# Audit — Job B — Step 2.2 — Headphone create form takes a connector Id
 
-**PASS** — verified commit `cf44bac` against Step 2.1 of `plan.md`: exact 9 files changed (`LegacyConnector.cs`, `LegacyConnectorTests.cs`, `CreateCableInputModel.cs`, `CreateCable.cshtml`, `CreateCable.cshtml.cs`, `_ProductCreateCableForm.cshtml`, `ProductsDataService.cs`, `ProductsDataServiceTests.cs`, `CreateAccessoryModelTests.cs`), Conventional Commit used, and CI green (`Action: #798 — Success`).
+**PASS** — verified commit `418036d` against Step 2.2 of `plan.md`: exact 6 files changed (`CreateHeadphoneInputModel.cs`, `CreateHeadphone.cshtml`, `CreateHeadphone.cshtml.cs`, `ProductsDataService.cs`, `ProductsDataServiceTests.cs`, `CreateAccessoryModelTests.cs`), `CreateHeadphoneInputModel.cs` has zero `CableConnector` references, Conventional Commit used, and CI green (`Action: #799 — Success`).
