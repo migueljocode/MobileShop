@@ -1,10 +1,8 @@
-# Act — Step 1.1 — Create and seed the Connectors table (migration M1)
+# Act — Step 1.2 — Seed the development and test databases
 
-- Commit: `a05fc76` (`fix(tests): escape table quotes in MigrationChainTests SQL`, following `a238922` `feat(dal): add the Connectors lookup table`)
-- Verification:
-  - `Action: #795 — Success`
-  - Splice recipe (`20261121100000_AddHeadphones` -> `20261122100000_CreateConnectorsTable`): `IDENTICAL`
+- Commit: `b209ae1` (`feat(dal): seed connectors for development and tests`)
+- Verification: `Action: #796 — Success`
 - Limitations: None
-- Friction noted: Initial commit `a238922` failed CI (#794) due to unescaped SQL quotes in `MigrationChainTests.cs`; fixed in `a05fc76`.
+- Friction noted: None
 - Problems: None
 - Status: COMPLETE
