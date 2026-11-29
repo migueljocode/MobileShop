@@ -17,7 +17,7 @@ public sealed class CreateHeadphoneInputModel
 
     public bool NoiseCancelling { get; set; }
 
-    public CableConnector? Connector { get; set; }
+    public int? ConnectorId { get; set; }
 
     public bool? HasMicrophone { get; set; }
 

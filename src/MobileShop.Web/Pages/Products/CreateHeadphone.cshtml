@@ -61,11 +61,11 @@
                 <span asp-validation-for="Input.Connection" class="text-danger"></span>
             </div>
             <div class="col-md-6">
-                <label asp-for="Input.Connector" class="form-label">Connector</label>
-                <select asp-for="Input.Connector" asp-items="Html.GetEnumSelectList<MobileShop.Models.Enums.CableConnector>()" class="form-select">
+                <label asp-for="Input.ConnectorId" class="form-label">Connector</label>
+                <select asp-for="Input.ConnectorId" asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))" class="form-select">
                     <option value="">-- None --</option>
                 </select>
-                <span asp-validation-for="Input.Connector" class="text-danger"></span>
+                <span asp-validation-for="Input.ConnectorId" class="text-danger"></span>
             </div>
             <div class="col-md-6">
                 <label asp-for="Input.HasMicrophone" class="form-label">Microphone</label>

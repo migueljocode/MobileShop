@@ -123,7 +123,7 @@ public class CreateAccessoryModelTests : RepoTestBase
                 Kind = HeadphoneKind.OverEar,
                 Connection = HeadphoneConnection.WiredAndWireless,
                 NoiseCancelling = true,
-                Connector = CableConnector.UsbC,
+                ConnectorId = ConnectorTestData.UsbC,
                 HasMicrophone = true,
                 ColorId = color.Id,
                 HasGuarantee = true,

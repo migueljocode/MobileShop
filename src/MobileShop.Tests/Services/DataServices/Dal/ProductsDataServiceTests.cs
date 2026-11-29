@@ -2969,7 +2969,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Kind = HeadphoneKind.OverEar,
             Connection = HeadphoneConnection.WiredAndWireless,
             NoiseCancelling = true,
-            Connector = CableConnector.UsbC,
+            ConnectorId = ConnectorTestData.UsbC,
             HasMicrophone = true,
             ColorId = color.Id,
             HasGuarantee = true,
@@ -3018,7 +3018,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Kind = HeadphoneKind.Earbuds,
             Connection = HeadphoneConnection.Wireless,
             NoiseCancelling = false,
-            Connector = null,
+            ConnectorId = null,
             HasMicrophone = null,
             ColorId = null,
             HasGuarantee = false,
@@ -3038,6 +3038,45 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.NotNull(product.HeadphoneProfile);
         Assert.Null(product.HeadphoneProfile!.Connector);
         Assert.Null(product.HeadphoneProfile.HasMicrophone);
+    }
+
+    [Fact]
+    public async Task CreateHeadphonesAsync_maps_connector_id_and_rejects_invalid_or_soft_deleted_id()
+    {
+        var (manufacturer, model) = SeedHeadphoneModel("Studio");
+        var softDeleted = await Context.Connectors.SingleAsync(item => item.Id == ConnectorTestData.UsbB);
+        softDeleted.IsDeleted = true;
+        await Context.SaveChangesAsync();
+
+        var withConnector = await _service.CreateHeadphonesAsync(new CreateHeadphoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = manufacturer.Id,
+            ModelId = model.Id,
+            Kind = HeadphoneKind.OverEar,
+            Connection = HeadphoneConnection.Wired,
+            ConnectorId = ConnectorTestData.Jack35,
+            Price = 1_000_000,
+        });
+        Assert.True(withConnector.Succeeded);
+        var saved = await Context.Headphones.SingleAsync(h => h.ProductId == withConnector.EntityId);
+        Assert.Equal(CableConnector.Jack35, saved.Connector);
+
+        foreach (var badId in new[] { 0, 10, ConnectorTestData.UsbB })
+        {
+            var bad = await _service.CreateHeadphonesAsync(new CreateHeadphoneInputModel
+            {
+                SellerId = 1,
+                ManufacturerId = manufacturer.Id,
+                ModelId = model.Id,
+                Kind = HeadphoneKind.OverEar,
+                Connection = HeadphoneConnection.Wired,
+                ConnectorId = badId,
+                Price = 1_000_000,
+            });
+            Assert.False(bad.Succeeded);
+            Assert.Equal(nameof(CreateHeadphoneInputModel.ConnectorId), bad.ErrorField);
+        }
     }
 
     [Fact]
@@ -3099,7 +3138,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Kind = HeadphoneKind.OverEar,
             Connection = HeadphoneConnection.WiredAndWireless,
             NoiseCancelling = true,
-            Connector = CableConnector.Jack35,
+            ConnectorId = ConnectorTestData.Jack35,
             HasMicrophone = true,
             ColorId = color.Id,
             HasGuarantee = true,
@@ -3164,7 +3203,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Kind = HeadphoneKind.Earbuds,
             Connection = HeadphoneConnection.Wireless,
             NoiseCancelling = false,
-            Connector = CableConnector.UsbC,
+            ConnectorId = ConnectorTestData.UsbC,
             HasMicrophone = true,
             ColorId = color1.Id,
             Price = 1_000_000,
@@ -3221,7 +3260,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Kind = HeadphoneKind.Headset,
             Connection = HeadphoneConnection.Wired,
             NoiseCancelling = true,
-            Connector = CableConnector.Jack35,
+            ConnectorId = ConnectorTestData.Jack35,
             HasMicrophone = true,
             Price = 1_000_000,
         });

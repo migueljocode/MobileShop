@@ -9,6 +9,7 @@ public class CreateHeadphoneModel(IProductsDataService dataService) : PageModel
     public IReadOnlyList<DropdownOptionViewModel> Models { get; private set; } = [];
     public IReadOnlyList<DropdownOptionViewModel> Colors { get; private set; } = [];
     public IReadOnlyList<string> Corporations { get; private set; } = [];
+    public IReadOnlyList<DropdownOptionViewModel> Connectors { get; private set; } = [];
 
     public async Task OnGetAsync() => await PopulateAsync();
 
@@ -63,5 +64,6 @@ public class CreateHeadphoneModel(IProductsDataService dataService) : PageModel
         Models = Input.ManufacturerId > 0 ? await dataService.GetModelsAsync(Input.ManufacturerId, "Headphone") : [];
         Colors = await dataService.GetColorsAsync();
         Corporations = await dataService.GetGuaranteeCorporationsAsync();
+        Connectors = await dataService.GetConnectorsAsync();
     }
 }

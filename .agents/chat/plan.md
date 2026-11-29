@@ -253,7 +253,7 @@ public static class LegacyConnector
 - Risk: MEDIUM — the first form change; a Razor or binding slip is visible only in CI.
 - Confidence: MEDIUM
 
-## [ ] Step 2.2 — Headphone create form takes a connector Id
+## ~~[x] Step 2.2 — Headphone create form takes a connector Id~~
 - Files: modify 6: `Models/ViewModels/Web/BindModels/CreateHeadphoneInputModel.cs`, `Web/Pages/Products/CreateHeadphone.cshtml`, `Web/Pages/Products/CreateHeadphone.cshtml.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`.
 - Symbols: `CreateHeadphoneInputModel.ConnectorId`, `CreateHeadphoneModel.Connectors` and `PopulateAsync` (line 60), `ProductsDataService.CreateHeadphonesAsync` (validation ~1022, create ~1046).
 - Current -> Desired: the form binds `CableConnector? Connector`. Afterwards it binds `int? ConnectorId`.

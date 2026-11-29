@@ -1038,8 +1038,14 @@ public class ProductsDataService(
             return new ServiceResult(false, "Select a valid headphone kind.", nameof(CreateHeadphoneInputModel.Kind), null);
         if (!Enum.IsDefined(input.Connection))
             return new ServiceResult(false, "Select a valid headphone connection.", nameof(CreateHeadphoneInputModel.Connection), null);
-        if (input.Connector.HasValue && !Enum.IsDefined(input.Connector.Value))
-            return new ServiceResult(false, "Select a valid connector.", nameof(CreateHeadphoneInputModel.Connector), null);
+        CableConnector? connector = null;
+        if (input.ConnectorId.HasValue)
+        {
+            var live = await GetConnectorsAsync();
+            if (!IsLiveConnector(live, input.ConnectorId.Value) || !LegacyConnector.TryFromId(input.ConnectorId.Value, out var mappedConnector))
+                return new ServiceResult(false, "Select a valid connector.", nameof(CreateHeadphoneInputModel.ConnectorId), null);
+            connector = mappedConnector;
+        }
         if (input.ColorId is > 0 && await colors.FindAsync(input.ColorId.Value) is null)
             return new ServiceResult(false, "Selected color not found.", nameof(CreateHeadphoneInputModel.ColorId), null);
         if (input.HasGuarantee && input.GuaranteeExpiry.HasValue &&
@@ -1062,7 +1068,7 @@ public class ProductsDataService(
                     Kind = input.Kind,
                     Connection = input.Connection,
                     NoiseCancelling = input.NoiseCancelling,
-                    Connector = input.Connector,
+                    Connector = connector,
                     HasMicrophone = input.HasMicrophone,
                 };
                 product.ColorId = input.ColorId is > 0 ? input.ColorId : null;
