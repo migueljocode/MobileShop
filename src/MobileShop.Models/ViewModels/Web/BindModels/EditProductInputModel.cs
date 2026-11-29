@@ -84,8 +84,8 @@ public sealed class EditProductInputModel
     public string? SecurityAnswer3 { get; set; }
 
     // Cable-specific
-    public CableConnector? Connector1 { get; set; }
-    public CableConnector? Connector2 { get; set; }
+    public int? Connector1Id { get; set; }
+    public int? Connector2Id { get; set; }
     public decimal? CableLength { get; set; }
 
     // Charger-specific
@@ -108,7 +108,7 @@ public sealed class EditProductInputModel
     public HeadphoneKind? HeadphoneKind { get; set; }
     public HeadphoneConnection? HeadphoneConnection { get; set; }
     public bool? HeadphoneNoiseCancelling { get; set; }
-    public CableConnector? HeadphoneConnector { get; set; }
+    public int? HeadphoneConnectorId { get; set; }
     public bool? HeadphoneHasMicrophone { get; set; }
 
     // Case/Glass-specific

@@ -69,17 +69,17 @@ public class EditModelTests : RepoTestBase
                 Type = "Cable",
                 Identifier = product.Barcode,
                 Price = product.Price,
-                Connector1 = null,
-                Connector2 = CableConnector.UsbA,
+                Connector1Id = null,
+                Connector2Id = ConnectorTestData.UsbA,
             }
         };
 
         var result = await page.OnPostAsync();
 
         Assert.IsType<PageResult>(result);
-        Assert.True(page.ModelState.ContainsKey("Product.Connector1"));
-        Assert.Contains(page.CableConnectors, option => option.Id == (int)CableConnector.UsbC);
-        Assert.Contains(page.CableConnectors, option => option.Id == (int)CableConnector.Lightning);
+        Assert.True(page.ModelState.ContainsKey("Product.Connector1Id"));
+        Assert.Contains(page.Connectors, option => option.Id == ConnectorTestData.UsbC);
+        Assert.Contains(page.Connectors, option => option.Id == ConnectorTestData.Lightning);
         var unchanged = await Context.Cables.AsNoTracking().SingleAsync(item => item.ProductId == product.Id);
         Assert.Equal(CableConnector.UsbC, unchanged.Connector1);
     }
@@ -149,8 +149,8 @@ public class EditModelTests : RepoTestBase
                 Assert.Equal("original answer", page.Product.SecurityAnswer1);
                 break;
             case "Cable":
-                Assert.Equal(CableConnector.UsbC, page.Product.Connector1);
-                Assert.Equal(CableConnector.UsbA, page.Product.Connector2);
+                Assert.Equal(ConnectorTestData.UsbC, page.Product.Connector1Id);
+                Assert.Equal(ConnectorTestData.UsbA, page.Product.Connector2Id);
                 break;
             case "Power Bank":
                 Assert.Equal(1, page.Product.PortCount);
@@ -164,7 +164,7 @@ public class EditModelTests : RepoTestBase
                 Assert.Equal(HeadphoneKind.OverEar, page.Product.HeadphoneKind);
                 Assert.Equal(HeadphoneConnection.WiredAndWireless, page.Product.HeadphoneConnection);
                 Assert.True(page.Product.HeadphoneNoiseCancelling);
-                Assert.Equal(CableConnector.UsbC, page.Product.HeadphoneConnector);
+                Assert.Equal(ConnectorTestData.UsbC, page.Product.HeadphoneConnectorId);
                 Assert.True(page.Product.HeadphoneHasMicrophone);
                 break;
             case "Case":
@@ -208,8 +208,8 @@ public class EditModelTests : RepoTestBase
         switch (type)
         {
             case "Cable":
-                input.Connector1 = CableConnector.UsbC;
-                input.Connector2 = CableConnector.UsbA;
+                input.Connector1Id = ConnectorTestData.UsbC;
+                input.Connector2Id = ConnectorTestData.UsbA;
                 input.CableLength = 1.5m;
                 break;
             case "Charger":
@@ -233,7 +233,7 @@ public class EditModelTests : RepoTestBase
                 input.HeadphoneKind = HeadphoneKind.Headset;
                 input.HeadphoneConnection = HeadphoneConnection.Wired;
                 input.HeadphoneNoiseCancelling = false;
-                input.HeadphoneConnector = CableConnector.Jack35;
+                input.HeadphoneConnectorId = ConnectorTestData.Jack35;
                 input.HeadphoneHasMicrophone = true;
                 break;
             case "Laptop":
@@ -567,7 +567,7 @@ public class EditModelTests : RepoTestBase
         Assert.Equal(HeadphoneKind.OverEar, page.Product.HeadphoneKind);
         Assert.Equal(HeadphoneConnection.WiredAndWireless, page.Product.HeadphoneConnection);
         Assert.True(page.Product.HeadphoneNoiseCancelling);
-        Assert.Equal(CableConnector.UsbC, page.Product.HeadphoneConnector);
+        Assert.Equal(ConnectorTestData.UsbC, page.Product.HeadphoneConnectorId);
         Assert.True(page.Product.HeadphoneHasMicrophone);
         Assert.Equal(color.Id, page.Product.ColorId);
         Assert.Equal("AudioShield", page.Product.GuaranteeCorporation);
@@ -599,7 +599,7 @@ public class EditModelTests : RepoTestBase
                 HeadphoneKind = HeadphoneKind.Earbuds,
                 HeadphoneConnection = HeadphoneConnection.Wireless,
                 HeadphoneNoiseCancelling = false,
-                HeadphoneConnector = null,
+                HeadphoneConnectorId = null,
                 HeadphoneHasMicrophone = false,
                 GuaranteeCorporation = "Shop Warranty",
                 GuaranteeExpiry = new DateTime(2028, 3, 15),

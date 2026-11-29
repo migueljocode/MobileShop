@@ -279,7 +279,7 @@ public static class LegacyConnector
 - Risk: MEDIUM — the JavaScript port template cannot be tested in CI.
 - Confidence: MEDIUM
 
-## [ ] Step 2.4 — Edit form: cable and headphone connectors take Ids
+## ~~[x] Step 2.4 — Edit form: cable and headphone connectors take Ids~~
 - Files: modify 6: `Models/ViewModels/Web/BindModels/EditProductInputModel.cs`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`. Inspect only: `Web/Pages/Products/Edit.cshtml` (its script reads `Product.PortTypes` and `Product_PortTypes_`, which do not change).
 - Symbols: `EditProductInputModel.Connector1Id`, `Connector2Id` and `HeadphoneConnectorId`; `EditModel.Connectors` (renamed from `CableConnectors`); the edit validation (~1191 to 1194, ~1235 to 1236) and update (~1332 to 1333, ~1371) in `ProductsDataService`.
 - Current -> Desired: the edit form binds the enums. Afterwards it binds `int? Connector1Id`, `Connector2Id` and `HeadphoneConnectorId`, with its options from `GetConnectorsAsync()`.

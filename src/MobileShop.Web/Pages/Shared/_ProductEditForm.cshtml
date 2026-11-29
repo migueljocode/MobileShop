@@ -289,19 +289,19 @@
         <h2 class="form-section__title">Cable details</h2>
         <div class="row g-3">
             <div class="col-md-6">
-                <label asp-for="Product.Connector1" class="form-label">Connector 1</label>
-                <select asp-for="Product.Connector1" asp-items="@(new SelectList(Model.CableConnectors, "Id", "Name"))" class="form-select" required>
+                <label asp-for="Product.Connector1Id" class="form-label">Connector 1</label>
+                <select asp-for="Product.Connector1Id" asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))" class="form-select" required>
                     <option value="">-- Select connector --</option>
                 </select>
-                <span asp-validation-for="Product.Connector1" class="text-danger"></span>
+                <span asp-validation-for="Product.Connector1Id" class="text-danger"></span>
             </div>
 
             <div class="col-md-6">
-                <label asp-for="Product.Connector2" class="form-label">Connector 2</label>
-                <select asp-for="Product.Connector2" asp-items="@(new SelectList(Model.CableConnectors, "Id", "Name"))" class="form-select" required>
+                <label asp-for="Product.Connector2Id" class="form-label">Connector 2</label>
+                <select asp-for="Product.Connector2Id" asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))" class="form-select" required>
                     <option value="">-- Select connector --</option>
                 </select>
-                <span asp-validation-for="Product.Connector2" class="text-danger"></span>
+                <span asp-validation-for="Product.Connector2Id" class="text-danger"></span>
             </div>
 
             <div class="col-md-3">
@@ -405,11 +405,11 @@
                 <span asp-validation-for="Product.HeadphoneConnection" class="text-danger"></span>
             </div>
             <div class="col-md-6">
-                <label asp-for="Product.HeadphoneConnector" class="form-label">Connector</label>
-                <select asp-for="Product.HeadphoneConnector" asp-items="@(new SelectList(Model.CableConnectors, "Id", "Name"))" class="form-select">
+                <label asp-for="Product.HeadphoneConnectorId" class="form-label">Connector</label>
+                <select asp-for="Product.HeadphoneConnectorId" asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))" class="form-select">
                     <option value="">-- None --</option>
                 </select>
-                <span asp-validation-for="Product.HeadphoneConnector" class="text-danger"></span>
+                <span asp-validation-for="Product.HeadphoneConnectorId" class="text-danger"></span>
             </div>
             <div class="col-md-6">
                 <label asp-for="Product.HeadphoneHasMicrophone" class="form-label">Microphone</label>

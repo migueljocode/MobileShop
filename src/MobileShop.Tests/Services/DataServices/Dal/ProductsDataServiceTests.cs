@@ -2737,12 +2737,12 @@ public class ProductsDataServiceTests : RepoTestBase
             Type = "Cable",
             Identifier = "CHANGED-BARCODE",
             Price = product.Price,
-            Connector1 = null,
-            Connector2 = CableConnector.UsbA,
+            Connector1Id = null,
+            Connector2Id = ConnectorTestData.UsbA,
         });
 
         Assert.False(result.Succeeded);
-        Assert.Equal("Connector1", result.ErrorField);
+        Assert.Equal("Connector1Id", result.ErrorField);
         var unchanged = await Context.Products.AsNoTracking().SingleAsync(item => item.Id == product.Id);
         var cable = await Context.Cables.AsNoTracking().SingleAsync(item => item.ProductId == product.Id);
         Assert.Equal(product.Barcode, unchanged.Barcode);
@@ -2763,12 +2763,12 @@ public class ProductsDataServiceTests : RepoTestBase
             Type = "Cable",
             Identifier = "CHANGED-BARCODE",
             Price = product.Price,
-            Connector1 = (CableConnector)999,
-            Connector2 = CableConnector.UsbA,
+            Connector1Id = 999,
+            Connector2Id = ConnectorTestData.UsbA,
         });
 
         Assert.False(result.Succeeded);
-        Assert.Equal("Connector1", result.ErrorField);
+        Assert.Equal("Connector1Id", result.ErrorField);
         var unchanged = await Context.Products.AsNoTracking().SingleAsync(item => item.Id == product.Id);
         Assert.Equal(product.Barcode, unchanged.Barcode);
         Assert.Equal(product.Price, unchanged.Price);
@@ -2787,8 +2787,8 @@ public class ProductsDataServiceTests : RepoTestBase
             Type = "Cable",
             Identifier = product.Barcode,
             Price = product.Price,
-            Connector1 = CableConnector.Lightning,
-            Connector2 = CableConnector.MicroUsb,
+            Connector1Id = ConnectorTestData.Lightning,
+            Connector2Id = ConnectorTestData.MicroUsb,
             CableLength = 2m,
         });
 
@@ -2797,6 +2797,28 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Equal(CableConnector.Lightning, updated.Connector1);
         Assert.Equal(CableConnector.MicroUsb, updated.Connector2);
         Assert.Equal(2m, updated.Length);
+    }
+
+    [Fact]
+    public async Task UpdateProductAsync_cable_noop_post_reports_no_changes()
+    {
+        var product = TestDataHelpers.CreateProduct(Context);
+        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m });
+        Context.SaveChanges();
+
+        var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
+        {
+            ProductId = product.Id,
+            Type = "Cable",
+            Identifier = product.Barcode,
+            Price = product.Price,
+            Connector1Id = ConnectorTestData.UsbC,
+            Connector2Id = ConnectorTestData.UsbA,
+            CableLength = 1.5m,
+        });
+
+        Assert.True(result.Succeeded);
+        Assert.False(result.Changed);
     }
 
     [Fact]
@@ -3287,7 +3309,7 @@ public class ProductsDataServiceTests : RepoTestBase
             HeadphoneKind = HeadphoneKind.Headset,
             HeadphoneConnection = HeadphoneConnection.WiredAndWireless,
             HeadphoneNoiseCancelling = true,
-            HeadphoneConnector = CableConnector.Jack35,
+            HeadphoneConnectorId = ConnectorTestData.Jack35,
             HeadphoneHasMicrophone = false,
             Notes = "Edited notes",
         });
@@ -3339,7 +3361,7 @@ public class ProductsDataServiceTests : RepoTestBase
             HeadphoneKind = HeadphoneKind.Headset,
             HeadphoneConnection = HeadphoneConnection.Wired,
             HeadphoneNoiseCancelling = true,
-            HeadphoneConnector = null,
+            HeadphoneConnectorId = null,
             HeadphoneHasMicrophone = null,
         });
         Assert.True(cleared.Succeeded);

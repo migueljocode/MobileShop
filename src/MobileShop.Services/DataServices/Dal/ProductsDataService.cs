@@ -1218,12 +1218,17 @@ public class ProductsDataService(
         if (actualType == "Laptop" && input.DisplaySize is <= 0)
             return new ServiceResult(false, "Display size must be greater than 0.", nameof(input.DisplaySize), null);
 
+        CableConnector? cableConnector1 = null;
+        CableConnector? cableConnector2 = null;
         if (actualType == "Cable")
         {
-            if (input.Connector1 is null || !Enum.IsDefined(input.Connector1.Value))
-                return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(input.Connector1), null);
-            if (input.Connector2 is null || !Enum.IsDefined(input.Connector2.Value))
-                return new ServiceResult(false, "Select a valid connector for Connector 2.", nameof(input.Connector2), null);
+            var live = await GetConnectorsAsync();
+            if (!input.Connector1Id.HasValue || !IsLiveConnector(live, input.Connector1Id.Value) || !LegacyConnector.TryFromId(input.Connector1Id.Value, out var c1))
+                return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(input.Connector1Id), null);
+            if (!input.Connector2Id.HasValue || !IsLiveConnector(live, input.Connector2Id.Value) || !LegacyConnector.TryFromId(input.Connector2Id.Value, out var c2))
+                return new ServiceResult(false, "Select a valid connector for Connector 2.", nameof(input.Connector2Id), null);
+            cableConnector1 = c1;
+            cableConnector2 = c2;
             if (input.CableLength is < 0)
                 return new ServiceResult(false, "Cable length cannot be negative.", nameof(input.CableLength), null);
         }
@@ -1258,14 +1263,20 @@ public class ProductsDataService(
             if (input.Speed is < 0)
                 return new ServiceResult(false, "Storage speed cannot be negative.", nameof(input.Speed), null);
         }
+        CableConnector? headphoneConnector = null;
         if (actualType == "Headphone")
         {
             if (input.HeadphoneKind.HasValue && !Enum.IsDefined(input.HeadphoneKind.Value))
                 return new ServiceResult(false, "Select a valid headphone kind.", nameof(input.HeadphoneKind), null);
             if (input.HeadphoneConnection.HasValue && !Enum.IsDefined(input.HeadphoneConnection.Value))
                 return new ServiceResult(false, "Select a valid headphone connection.", nameof(input.HeadphoneConnection), null);
-            if (input.HeadphoneConnector.HasValue && !Enum.IsDefined(input.HeadphoneConnector.Value))
-                return new ServiceResult(false, "Select a valid connector.", nameof(input.HeadphoneConnector), null);
+            if (input.HeadphoneConnectorId.HasValue)
+            {
+                var live = await GetConnectorsAsync();
+                if (!IsLiveConnector(live, input.HeadphoneConnectorId.Value) || !LegacyConnector.TryFromId(input.HeadphoneConnectorId.Value, out var hc))
+                    return new ServiceResult(false, "Select a valid connector.", nameof(input.HeadphoneConnectorId), null);
+                headphoneConnector = hc;
+            }
         }
 
         List<Model>? selectedCompatibleModels = null;
@@ -1361,8 +1372,8 @@ public class ProductsDataService(
                 break;
 
             case "Cable":
-                product.CableProfile!.Connector1 = input.Connector1!.Value;
-                product.CableProfile.Connector2 = input.Connector2!.Value;
+                product.CableProfile!.Connector1 = cableConnector1!.Value;
+                product.CableProfile.Connector2 = cableConnector2!.Value;
                 product.CableProfile.Length = input.CableLength ?? product.CableProfile.Length;
                 product.CableProfile.Notes = NormalizeNote(input.Notes);
                 break;
@@ -1400,7 +1411,7 @@ public class ProductsDataService(
                 product.HeadphoneProfile!.Kind = input.HeadphoneKind ?? product.HeadphoneProfile.Kind;
                 product.HeadphoneProfile.Connection = input.HeadphoneConnection ?? product.HeadphoneProfile.Connection;
                 product.HeadphoneProfile.NoiseCancelling = input.HeadphoneNoiseCancelling ?? product.HeadphoneProfile.NoiseCancelling;
-                product.HeadphoneProfile.Connector = input.HeadphoneConnector;
+                product.HeadphoneProfile.Connector = headphoneConnector;
                 product.HeadphoneProfile.HasMicrophone = input.HeadphoneHasMicrophone;
                 product.HeadphoneProfile.Notes = NormalizeNote(input.Notes);
                 break;

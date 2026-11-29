@@ -7,7 +7,7 @@ public class EditModel(
     public IReadOnlyList<DropdownOptionViewModel> Colors { get; private set; } = [];
     public IReadOnlyList<DropdownOptionViewModel> PartNumbers { get; private set; } = [];
     public IReadOnlyList<string> Corporations { get; private set; } = [];
-    public IReadOnlyList<DropdownOptionViewModel> CableConnectors { get; private set; } = [];
+    public IReadOnlyList<DropdownOptionViewModel> Connectors { get; private set; } = [];
     public IReadOnlyList<DropdownOptionViewModel> CompatibleModelOptions { get; private set; } = [];
     public IReadOnlyList<DropdownOptionViewModel> Manufacturers { get; private set; } = [];
     public IReadOnlyList<DropdownOptionViewModel> SelectedGlassFits { get; private set; } = [];
@@ -95,10 +95,10 @@ public class EditModel(
 
             if (existingProduct.CableProfile is not null)
             {
-                if (Product.Connector1 is null || !Enum.IsDefined(Product.Connector1.Value))
-                    ModelState.AddModelError("Product.Connector1", "Select a valid connector for Connector 1.");
-                if (Product.Connector2 is null || !Enum.IsDefined(Product.Connector2.Value))
-                    ModelState.AddModelError("Product.Connector2", "Select a valid connector for Connector 2.");
+                if (Product.Connector1Id is null)
+                    ModelState.AddModelError("Product.Connector1Id", "Select a valid connector for Connector 1.");
+                if (Product.Connector2Id is null)
+                    ModelState.AddModelError("Product.Connector2Id", "Select a valid connector for Connector 2.");
             }
         }
 
@@ -125,10 +125,7 @@ public class EditModel(
 
     private async Task PopulateDropdownsAsync(string type)
     {
-        CableConnectors = Enum.GetValues<CableConnector>()
-            .Select(connector => new DropdownOptionViewModel((int)connector, connector.ToString()))
-            .ToList()
-            .AsReadOnly();
+        Connectors = await dataService.GetConnectorsAsync();
 
         if (type == "Phone" || type == "Tablet" || type == "Smart Watch" || type == "Laptop" || type == "Headphone")
         {
@@ -218,8 +215,8 @@ public class EditModel(
             SecurityAnswer2 = product.AppleIdProfile?.SecurityAnswer2,
             SecurityAnswer3 = product.AppleIdProfile?.SecurityAnswer3,
             // Cable-specific
-            Connector1 = product.CableProfile?.Connector1,
-            Connector2 = product.CableProfile?.Connector2,
+            Connector1Id = product.CableProfile?.Connector1 is { } connector1 ? LegacyConnector.ToId(connector1) : null,
+            Connector2Id = product.CableProfile?.Connector2 is { } connector2 ? LegacyConnector.ToId(connector2) : null,
             CableLength = product.CableProfile?.Length,
             // Charger-specific
             Wattage = product.ChargerProfile?.Wattage,
@@ -238,7 +235,7 @@ public class EditModel(
             HeadphoneKind = product.HeadphoneProfile?.Kind,
             HeadphoneConnection = product.HeadphoneProfile?.Connection,
             HeadphoneNoiseCancelling = product.HeadphoneProfile?.NoiseCancelling,
-            HeadphoneConnector = product.HeadphoneProfile?.Connector,
+            HeadphoneConnectorId = product.HeadphoneProfile?.Connector is { } connector ? LegacyConnector.ToId(connector) : null,
             HeadphoneHasMicrophone = product.HeadphoneProfile?.HasMicrophone,
             // Case/Glass-specific
             CompatibleModels = product.CaseProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList() ??
