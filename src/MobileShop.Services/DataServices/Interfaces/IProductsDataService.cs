@@ -37,6 +37,7 @@ public interface IProductsDataService
     Task<IReadOnlyList<DropdownOptionViewModel>> GetStorageCapacitiesAsync();
     Task<IReadOnlyList<DropdownOptionViewModel>> GetCpusAsync();
     Task<IReadOnlyList<DropdownOptionViewModel>> GetGpusAsync();
+    Task<IReadOnlyList<DropdownOptionViewModel>> GetConnectorsAsync();
 
     /// <summary>Gets all distinct guarantee corporation names.</summary>
     Task<IReadOnlyList<string>> GetGuaranteeCorporationsAsync();

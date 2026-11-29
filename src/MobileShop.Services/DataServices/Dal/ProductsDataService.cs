@@ -24,6 +24,7 @@ public class ProductsDataService(
     IBaseRepo<StorageCapacity> storageCapacities,
     IBaseRepo<Cpu> cpus,
     IBaseRepo<Gpu> gpus,
+    IBaseRepo<Connector> connectors,
     ILogger<ProductsDataService> logger)
     : IProductsDataService
 {
@@ -431,6 +432,14 @@ public class ProductsDataService(
         => (await gpus.FindAllAsync())
             .OrderBy(gpu => gpu.Name)
             .Select(gpu => new DropdownOptionViewModel(gpu.Id, gpu.Name))
+            .ToList()
+            .AsReadOnly();
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DropdownOptionViewModel>> GetConnectorsAsync()
+        => (await connectors.FindAllAsync())
+            .OrderBy(connector => connector.Id)
+            .Select(connector => new DropdownOptionViewModel(connector.Id, connector.Name))
             .ToList()
             .AsReadOnly();
 

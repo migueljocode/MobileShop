@@ -194,7 +194,7 @@ Adds the table, its seed and `GetConnectorsAsync`. Nothing that reads the enum c
 - Risk: LOW
 - Confidence: MEDIUM
 
-## [ ] Step 1.3 — Add GetConnectorsAsync to the data service
+## ~~[x] Step 1.3 — Add GetConnectorsAsync to the data service~~
 - Files: modify 11: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, and the eight test files that build `ProductsDataService` by hand: `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs` (also the new cases), `Tests/Services/DataServices/Dal/ProductsDataServiceEditIncludesTests.cs`, and under `Tests/Web/Pages/Products/`: `CreateAppleIdModelTests.cs`, `CreateGlassModelTests.cs`, `CreatePhoneModelTests.cs`, `CreateDeviceModelTests.cs`, `EditModelTests.cs`, `CreateAccessoryModelTests.cs`. Do not touch anything else (the API stub is the only API-side edit this plan allows; it lives in `Services/`, not in `src/MobileShop.Api`).
 - Symbols: `IProductsDataService.GetConnectorsAsync()`, the `ProductsDataService` primary constructor, `ProductsDataService.GetConnectorsAsync()`, `ApiProductsDataService.GetConnectorsAsync()`, `DropdownOptionViewModel(int Id, string Name)`.
 - Current -> Desired: nothing can read the connector list. Afterwards the service returns the live connectors in Id order, the way `GetCpusAsync` returns CPUs.

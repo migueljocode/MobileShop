@@ -36,6 +36,7 @@ public class ProductsDataServiceTests : RepoTestBase
             new BaseRepo<StorageCapacity>(Context),
             new BaseRepo<Cpu>(Context),
             new BaseRepo<Gpu>(Context),
+            new BaseRepo<Connector>(Context),
             NullLogger<ProductsDataService>.Instance);
     }
 
@@ -127,6 +128,29 @@ public class ProductsDataServiceTests : RepoTestBase
         var options = await _service.GetColorsAsync();
 
         Assert.Equal(2, options.Count);
+    }
+
+    [Fact]
+    public async Task GetConnectorsAsync_returns_live_connectors_in_id_order()
+    {
+        var options = await _service.GetConnectorsAsync();
+
+        Assert.Equal(
+            ConnectorTestData.All.Select(item => new DropdownOptionViewModel(item.Id, item.Name)),
+            options);
+    }
+
+    [Fact]
+    public async Task GetConnectorsAsync_excludes_soft_deleted_connectors()
+    {
+        var connector = await Context.Connectors.SingleAsync(item => item.Id == 4);
+        connector.IsDeleted = true;
+        await Context.SaveChangesAsync();
+
+        var options = await _service.GetConnectorsAsync();
+
+        Assert.Equal(8, options.Count);
+        Assert.DoesNotContain(options, item => item.Id == 4);
     }
 
     [Fact]

@@ -20,6 +20,7 @@ public class ProductsDataServiceEditIncludesTests : RepoTestBase
         new BaseRepo<StorageCapacity>(Context),
         new BaseRepo<Cpu>(Context),
         new BaseRepo<Gpu>(Context),
+        new BaseRepo<Connector>(Context),
         NullLogger<ProductsDataService>.Instance);
 
     [Fact]

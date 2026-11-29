@@ -32,6 +32,7 @@ public class CreateAppleIdModelTests : RepoTestBase
             new BaseRepo<StorageCapacity>(Context),
             new BaseRepo<Cpu>(Context),
             new BaseRepo<Gpu>(Context),
+            new BaseRepo<Connector>(Context),
             NullLogger<ProductsDataService>.Instance);
 
         // the AppleId category and the Apple manufacturer come from the catalog seed data in production

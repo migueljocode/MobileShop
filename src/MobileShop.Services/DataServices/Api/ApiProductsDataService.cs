@@ -36,6 +36,9 @@ public class ApiProductsDataService : IProductsDataService
     public Task<IReadOnlyList<DropdownOptionViewModel>> GetGpusAsync()
         => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
 
+    public Task<IReadOnlyList<DropdownOptionViewModel>> GetConnectorsAsync()
+        => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
+
     /// <inheritdoc />
     public Task<IReadOnlyList<string>> GetGuaranteeCorporationsAsync()
         => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
