@@ -122,6 +122,21 @@ public class MigrationChainTests : IDisposable
             .ToList();
         Assert.Contains(headphoneIndexes, idx => idx.Name == "IX_Headphones_ConnectorId");
         Assert.Contains(headphoneIndexes, idx => idx.Name == "IX_Headphones_ProductId" && idx.IsUnique == 1);
+
+        var portForeignKeys = _context.Database
+            .SqlQueryRaw<ForeignKeyRow>(
+                "SELECT \"table\" AS TargetTable, \"from\" AS FromColumn, \"to\" AS ToColumn, \"on_delete\" AS OnDelete FROM pragma_foreign_key_list('PowerBankPorts')")
+            .ToList();
+        Assert.Contains(portForeignKeys, fk =>
+            fk.TargetTable == "Connectors" && fk.FromColumn == "ConnectorId" && fk.ToColumn == "Id" && fk.OnDelete == "NO ACTION");
+        Assert.Contains(portForeignKeys, fk =>
+            fk.TargetTable == "PowerBanks" && fk.FromColumn == "PowerBankId" && fk.ToColumn == "Id" && fk.OnDelete == "CASCADE");
+
+        var portIndexes = _context.Database
+            .SqlQueryRaw<IndexRow>("SELECT name AS Name, \"unique\" AS IsUnique FROM pragma_index_list('PowerBankPorts')")
+            .ToList();
+        Assert.Contains(portIndexes, idx => idx.Name == "IX_PowerBankPorts_ConnectorId");
+        Assert.Contains(portIndexes, idx => idx.Name == "IX_PowerBankPorts_PowerBankId_PortNumber" && idx.IsUnique == 1);
         Assert.Contains("IsDeleted = 0", connectorIndexSql, StringComparison.Ordinal);
     }
 
@@ -281,30 +296,49 @@ public class MigrationChainTests : IDisposable
     }
 
     [Theory]
-    [InlineData("-1")]
-    [InlineData("9")]
-    [InlineData("'UsbC'")]
-    public void Legacy_connector_guard_rejects_unmapped_values(string badLiteral)
+    [InlineData("Headphones", "-1")]
+    [InlineData("Headphones", "9")]
+    [InlineData("Headphones", "'UsbC'")]
+    [InlineData("PowerBankPorts", "-1")]
+    [InlineData("PowerBankPorts", "9")]
+    [InlineData("PowerBankPorts", "'UsbC'")]
+    public void Legacy_connector_guard_rejects_unmapped_values(string table, string badLiteral)
     {
         _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
         _context.Database.ExecuteSqlRaw("""
             INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'AudioMaker', 0);
             INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Headphone', 0);
             INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Model H', 0);
-            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 100, 1, 'hp-bad', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 100, 1, 'bad-row', 0);
             """);
-        _context.Database.ExecuteSqlRaw(
-            $"INSERT INTO Headphones (Id, ProductId, Kind, Connection, NoiseCancelling, Connector, IsDeleted) VALUES (1, 1, 0, 0, 0, {badLiteral}, 0);");
+
+        if (table == "Headphones")
+        {
+            _context.Database.ExecuteSqlRaw(
+                $"INSERT INTO Headphones (Id, ProductId, Kind, Connection, NoiseCancelling, Connector, IsDeleted) VALUES (1, 1, 0, 0, 0, {badLiteral}, 0);");
+        }
+        else if (table == "PowerBankPorts")
+        {
+            _context.Database.ExecuteSqlRaw("""
+                INSERT INTO PowerBanks (Id, ProductId, CapacityMah, MaxWattage, PortCount, Pd, IsDeleted)
+                VALUES (1, 1, 10000, 20, 1, 1, 0);
+                """);
+            _context.Database.ExecuteSqlRaw(
+                $"INSERT INTO PowerBankPorts (Id, PowerBankId, PortNumber, Connector, IsDeleted) VALUES (1, 1, 1, {badLiteral}, 0);");
+        }
 
         var ex = Assert.ThrowsAny<Exception>(() => _context.Database.Migrate());
         Assert.Contains("abort_unmapped_legacy_connector_value", ex.Message);
         Assert.DoesNotContain("20261123100000_MoveConnectorsToLookupTable", _context.Database.GetAppliedMigrations());
 
-        var columns = _context.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Headphones')")
-            .ToList();
-        Assert.Contains("Connector", columns);
-        Assert.DoesNotContain("ConnectorId", columns);
+        foreach (var checkTable in new[] { "Headphones", "PowerBankPorts" })
+        {
+            var columns = _context.Database
+                .SqlQueryRaw<string>($"SELECT name AS Value FROM pragma_table_info('{checkTable}')")
+                .ToList();
+            Assert.Contains("Connector", columns);
+            Assert.DoesNotContain("ConnectorId", columns);
+        }
     }
 
     [Fact]
@@ -417,6 +451,124 @@ public class MigrationChainTests : IDisposable
         Assert.Equal(10, _context.Database.SqlQueryRaw<int>("SELECT ConnectorId AS Value FROM \"Headphones\" WHERE Id = 1").Single());
     }
 
+    [Fact]
+    public void PowerBankPorts_flip_keeps_every_row()
+    {
+        _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'PowerMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'PowerBank', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Bank M', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
+                (1, 100, 1, 'pb-1', 0),
+                (2, 200, 1, 'pb-2', 1);
+            INSERT INTO PowerBanks (Id, ProductId, CapacityMah, MaxWattage, PortCount, Pd, IsDeleted) VALUES
+                (1, 1, 20000, 65, 9, 1, 0),
+                (2, 2, 10000, 20, 1, 0, 1);
+            INSERT INTO PowerBankPorts (Id, PowerBankId, PortNumber, Connector, TimeStamp, IsDeleted) VALUES
+                (1, 1, 1, 0, X'0102', 0),
+                (2, 1, 2, 1, X'0304', 0),
+                (3, 1, 3, 2, X'0506', 0),
+                (4, 1, 4, 3, X'0708', 0),
+                (5, 1, 5, 4, X'090A', 0),
+                (6, 1, 6, 5, X'0B0C', 0),
+                (7, 1, 7, 6, X'0D0E', 0),
+                (8, 1, 8, 7, X'0F10', 0),
+                (9, 1, 9, 8, X'1112', 0),
+                (10, 2, 1, 2, X'1314', 1);
+            """);
+
+        _context.Database.Migrate();
+
+        var rows = _context.Database
+            .SqlQueryRaw<PowerBankPortMigratedRow>("""
+                SELECT p.Id, p.PowerBankId, p.PortNumber, p.ConnectorId, c.Name AS ConnectorName, p.TimeStamp, p.IsDeleted
+                FROM "PowerBankPorts" p
+                JOIN "Connectors" c ON c."Id" = p."ConnectorId"
+                ORDER BY p.Id
+                """)
+            .ToList();
+
+        Assert.Equal(10, rows.Count);
+        for (var i = 0; i < 9; i++)
+        {
+            Assert.Equal(i + 1, rows[i].PortNumber);
+            Assert.Equal(i + 1, rows[i].ConnectorId);
+            Assert.Equal(ConnectorTestData.All[i].Name, rows[i].ConnectorName);
+            Assert.Equal(new byte[] { (byte)(2 * i + 1), (byte)(2 * i + 2) }, rows[i].TimeStamp);
+            Assert.False(rows[i].IsDeleted);
+        }
+
+        Assert.Equal((10, 2, 1, 3, "Lightning", true),
+            (rows[9].Id, rows[9].PowerBankId, rows[9].PortNumber, rows[9].ConnectorId, rows[9].ConnectorName, rows[9].IsDeleted));
+        Assert.Equal(new byte[] { 0x13, 0x14 }, rows[9].TimeStamp);
+    }
+
+    [Fact]
+    public void PowerBankPorts_down_restores_legacy_column()
+    {
+        _context.GetService<IMigrator>().Migrate("20261123100000_MoveConnectorsToLookupTable");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'PowerMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'PowerBank', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Bank M', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
+                (1, 100, 1, 'pb-1', 0),
+                (2, 200, 1, 'pb-2', 1);
+            INSERT INTO PowerBanks (Id, ProductId, CapacityMah, MaxWattage, PortCount, Pd, IsDeleted) VALUES
+                (1, 1, 20000, 65, 2, 1, 0),
+                (2, 2, 10000, 20, 1, 0, 1);
+            INSERT INTO PowerBankPorts (Id, PowerBankId, PortNumber, ConnectorId, TimeStamp, IsDeleted) VALUES
+                (1, 1, 1, 1, X'0102', 0),
+                (2, 1, 2, 9, X'0304', 0),
+                (3, 2, 1, 3, X'0506', 1);
+            """);
+
+        _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
+
+        var columns = _context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('PowerBankPorts')")
+            .ToList();
+        Assert.Contains("Connector", columns);
+        Assert.DoesNotContain("ConnectorId", columns);
+
+        var rows = _context.Database
+            .SqlQueryRaw<PowerBankPortLegacyRow>("""
+                SELECT Id, PowerBankId, PortNumber, Connector, TimeStamp, IsDeleted
+                FROM "PowerBankPorts"
+                ORDER BY Id
+                """)
+            .ToList();
+
+        Assert.Equal(3, rows.Count);
+        Assert.Equal((1, 1, 1, 0, false), (rows[0].Id, rows[0].PowerBankId, rows[0].PortNumber, rows[0].Connector, rows[0].IsDeleted));
+        Assert.Equal(new byte[] { 0x01, 0x02 }, rows[0].TimeStamp);
+        Assert.Equal((2, 1, 2, 8, false), (rows[1].Id, rows[1].PowerBankId, rows[1].PortNumber, rows[1].Connector, rows[1].IsDeleted));
+        Assert.Equal(new byte[] { 0x03, 0x04 }, rows[1].TimeStamp);
+        Assert.Equal((3, 2, 1, 2, true), (rows[2].Id, rows[2].PowerBankId, rows[2].PortNumber, rows[2].Connector, rows[2].IsDeleted));
+        Assert.Equal(new byte[] { 0x05, 0x06 }, rows[2].TimeStamp);
+    }
+
+    [Fact]
+    public void PowerBankPorts_down_stops_when_connector_id_outside_legacy_range()
+    {
+        _context.GetService<IMigrator>().Migrate("20261123100000_MoveConnectorsToLookupTable");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO "Connectors" ("Id", "Name", "IsDeleted") VALUES (10, 'Custom', 0);
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'PowerMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'PowerBank', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Bank M', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 100, 1, 'pb-10', 0);
+            INSERT INTO PowerBanks (Id, ProductId, CapacityMah, MaxWattage, PortCount, Pd, IsDeleted) VALUES (1, 1, 10000, 20, 1, 1, 0);
+            INSERT INTO PowerBankPorts (Id, PowerBankId, PortNumber, ConnectorId, IsDeleted) VALUES (1, 1, 1, 10, 0);
+            """);
+
+        var ex = Assert.ThrowsAny<Exception>(() => _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable"));
+        Assert.Contains("abort_connector_id_outside_legacy_enum_range", ex.Message);
+        Assert.Contains("20261123100000_MoveConnectorsToLookupTable", _context.Database.GetAppliedMigrations());
+        Assert.Equal(10, _context.Database.SqlQueryRaw<int>("SELECT ConnectorId AS Value FROM \"PowerBankPorts\" WHERE Id = 1").Single());
+    }
+
     private sealed class ForeignKeyRow
     {
         public string TargetTable { get; set; } = string.Empty;
@@ -455,6 +607,27 @@ public class MigrationChainTests : IDisposable
         public int? Connector { get; set; }
         public bool? HasMicrophone { get; set; }
         public string? Notes { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+
+    private sealed class PowerBankPortMigratedRow
+    {
+        public int Id { get; set; }
+        public int PowerBankId { get; set; }
+        public int PortNumber { get; set; }
+        public int ConnectorId { get; set; }
+        public string ConnectorName { get; set; } = string.Empty;
+        public byte[]? TimeStamp { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+
+    private sealed class PowerBankPortLegacyRow
+    {
+        public int Id { get; set; }
+        public int PowerBankId { get; set; }
+        public int PortNumber { get; set; }
+        public int Connector { get; set; }
+        public byte[]? TimeStamp { get; set; }
         public bool IsDeleted { get; set; }
     }
 

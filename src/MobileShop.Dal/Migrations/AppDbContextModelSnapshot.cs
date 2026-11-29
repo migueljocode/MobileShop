@@ -934,7 +934,7 @@ namespace MobileShop.Dal.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Connector")
+                    b.Property<int>("ConnectorId")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsDeleted")
@@ -952,6 +952,8 @@ namespace MobileShop.Dal.Migrations
                         .HasColumnType("BLOB");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConnectorId");
 
                     b.HasIndex("PowerBankId", "PortNumber")
                         .IsUnique();
@@ -1554,11 +1556,19 @@ namespace MobileShop.Dal.Migrations
 
             modelBuilder.Entity("MobileShop.Models.Entities.PowerBankPort", b =>
                 {
+                    b.HasOne("MobileShop.Models.Entities.Connector", "ConnectorNavigation")
+                        .WithMany()
+                        .HasForeignKey("ConnectorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("MobileShop.Models.Entities.PowerBank", "PowerBankNavigation")
                         .WithMany("Ports")
                         .HasForeignKey("PowerBankId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ConnectorNavigation");
 
                     b.Navigation("PowerBankNavigation");
                 });

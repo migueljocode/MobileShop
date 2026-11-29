@@ -2531,7 +2531,7 @@ public class ProductsDataServiceTests : RepoTestBase
         var powerBank = Context.Products.Single(product => product.PowerBankProfile != null);
         var powerBankDetails = await _service.GetDetailsAsync(powerBank.Id, "powerbank");
         Assert.NotNull(powerBankDetails);
-        Assert.Equal([CableConnector.UsbC, CableConnector.Hdmi], powerBankDetails!.PortTypes);
+        Assert.Equal(["USB-C", "HDMI"], powerBankDetails!.PortTypes);
     }
 
     [Fact]
@@ -2563,7 +2563,7 @@ public class ProductsDataServiceTests : RepoTestBase
             .Where(port => port.PowerBankNavigation.ProductId == created.EntityId)
             .OrderBy(port => port.PortNumber)
             .ToList();
-        Assert.Equal([CableConnector.UsbC, CableConnector.Hdmi], savedPorts.Select(port => port.Connector).ToArray());
+        Assert.Equal([ConnectorTestData.UsbC, ConnectorTestData.Hdmi], savedPorts.Select(port => port.ConnectorId).ToArray());
 
         foreach (var badId in new[] { 0, 10 })
         {
@@ -2962,7 +2962,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Context.PowerBanks.Add(new PowerBank
         {
             ProductId = product.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 2,
-            Ports = [new PowerBankPort { PortNumber = 1, Connector = CableConnector.UsbC }, new PowerBankPort { PortNumber = 2, Connector = CableConnector.UsbA }]
+            Ports = [new PowerBankPort { PortNumber = 1, ConnectorId = ConnectorTestData.UsbC }, new PowerBankPort { PortNumber = 2, ConnectorId = ConnectorTestData.UsbA }]
         });
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
@@ -2974,7 +2974,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.True(result.Succeeded);
         var updated = await Context.PowerBanks.AsNoTracking().Include(bank => bank.Ports).SingleAsync(bank => bank.ProductId == product.Id);
         Assert.Equal(2, updated.PortCount);
-        Assert.Equal(new[] { CableConnector.Hdmi, CableConnector.Lightning }, updated.Ports.OrderBy(port => port.PortNumber).Select(port => port.Connector));
+        Assert.Equal(new[] { ConnectorTestData.Hdmi, ConnectorTestData.Lightning }, updated.Ports.OrderBy(port => port.PortNumber).Select(port => port.ConnectorId));
         Assert.Equal(new[] { 1, 2 }, updated.Ports.OrderBy(port => port.PortNumber).Select(port => port.PortNumber));
     }
 
@@ -2982,7 +2982,7 @@ public class ProductsDataServiceTests : RepoTestBase
     public async Task UpdateProductAsync_rejects_power_bank_port_count_mismatch_before_mutation()
     {
         var product = TestDataHelpers.CreateProduct(Context);
-        Context.PowerBanks.Add(new PowerBank { ProductId = product.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 1, Ports = [new PowerBankPort { PortNumber = 1, Connector = CableConnector.UsbC }] });
+        Context.PowerBanks.Add(new PowerBank { ProductId = product.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 1, Ports = [new PowerBankPort { PortNumber = 1, ConnectorId = ConnectorTestData.UsbC }] });
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
@@ -3002,7 +3002,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Context.PowerBanks.Add(new PowerBank
         {
             ProductId = product.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 2,
-            Ports = [new PowerBankPort { PortNumber = 1, Connector = CableConnector.UsbC }, new PowerBankPort { PortNumber = 2, Connector = CableConnector.UsbA }]
+            Ports = [new PowerBankPort { PortNumber = 1, ConnectorId = ConnectorTestData.UsbC }, new PowerBankPort { PortNumber = 2, ConnectorId = ConnectorTestData.UsbA }]
         });
         await Context.SaveChangesAsync();
 
@@ -3041,7 +3041,7 @@ public class ProductsDataServiceTests : RepoTestBase
             .OrderBy(port => port.PortNumber)
             .ToListAsync();
         Assert.Equal([1, 2], updatedPorts.Select(port => port.PortNumber).ToArray());
-        Assert.Equal([CableConnector.Jack35, CableConnector.UsbC], updatedPorts.Select(port => port.Connector).ToArray());
+        Assert.Equal([ConnectorTestData.Jack35, ConnectorTestData.UsbC], updatedPorts.Select(port => port.ConnectorId).ToArray());
     }
 
     [Fact]

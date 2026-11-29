@@ -47,7 +47,7 @@ public class CreateAccessoryModelTests : RepoTestBase
         var page = new CreatePowerBankModel(Service()) { Input = new CreatePowerBankInputModel { SellerId = 1, ManufacturerId = m.Id, ModelId = model.Id, CapacityMah = 20000, MaxWattage = 30, PortCount = 2, PortTypes = [ConnectorTestData.UsbC, ConnectorTestData.UsbA], Pd = true, Price = 100, Count = 2 } };
         Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
         Assert.Equal(2, Context.PowerBanks.Count()); Assert.All(Context.PowerBanks, x => Assert.Equal(20000, x.CapacityMah));
-        Assert.All(Context.PowerBanks, x => Assert.Equal([CableConnector.UsbC, CableConnector.UsbA], x.Ports.OrderBy(port => port.PortNumber).Select(port => port.Connector).ToArray()));
+        Assert.All(Context.PowerBanks, x => Assert.Equal([ConnectorTestData.UsbC, ConnectorTestData.UsbA], x.Ports.OrderBy(port => port.PortNumber).Select(port => port.ConnectorId).ToArray()));
     }
 
     [Fact] public async Task PowerBank_Create_Requires_a_type_for_each_port()

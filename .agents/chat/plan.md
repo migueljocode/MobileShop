@@ -343,7 +343,7 @@ The only stage that changes stored data. One table per step (3.1 Headphones, 3.2
 - Risk: HIGH — first hand-written data migration and the first hand-built Designer for it.
 - Confidence: MEDIUM
 
-## [ ] Step 3.2 — PowerBankPorts: Connector becomes ConnectorId (M2 grows)
+## ~~[x] Step 3.2 — PowerBankPorts: Connector becomes ConnectorId (M2 grows)~~
 - Files: edit `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.cs` and regenerate `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.Designer.cs` (both exist from Step 3.1). Modify 10: `Models/Entities/PowerBankPort.cs`, `Models/Entities/Configuration/PowerBankPortConfiguration.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Web/Pages/Products/Edit.cshtml.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`. Inspect only: `Web/Pages/Products/Details.cshtml` (line 110 joins `PortTypes`; the strings need no edit). Do not touch the Cable entity and configuration or `Models/Enums/*`.
 - Symbols: `PowerBankPort.ConnectorId`, `PowerBankPort.ConnectorNavigation`, `PowerBankPortConfiguration`, `ProductDetailsViewModel.PortTypes`, `parsedPortTypes`.
 - Current -> Desired: `PowerBankPorts.Connector` is a NOT NULL integer (the enum value). Afterwards `PowerBankPorts.ConnectorId` is a NOT NULL foreign key to `Connectors(Id)`, value + 1, and every reader uses it.

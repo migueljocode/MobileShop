@@ -489,7 +489,7 @@ public class EditModelTests : RepoTestBase
                 Context.PowerBanks.Add(new PowerBank
                 {
                     ProductId = product.Id, CapacityMah = 10000, MaxWattage = 20, PortCount = 1, Notes = "original note",
-                    Ports = [new PowerBankPort { PortNumber = 1, Connector = CableConnector.UsbC }]
+                    Ports = [new PowerBankPort { PortNumber = 1, ConnectorId = ConnectorTestData.UsbC }]
                 });
                 break;
             case "Portable Storage":

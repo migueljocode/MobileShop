@@ -307,7 +307,7 @@ public class ProductsDataService(
         }
         else if (string.Equals(type, "powerbank", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Power Bank", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { CapacityMah = product.PowerBankProfile!.CapacityMah, MaxWattage = product.PowerBankProfile.MaxWattage, PortCount = product.PowerBankProfile.PortCount, PortTypes = product.PowerBankProfile.Ports.OrderBy(port => port.PortNumber).Select(port => port.Connector).ToList(), Pd = product.PowerBankProfile.Pd, Notes = product.PowerBankProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Power Bank", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { CapacityMah = product.PowerBankProfile!.CapacityMah, MaxWattage = product.PowerBankProfile.MaxWattage, PortCount = product.PowerBankProfile.PortCount, PortTypes = product.PowerBankProfile.Ports.OrderBy(port => port.PortNumber).Select(port => port.ConnectorNavigation.Name).ToList(), Pd = product.PowerBankProfile.Pd, Notes = product.PowerBankProfile.Notes });
         }
         else if (string.Equals(type, "portablestorage", StringComparison.OrdinalIgnoreCase))
         {
@@ -1005,12 +1005,12 @@ public class ProductsDataService(
             return new ServiceResult(false, "Select a connector type for every port.", nameof(CreatePowerBankInputModel.PortTypes), null);
 
         var live = await GetConnectorsAsync();
-        List<CableConnector> mappedPorts = [];
+        List<int> mappedPorts = [];
         foreach (var id in input.PortTypes)
         {
-            if (!IsLiveConnector(live, id) || !LegacyConnector.TryFromId(id, out var connector))
+            if (!IsLiveConnector(live, id))
                 return new ServiceResult(false, "Select a valid connector type for every port.", nameof(CreatePowerBankInputModel.PortTypes), null);
-            mappedPorts.Add(connector);
+            mappedPorts.Add(id);
         }
 
         return await CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "PowerBank",
@@ -1020,10 +1020,10 @@ public class ProductsDataService(
                 MaxWattage = input.MaxWattage,
                 PortCount = input.PortCount,
                 Pd = input.Pd,
-                Ports = mappedPorts.Select((connector, index) => new PowerBankPort
+                Ports = mappedPorts.Select((connectorId, index) => new PowerBankPort
                 {
                     PortNumber = index + 1,
-                    Connector = connector
+                    ConnectorId = connectorId
                 }).ToList()
             });
     }
@@ -1235,7 +1235,7 @@ public class ProductsDataService(
             (input.Wattage is < 0 || input.PortCount is <= 0))
             return new ServiceResult(false, "Charger wattage must be non-negative and port count must be at least 1.", null, null);
 
-        List<CableConnector> parsedPortTypes = [];
+        List<int> parsedPortTypes = [];
         if (actualType == "Power Bank")
         {
             if (input.CapacityMah is < 0 || input.MaxWattage is < 0 || input.PortCount is null or <= 0)
@@ -1245,9 +1245,9 @@ public class ProductsDataService(
             var live = await GetConnectorsAsync();
             foreach (var portType in input.PortTypes)
             {
-                if (!IsLiveConnector(live, portType) || !LegacyConnector.TryFromId(portType, out var connector))
+                if (!IsLiveConnector(live, portType))
                     return new ServiceResult(false, "Select a valid connector for every port.", nameof(input.PortTypes), null);
-                parsedPortTypes.Add(connector);
+                parsedPortTypes.Add(portType);
             }
         }
 
@@ -1392,7 +1392,7 @@ public class ProductsDataService(
                     {
                         PowerBankNavigation = product.PowerBankProfile,
                         PortNumber = index + 1,
-                        Connector = parsedPortTypes[index]
+                        ConnectorId = parsedPortTypes[index]
                     });
                 product.PowerBankProfile.Notes = NormalizeNote(input.Notes);
                 break;
@@ -1547,7 +1547,7 @@ public class ProductsDataService(
                 product.PowerBankProfile.Pd,
                 product.PowerBankProfile.Notes,
                 Ports = product.PowerBankProfile.Ports.OrderBy(port => port.PortNumber)
-                    .Select(port => new { port.PortNumber, port.Connector }).ToArray()
+                    .Select(port => new { port.PortNumber, port.ConnectorId }).ToArray()
             },
             "Portable Storage" => new { product.PortableStorageProfile!.Kind, product.PortableStorageProfile.StorageCapacityId, product.PortableStorageProfile.Speed, product.PortableStorageProfile.Notes },
             "Headphone" => new

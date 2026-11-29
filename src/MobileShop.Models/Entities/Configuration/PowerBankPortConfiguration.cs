@@ -11,5 +11,10 @@ public class PowerBankPortConfiguration : IEntityTypeConfiguration<PowerBankPort
 
         builder.HasIndex(port => new { port.PowerBankId, port.PortNumber })
             .IsUnique();
+
+        builder.HasOne(port => port.ConnectorNavigation)
+            .WithMany()
+            .HasForeignKey(port => port.ConnectorId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }
