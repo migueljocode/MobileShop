@@ -385,7 +385,7 @@ The only stage that changes stored data. One table per step (3.1 Headphones, 3.2
 - Risk: HIGH — two keys to one table and the widest set of readers.
 - Confidence: MEDIUM
 
-## [ ] Step 3.4 — Test the whole update from the last release
+## ~~[x] Step 3.4 — Test the whole update from the last release~~
 - Files: modify 1: `Tests/Dal/EfStructures/MigrationChainTests.cs`. Test-only step: do not touch anything else.
 - Symbols: `Update_from_the_last_release_keeps_every_connector`, `Update_stops_when_any_table_has_a_bad_value`.
 - Current -> Desired: every flip is tested alone, from M1. Afterwards the whole update, M1 and M2 together in one `Migrate()` from the last release (`20261121100000_AddHeadphones`), is tested the way `mobileshop update` will run it.
