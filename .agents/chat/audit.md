@@ -1,3 +1,3 @@
-# Audit — Job B — Step 3.2 — PowerBankPorts: Connector becomes ConnectorId (M2 grows)
+# Audit — Job B — Step 3.3 — Cables: Connector1 and Connector2 become keys (M2 completed)
 
-**PASS** — verified commit `10bbaff` against Step 3.2 of `plan.md`: exact 13 files changed (`PowerBankPort`, `PowerBankPortConfiguration`, M2 + Designer, snapshot, `ProductDetailsViewModel`, `ProductsDataService`, `Edit.cshtml.cs`, `MigrationChainTests`, `ProductsDataServiceTests`, `CreateAccessoryModelTests`, `EditModelTests`, and `plan.md`), Designer check `IDENTICAL`, Conventional Commit used, and CI green (`Action: #805 — Success`).
+**PASS** — verified commit `c6c2c67` against Step 3.3 of `plan.md`: exact 20 files changed (`Cable`, `CableConfiguration`, `InvoiceProfileExtensions`, `ProductSpecExtensions`, `ProductDetailsViewModel`, snapshot, M2 + Designer, `sample-data.json`, `ProductsDataService`, `TransactionsDataService`, `Details.cshtml`, `Edit.cshtml.cs`, the six test files, and `plan.md`), Designer check `IDENTICAL`, `LegacyConnector.TryFromId`/`ToId` grep returns only `LegacyConnectorTests.cs`, Conventional Commit used, and CI green (`Action: #806 — Success`).
