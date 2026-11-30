@@ -1,3 +1,3 @@
-# Audit — Job B — Step 3.1 — Headphones: Connector becomes ConnectorId (M2 starts here)
+# Audit — Job B — Step 3.2 — PowerBankPorts: Connector becomes ConnectorId (M2 grows)
 
-**PASS** — verified commits `96d261e` and `21c5623` against Step 3.1 of `plan.md`: exact 19 files changed (`Headphone`, `HeadphoneConfiguration`, M2 + Designer, snapshot, `InvoiceProfileExtensions`, `ProductSpecExtensions`, `ProductDetailsViewModel`, `ProductsDataService`, `TransactionsDataService`, `Details.cshtml`, `Edit.cshtml.cs`, the six test files, and `plan.md`), Designer check `IDENTICAL`, `HeadphoneConnector\b` grep clean, Conventional Commits used, and CI green (`Action: #804 — Success`).
+**PASS** — verified commit `10bbaff` against Step 3.2 of `plan.md`: exact 13 files changed (`PowerBankPort`, `PowerBankPortConfiguration`, M2 + Designer, snapshot, `ProductDetailsViewModel`, `ProductsDataService`, `Edit.cshtml.cs`, `MigrationChainTests`, `ProductsDataServiceTests`, `CreateAccessoryModelTests`, `EditModelTests`, and `plan.md`), Designer check `IDENTICAL`, Conventional Commit used, and CI green (`Action: #805 — Success`).
