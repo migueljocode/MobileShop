@@ -261,11 +261,11 @@ public class MigrationChainTests : IDisposable
             .Single();
         Assert.Equal(0, tableCount);
 
-        var restoredCableConnectors = _context.Database
+        var restoredConnectors = _context.Database
             .SqlQueryRaw<LegacyCableRow>("SELECT Connector1, Connector2 FROM \"Cables\"")
             .Single();
-        Assert.Equal(0, restoredCableConnectors.Connector1);
-        Assert.Equal(2, restoredCableConnectors.Connector2);
+        Assert.Equal(0, restoredConnectors.Connector1);
+        Assert.Equal(2, restoredConnectors.Connector2);
     }
 
     [Fact]
