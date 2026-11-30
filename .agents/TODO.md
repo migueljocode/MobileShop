@@ -1,4 +1,4 @@
 - [x] ~~Stage 1 — Add the Connectors lookup table, seeded and readable~~
 - [x] ~~Stage 2 — Move forms and validation to connector Ids, behind a temporary helper~~
 - [x] ~~Stage 3 — Move the stored connectors into the lookup table~~
-- [ ] Stage 4 — Retire the CableConnector enum and the helper
+- [x] ~~Stage 4 — Retire the CableConnector enum and the helper~~
