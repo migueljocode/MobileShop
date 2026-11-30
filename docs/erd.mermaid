@@ -34,6 +34,10 @@ erDiagram
     STORAGE_CAPACITY ||--o{ PORTABLE_STORAGE : "capacity"
     CPU ||--o{ LAPTOP : "processor"
     GPU o|--o{ LAPTOP : "graphics"
+    CONNECTOR ||--o{ CABLE : "first end"
+    CONNECTOR ||--o{ CABLE : "second end"
+    CONNECTOR o|--o{ HEADPHONE : "plug"
+    CONNECTOR ||--o{ POWER_BANK_PORT : "port type"
     PART_NUMBER o|--o{ PHONE : "part number"
     POWER_BANK ||--o{ POWER_BANK_PORT : "ports"
 
@@ -110,6 +114,10 @@ erDiagram
         string Name
     }
     GPU {
+        int Id PK
+        string Name
+    }
+    CONNECTOR {
         int Id PK
         string Name
     }
@@ -198,8 +206,8 @@ erDiagram
     CABLE {
         int Id PK
         int ProductId FK
-        int Connector1 "enum"
-        int Connector2 "enum"
+        int Connector1Id FK
+        int Connector2Id FK
         decimal Length
         string Notes
     }
@@ -209,7 +217,7 @@ erDiagram
         int Kind "enum"
         int Connection "enum"
         boolean NoiseCancelling
-        int Connector "enum nullable"
+        int ConnectorId FK "nullable"
         boolean HasMicrophone "nullable"
         string Notes
     }
@@ -234,7 +242,7 @@ erDiagram
         int Id PK
         int PowerBankId FK
         int PortNumber
-        int Connector "enum"
+        int ConnectorId FK
     }
     PORTABLE_STORAGE {
         int Id PK

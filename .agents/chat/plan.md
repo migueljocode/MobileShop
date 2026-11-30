@@ -405,7 +405,7 @@ After Stage 3 nothing reads the enum any more, so it and its temporary helper ar
 
 **Stage 4 validation** (Step 4.1 runs it and records the output in `act.md`): (a) CI green on the final commit, with its run number; (b) `grep -rnE 'CableConnector|LegacyConnector' src docs` prints nothing; (c) `git diff --name-only --diff-filter=A c94ee3c..HEAD -- src/MobileShop.Dal/Migrations` lists exactly four files: `20261122100000_CreateConnectorsTable.cs`, its `.Designer.cs`, `20261123100000_MoveConnectorsToLookupTable.cs` and its `.Designer.cs`; (d) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` prints nothing.
 
-## [ ] Step 4.1 — Delete the enum, the helper and its test; update the ERD
+## ~~[x] Step 4.1 — Delete the enum, the helper and its test; update the ERD~~
 - Files: delete 3: `Models/Enums/CableConnector.cs`, `Models/Enums/LegacyConnector.cs`, `Tests/Models/Enums/LegacyConnectorTests.cs` (the folder `Tests/Models/Enums/` goes with it). Modify 1: `docs/erd.mermaid`. Then follow the `AGENTS.md` graphify rule (`graphify update .`) and commit a refreshed `graphify-out/graph.json` by name if it changed. Do not touch anything else.
 - Symbols: none in code. In the ERD: the new entity `CONNECTOR` and the entities `CABLE`, `HEADPHONE` and `POWER_BANK_PORT`.
 - Current -> Desired: `CableConnector` and `LegacyConnector` exist but nothing uses them (the Stage 3 validation proves it), and the ERD still shows the four enum columns. Afterwards both are gone and the ERD shows the `Connectors` table and its keys.
