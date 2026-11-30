@@ -50,6 +50,17 @@ public class ProductSpecExtensionsTests
     }
 
     [Fact]
+    public void Cable_spec_key_distinguishes_connector2_id_and_matches_equal_connector_ids()
+    {
+        var first = new Product { ModelId = 2, CableProfile = new Cable { Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.0m } };
+        var second = new Product { ModelId = 2, CableProfile = new Cable { Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.Lightning, Length = 1.0m } };
+        var twin = new Product { ModelId = 2, CableProfile = new Cable { Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.0m } };
+
+        Assert.NotEqual(first.ToSpecKey(), second.ToSpecKey());
+        Assert.Equal(first.ToSpecKey(), twin.ToSpecKey());
+    }
+
+    [Fact]
     public void Glass_fitting_a_different_model_gives_a_different_key()
     {
         var forOne = new Product { ModelId = 5, GlassProfile = new Glass { ModelFits = [new GlassModelFit { ModelId = 10 }] } };

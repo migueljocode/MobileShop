@@ -76,8 +76,8 @@ public static class ProductSpecExtensions
         cable is null
             ? [string.Empty, string.Empty, string.Empty]
             : [
-                cable.Connector1.ToString(),
-                cable.Connector2.ToString(),
+                cable.Connector1Id.ToString(),
+                cable.Connector2Id.ToString(),
                 cable.Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ];
 

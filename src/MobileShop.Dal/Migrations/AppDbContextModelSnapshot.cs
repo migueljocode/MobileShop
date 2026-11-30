@@ -104,10 +104,10 @@ namespace MobileShop.Dal.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Connector1")
+                    b.Property<int>("Connector1Id")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Connector2")
+                    b.Property<int>("Connector2Id")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsDeleted")
@@ -129,6 +129,10 @@ namespace MobileShop.Dal.Migrations
                         .HasColumnType("BLOB");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Connector1Id");
+
+                    b.HasIndex("Connector2Id");
 
                     b.HasIndex("ProductId")
                         .IsUnique();
@@ -1300,11 +1304,27 @@ namespace MobileShop.Dal.Migrations
 
             modelBuilder.Entity("MobileShop.Models.Entities.Cable", b =>
                 {
+                    b.HasOne("MobileShop.Models.Entities.Connector", "Connector1Navigation")
+                        .WithMany()
+                        .HasForeignKey("Connector1Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MobileShop.Models.Entities.Connector", "Connector2Navigation")
+                        .WithMany()
+                        .HasForeignKey("Connector2Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("MobileShop.Models.Entities.Product", "ProductNavigation")
                         .WithOne("CableProfile")
                         .HasForeignKey("MobileShop.Models.Entities.Cable", "ProductId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("Connector1Navigation");
+
+                    b.Navigation("Connector2Navigation");
 
                     b.Navigation("ProductNavigation");
                 });

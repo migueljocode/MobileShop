@@ -6,9 +6,11 @@ public class Cable : BaseEntity
     public int ProductId { get; set; }
     public virtual Product ProductNavigation { get; set; } = null!;
 
-    public CableConnector Connector1 { get; set; }
+    public int Connector1Id { get; set; }
+    public virtual Connector Connector1Navigation { get; set; } = null!;
 
-    public CableConnector Connector2 { get; set; }
+    public int Connector2Id { get; set; }
+    public virtual Connector Connector2Navigation { get; set; } = null!;
 
     /// <summary>Cable length in meters.</summary>
     [Range(0, double.MaxValue, ErrorMessage = "{0} cannot be negative.")]

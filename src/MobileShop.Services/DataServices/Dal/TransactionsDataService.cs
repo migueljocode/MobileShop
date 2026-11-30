@@ -511,6 +511,8 @@ public class TransactionsDataService(
         .Include(t => t.ProductNavigation).ThenInclude(p => p.LaptopProfile).ThenInclude(laptop => laptop!.CpuNavigation)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.LaptopProfile).ThenInclude(laptop => laptop!.GpuNavigation)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.CableProfile)
+        .Include(t => t.ProductNavigation).ThenInclude(p => p.CableProfile).ThenInclude(cable => cable!.Connector1Navigation)
+        .Include(t => t.ProductNavigation).ThenInclude(p => p.CableProfile).ThenInclude(cable => cable!.Connector2Navigation)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.ChargerProfile)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.PowerBankProfile)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.PortableStorageProfile)

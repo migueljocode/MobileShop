@@ -2521,7 +2521,7 @@ public class ProductsDataServiceTests : RepoTestBase
         var cableId = Context.Products.Single(p => p.CableProfile != null).Id;
         var cableDetails = await _service.GetDetailsAsync(cableId, "cable");
         Assert.NotNull(cableDetails);
-        Assert.Equal(CableConnector.UsbC, cableDetails!.Connector1);
+        Assert.Equal("USB-C", cableDetails!.Connector1Name);
         Assert.Equal(2m, cableDetails.CableLength);
 
         var caseDetails = await _service.GetDetailsAsync(caseResult.EntityId!.Value, "case");
@@ -2644,8 +2644,8 @@ public class ProductsDataServiceTests : RepoTestBase
         });
         Assert.True(valid.Succeeded);
         var cable = await Context.Cables.SingleAsync();
-        Assert.Equal(CableConnector.UsbC, cable.Connector1);
-        Assert.Equal(CableConnector.Lightning, cable.Connector2);
+        Assert.Equal(ConnectorTestData.UsbC, cable.Connector1Id);
+        Assert.Equal(ConnectorTestData.Lightning, cable.Connector2Id);
 
         foreach (var badId in new[] { 0, 10, ConnectorTestData.UsbB })
         {
@@ -2728,7 +2728,7 @@ public class ProductsDataServiceTests : RepoTestBase
     public async Task UpdateProductAsync_rejects_missing_cable_connector_without_mutating_product()
     {
         var product = TestDataHelpers.CreateProduct(Context);
-        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m });
+        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.5m });
         Context.SaveChanges();
 
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
@@ -2747,14 +2747,14 @@ public class ProductsDataServiceTests : RepoTestBase
         var cable = await Context.Cables.AsNoTracking().SingleAsync(item => item.ProductId == product.Id);
         Assert.Equal(product.Barcode, unchanged.Barcode);
         Assert.Equal(product.Price, unchanged.Price);
-        Assert.Equal(CableConnector.UsbC, cable.Connector1);
+        Assert.Equal(ConnectorTestData.UsbC, cable.Connector1Id);
     }
 
     [Fact]
     public async Task UpdateProductAsync_rejects_undefined_cable_connector_without_mutating_product()
     {
         var product = TestDataHelpers.CreateProduct(Context);
-        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m });
+        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.5m });
         Context.SaveChanges();
 
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
@@ -2778,7 +2778,7 @@ public class ProductsDataServiceTests : RepoTestBase
     public async Task UpdateProductAsync_persists_valid_cable_connectors()
     {
         var product = TestDataHelpers.CreateProduct(Context);
-        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m });
+        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.5m });
         Context.SaveChanges();
 
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
@@ -2794,8 +2794,8 @@ public class ProductsDataServiceTests : RepoTestBase
 
         Assert.True(result.Succeeded);
         var updated = await Context.Cables.AsNoTracking().SingleAsync(item => item.ProductId == product.Id);
-        Assert.Equal(CableConnector.Lightning, updated.Connector1);
-        Assert.Equal(CableConnector.MicroUsb, updated.Connector2);
+        Assert.Equal(ConnectorTestData.Lightning, updated.Connector1Id);
+        Assert.Equal(ConnectorTestData.MicroUsb, updated.Connector2Id);
         Assert.Equal(2m, updated.Length);
     }
 
@@ -2803,7 +2803,7 @@ public class ProductsDataServiceTests : RepoTestBase
     public async Task UpdateProductAsync_cable_noop_post_reports_no_changes()
     {
         var product = TestDataHelpers.CreateProduct(Context);
-        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m });
+        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.5m });
         Context.SaveChanges();
 
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel

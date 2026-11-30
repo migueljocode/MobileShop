@@ -299,7 +299,7 @@ public class ProductsDataService(
         }
         else if (string.Equals(type, "cable", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Cable", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Connector1 = product.CableProfile!.Connector1, Connector2 = product.CableProfile.Connector2, CableLength = product.CableProfile.Length, Notes = product.CableProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Cable", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Connector1Name = product.CableProfile!.Connector1Navigation.Name, Connector2Name = product.CableProfile.Connector2Navigation.Name, CableLength = product.CableProfile.Length, Notes = product.CableProfile.Notes });
         }
         else if (string.Equals(type, "charger", StringComparison.OrdinalIgnoreCase))
         {
@@ -984,13 +984,13 @@ public class ProductsDataService(
     public async Task<ServiceResult> CreateCablesAsync(CreateCableInputModel input)
     {
         var live = await GetConnectorsAsync();
-        if (!IsLiveConnector(live, input.Connector1Id) || !LegacyConnector.TryFromId(input.Connector1Id, out var connector1))
+        if (!IsLiveConnector(live, input.Connector1Id))
             return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(CreateCableInputModel.Connector1Id), null);
-        if (!IsLiveConnector(live, input.Connector2Id) || !LegacyConnector.TryFromId(input.Connector2Id, out var connector2))
+        if (!IsLiveConnector(live, input.Connector2Id))
             return new ServiceResult(false, "Select a valid connector for Connector 2.", nameof(CreateCableInputModel.Connector2Id), null);
 
         return await CreateAccessoryBatchAsync(input.SellerId, input.Count, input.Price, input.ProfitPercent, input.ProfitAmount, input.ManufacturerId, input.ModelId, "Cable",
-            product => product.CableProfile = new Cable { Connector1 = connector1, Connector2 = connector2, Length = input.Length });
+            product => product.CableProfile = new Cable { Connector1Id = input.Connector1Id, Connector2Id = input.Connector2Id, Length = input.Length });
     }
 
     public Task<ServiceResult> CreateChargersAsync(CreateChargerInputModel input) =>
@@ -1216,17 +1216,13 @@ public class ProductsDataService(
         if (actualType == "Laptop" && input.DisplaySize is <= 0)
             return new ServiceResult(false, "Display size must be greater than 0.", nameof(input.DisplaySize), null);
 
-        CableConnector? cableConnector1 = null;
-        CableConnector? cableConnector2 = null;
         if (actualType == "Cable")
         {
             var live = await GetConnectorsAsync();
-            if (!input.Connector1Id.HasValue || !IsLiveConnector(live, input.Connector1Id.Value) || !LegacyConnector.TryFromId(input.Connector1Id.Value, out var c1))
+            if (!input.Connector1Id.HasValue || !IsLiveConnector(live, input.Connector1Id.Value))
                 return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(input.Connector1Id), null);
-            if (!input.Connector2Id.HasValue || !IsLiveConnector(live, input.Connector2Id.Value) || !LegacyConnector.TryFromId(input.Connector2Id.Value, out var c2))
+            if (!input.Connector2Id.HasValue || !IsLiveConnector(live, input.Connector2Id.Value))
                 return new ServiceResult(false, "Select a valid connector for Connector 2.", nameof(input.Connector2Id), null);
-            cableConnector1 = c1;
-            cableConnector2 = c2;
             if (input.CableLength is < 0)
                 return new ServiceResult(false, "Cable length cannot be negative.", nameof(input.CableLength), null);
         }
@@ -1368,8 +1364,8 @@ public class ProductsDataService(
                 break;
 
             case "Cable":
-                product.CableProfile!.Connector1 = cableConnector1!.Value;
-                product.CableProfile.Connector2 = cableConnector2!.Value;
+                product.CableProfile!.Connector1Id = input.Connector1Id!.Value;
+                product.CableProfile.Connector2Id = input.Connector2Id!.Value;
                 product.CableProfile.Length = input.CableLength ?? product.CableProfile.Length;
                 product.CableProfile.Notes = NormalizeNote(input.Notes);
                 break;
@@ -1537,7 +1533,7 @@ public class ProductsDataService(
                 product.AppleIdProfile.SecurityAnswer3,
                 product.AppleIdProfile.Notes,
             },
-            "Cable" => new { product.CableProfile!.Connector1, product.CableProfile.Connector2, product.CableProfile.Length, product.CableProfile.Notes },
+            "Cable" => new { product.CableProfile!.Connector1Id, product.CableProfile.Connector2Id, product.CableProfile.Length, product.CableProfile.Notes },
             "Charger" => new { product.ChargerProfile!.Wattage, product.ChargerProfile.Pd, product.ChargerProfile.PortCount, product.ChargerProfile.Notes },
             "Power Bank" => new
             {

@@ -59,7 +59,7 @@ public class EditModelTests : RepoTestBase
     public async Task Cable_post_rejects_missing_connector_and_repopulates_connector_options()
     {
         var product = TestDataHelpers.CreateProduct(Context);
-        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m });
+        Context.Cables.Add(new Cable { ProductId = product.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.5m });
         await Context.SaveChangesAsync();
         var page = new EditModel(_service)
         {
@@ -81,7 +81,7 @@ public class EditModelTests : RepoTestBase
         Assert.Contains(page.Connectors, option => option.Id == ConnectorTestData.UsbC);
         Assert.Contains(page.Connectors, option => option.Id == ConnectorTestData.Lightning);
         var unchanged = await Context.Cables.AsNoTracking().SingleAsync(item => item.ProductId == product.Id);
-        Assert.Equal(CableConnector.UsbC, unchanged.Connector1);
+        Assert.Equal(ConnectorTestData.UsbC, unchanged.Connector1Id);
     }
 
     [Fact]
@@ -480,7 +480,7 @@ public class EditModelTests : RepoTestBase
                 Context.Laptops.Add(new Laptop { ProductId = product.Id, CpuId = cpu.Id, CpuNavigation = cpu, DisplaySize = 13.3m, Notes = "original note" });
                 break;
             case "Cable":
-                Context.Cables.Add(new Cable { ProductId = product.Id, Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbA, Length = 1.5m, Notes = "original note" });
+                Context.Cables.Add(new Cable { ProductId = product.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.5m, Notes = "original note" });
                 break;
             case "Charger":
                 Context.Chargers.Add(new Charger { ProductId = product.Id, Wattage = 20, Pd = true, PortCount = 1, Notes = "original note" });

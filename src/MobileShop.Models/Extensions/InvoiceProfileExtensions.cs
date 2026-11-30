@@ -47,7 +47,7 @@ public static class InvoiceProfileExtensions
 
     public static IEnumerable<(string Label, string Value)> GetInvoiceExtras(this Cable cable)
     {
-        yield return ("Connectors", $"{cable.Connector1} to {cable.Connector2}");
+        yield return ("Connectors", $"{cable.Connector1Navigation.Name} to {cable.Connector2Navigation.Name}");
         yield return ("Length", $"{cable.Length} m");
         if (!string.IsNullOrWhiteSpace(cable.Notes))
             yield return ("Notes", cable.Notes);

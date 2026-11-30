@@ -215,8 +215,8 @@ public class EditModel(
             SecurityAnswer2 = product.AppleIdProfile?.SecurityAnswer2,
             SecurityAnswer3 = product.AppleIdProfile?.SecurityAnswer3,
             // Cable-specific
-            Connector1Id = product.CableProfile?.Connector1 is { } connector1 ? LegacyConnector.ToId(connector1) : null,
-            Connector2Id = product.CableProfile?.Connector2 is { } connector2 ? LegacyConnector.ToId(connector2) : null,
+            Connector1Id = product.CableProfile?.Connector1Id,
+            Connector2Id = product.CableProfile?.Connector2Id,
             CableLength = product.CableProfile?.Length,
             // Charger-specific
             Wattage = product.ChargerProfile?.Wattage,

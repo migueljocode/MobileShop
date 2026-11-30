@@ -701,7 +701,7 @@ public class TransactionsDataServiceTests : RepoTestBase
         var model = new Model { ManufacturerId = manufacturer.Id, CategoryId = category.Id, Name = "USB-C Cable" };
         Context.Models.Add(model);
         Context.SaveChanges();
-        var product = new Product { ModelId = model.Id, Barcode = "CABLE01", Price = 1000, CableProfile = new Cable { Connector1 = CableConnector.UsbC, Connector2 = CableConnector.UsbC, Length = 1 } };
+        var product = new Product { ModelId = model.Id, Barcode = "CABLE01", Price = 1000, CableProfile = new Cable { Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbC, Length = 1 } };
         Context.Products.Add(product);
         Context.SaveChanges();
 
@@ -710,6 +710,15 @@ public class TransactionsDataServiceTests : RepoTestBase
         var row = Assert.Single(rows, r => r.ProductId == product.Id);
         Assert.Equal("Cable", row.Type);
         Assert.Equal(1000, row.SuggestedPrice);
+
+        var seller = AddSeller("Cable", "Seller");
+        var customer = AddCustomer("Cable", "Buyer");
+        var tx = AddTransaction(product, seller.Id, customer.Id, TransactionDirection.Sell, DateTime.Today, 1000);
+        Context.ChangeTracker.Clear();
+
+        var invoice = await _service.GetInvoiceAsync(tx.Id);
+        Assert.NotNull(invoice);
+        Assert.Contains(("Connectors", "USB-C to USB-C"), invoice!.ProductExtras);
     }
 
     [Fact]

@@ -916,16 +916,16 @@
   "cables": [
     {
       "id": 1,
-      "connector1": "UsbC",
-      "connector2": "UsbC",
+      "connector1Id": 1,
+      "connector2Id": 1,
       "length": 1.8,
       "notes": "Braided charging cable",
       "productId": 12
     },
     {
       "id": 2,
-      "connector1": "Lightning",
-      "connector2": "UsbA",
+      "connector1Id": 3,
+      "connector2Id": 2,
       "length": 1.0,
       "productId": 15
     }

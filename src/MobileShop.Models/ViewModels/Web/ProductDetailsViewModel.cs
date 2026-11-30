@@ -43,8 +43,8 @@ public sealed record ProductDetailsViewModel(
     public string? SecurityAnswer2 { get; init; }
     public string? SecurityAnswer3 { get; init; }
     public string? Notes { get; init; }
-    public CableConnector? Connector1 { get; init; }
-    public CableConnector? Connector2 { get; init; }
+    public string? Connector1Name { get; init; }
+    public string? Connector2Name { get; init; }
     public decimal? CableLength { get; init; }
     public int? Wattage { get; init; }
     public bool? Pd { get; init; }

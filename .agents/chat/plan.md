@@ -362,7 +362,7 @@ The only stage that changes stored data. One table per step (3.1 Headphones, 3.2
 - Risk: HIGH — a table rebuild with a cascade key and a composite unique index.
 - Confidence: MEDIUM
 
-## [ ] Step 3.3 — Cables: Connector1 and Connector2 become keys (M2 completed)
+## ~~[x] Step 3.3 — Cables: Connector1 and Connector2 become keys (M2 completed)~~
 - Files: edit `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.cs` and regenerate its `.Designer.cs`. Modify 17: `Models/Entities/Cable.cs`, `Models/Entities/Configuration/CableConfiguration.cs`, `Models/Extensions/InvoiceProfileExtensions.cs`, `Models/Extensions/ProductSpecExtensions.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Dal/Initialization/sample-data.json`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`, `Tests/Models/Extensions/ProductSpecExtensionsTests.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`. Do not touch `Models/Enums/*`.
 - Symbols: `Cable.Connector1Id`, `Cable.Connector2Id`, `Cable.Connector1Navigation`, `Cable.Connector2Navigation`, `CableConfiguration`, `ProductDetailsViewModel.Connector1Name` and `Connector2Name`.
 - Current -> Desired: `Cables.Connector1` and `Connector2` are NOT NULL integers (enum values). Afterwards `Connector1Id` and `Connector2Id` are NOT NULL foreign keys to `Connectors(Id)`, value + 1.

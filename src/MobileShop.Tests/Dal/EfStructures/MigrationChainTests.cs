@@ -137,6 +137,22 @@ public class MigrationChainTests : IDisposable
             .ToList();
         Assert.Contains(portIndexes, idx => idx.Name == "IX_PowerBankPorts_ConnectorId");
         Assert.Contains(portIndexes, idx => idx.Name == "IX_PowerBankPorts_PowerBankId_PortNumber" && idx.IsUnique == 1);
+
+        var cableForeignKeys = _context.Database
+            .SqlQueryRaw<ForeignKeyRow>(
+                "SELECT \"table\" AS TargetTable, \"from\" AS FromColumn, \"to\" AS ToColumn, \"on_delete\" AS OnDelete FROM pragma_foreign_key_list('Cables')")
+            .ToList();
+        Assert.Contains(cableForeignKeys, fk =>
+            fk.TargetTable == "Connectors" && fk.FromColumn == "Connector1Id" && fk.ToColumn == "Id" && fk.OnDelete == "NO ACTION");
+        Assert.Contains(cableForeignKeys, fk =>
+            fk.TargetTable == "Connectors" && fk.FromColumn == "Connector2Id" && fk.ToColumn == "Id" && fk.OnDelete == "NO ACTION");
+
+        var cableIndexes = _context.Database
+            .SqlQueryRaw<IndexRow>("SELECT name AS Name, \"unique\" AS IsUnique FROM pragma_index_list('Cables')")
+            .ToList();
+        Assert.Contains(cableIndexes, idx => idx.Name == "IX_Cables_Connector1Id");
+        Assert.Contains(cableIndexes, idx => idx.Name == "IX_Cables_Connector2Id");
+        Assert.Contains(cableIndexes, idx => idx.Name == "IX_Cables_ProductId" && idx.IsUnique == 1);
         Assert.Contains("IsDeleted = 0", connectorIndexSql, StringComparison.Ordinal);
     }
 
@@ -180,6 +196,8 @@ public class MigrationChainTests : IDisposable
         _context.Database.Migrate();
 
         var cable = _context.Cables
+            .Include(item => item.Connector1Navigation)
+            .Include(item => item.Connector2Navigation)
             .Include(item => item.ProductNavigation)
                 .ThenInclude(product => product.ModelNavigation)
                     .ThenInclude(model => model.ManufacturerNavigation)
@@ -188,8 +206,10 @@ public class MigrationChainTests : IDisposable
                     .ThenInclude(model => model.CategoryNavigation)
             .Single();
 
-        Assert.Equal(CableConnector.UsbC, cable.Connector1);
-        Assert.Equal(CableConnector.Lightning, cable.Connector2);
+        Assert.Equal(ConnectorTestData.UsbC, cable.Connector1Id);
+        Assert.Equal(ConnectorTestData.Lightning, cable.Connector2Id);
+        Assert.Equal("USB-C", cable.Connector1Navigation.Name);
+        Assert.Equal("Lightning", cable.Connector2Navigation.Name);
         Assert.Equal(1.5m, cable.Length);
         Assert.Equal("Braided", cable.Notes);
         Assert.Equal(250000L, cable.ProductNavigation.Price);
@@ -302,7 +322,13 @@ public class MigrationChainTests : IDisposable
     [InlineData("PowerBankPorts", "-1")]
     [InlineData("PowerBankPorts", "9")]
     [InlineData("PowerBankPorts", "'UsbC'")]
-    public void Legacy_connector_guard_rejects_unmapped_values(string table, string badLiteral)
+    [InlineData("Cables1", "-1")]
+    [InlineData("Cables1", "9")]
+    [InlineData("Cables1", "'UsbC'")]
+    [InlineData("Cables2", "-1")]
+    [InlineData("Cables2", "9")]
+    [InlineData("Cables2", "'UsbC'")]
+    public void Legacy_connector_guard_rejects_unmapped_values(string target, string badLiteral)
     {
         _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
         _context.Database.ExecuteSqlRaw("""
@@ -312,12 +338,12 @@ public class MigrationChainTests : IDisposable
             INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 100, 1, 'bad-row', 0);
             """);
 
-        if (table == "Headphones")
+        if (target == "Headphones")
         {
             _context.Database.ExecuteSqlRaw(
                 $"INSERT INTO Headphones (Id, ProductId, Kind, Connection, NoiseCancelling, Connector, IsDeleted) VALUES (1, 1, 0, 0, 0, {badLiteral}, 0);");
         }
-        else if (table == "PowerBankPorts")
+        else if (target == "PowerBankPorts")
         {
             _context.Database.ExecuteSqlRaw("""
                 INSERT INTO PowerBanks (Id, ProductId, CapacityMah, MaxWattage, PortCount, Pd, IsDeleted)
@@ -325,6 +351,16 @@ public class MigrationChainTests : IDisposable
                 """);
             _context.Database.ExecuteSqlRaw(
                 $"INSERT INTO PowerBankPorts (Id, PowerBankId, PortNumber, Connector, IsDeleted) VALUES (1, 1, 1, {badLiteral}, 0);");
+        }
+        else if (target == "Cables1")
+        {
+            _context.Database.ExecuteSqlRaw(
+                $"INSERT INTO Cables (Id, ProductId, Connector1, Connector2, Length, IsDeleted) VALUES (1, 1, {badLiteral}, 0, 1.0, 0);");
+        }
+        else if (target == "Cables2")
+        {
+            _context.Database.ExecuteSqlRaw(
+                $"INSERT INTO Cables (Id, ProductId, Connector1, Connector2, Length, IsDeleted) VALUES (1, 1, 0, {badLiteral}, 1.0, 0);");
         }
 
         var ex = Assert.ThrowsAny<Exception>(() => _context.Database.Migrate());
@@ -339,6 +375,14 @@ public class MigrationChainTests : IDisposable
             Assert.Contains("Connector", columns);
             Assert.DoesNotContain("ConnectorId", columns);
         }
+
+        var cableColumns = _context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Cables')")
+            .ToList();
+        Assert.Contains("Connector1", cableColumns);
+        Assert.Contains("Connector2", cableColumns);
+        Assert.DoesNotContain("Connector1Id", cableColumns);
+        Assert.DoesNotContain("Connector2Id", cableColumns);
     }
 
     [Fact]
@@ -569,6 +613,118 @@ public class MigrationChainTests : IDisposable
         Assert.Equal(10, _context.Database.SqlQueryRaw<int>("SELECT ConnectorId AS Value FROM \"PowerBankPorts\" WHERE Id = 1").Single());
     }
 
+    [Fact]
+    public void Cables_flip_keeps_every_row()
+    {
+        _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'CableMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Cable', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Cable M', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
+                (1, 100, 1, 'cb-1', 0),
+                (2, 200, 1, 'cb-2', 0),
+                (3, 300, 1, 'cb-3', 0),
+                (4, 400, 1, 'cb-4', 0),
+                (5, 500, 1, 'cb-5', 1);
+            INSERT INTO Cables (Id, ProductId, Connector1, Connector2, Length, Notes, IsDeleted) VALUES
+                (1, 1, 0, 1, 1.0, 'USB-C to USB-A', 0),
+                (2, 2, 2, 3, 1.5, 'Lightning to Micro-USB', 0),
+                (3, 3, 4, 5, 2.0, 'Mini to B', 0),
+                (4, 4, 6, 7, 2.5, 'HDMI to Jack', 0),
+                (5, 5, 8, 0, 3.0, 'Soft deleted cable', 1);
+            """);
+
+        _context.Database.Migrate();
+
+        var rows = _context.Database
+            .SqlQueryRaw<CableMigratedRow>("""
+                SELECT cb.Id, cb.ProductId, cb.Connector1Id, c1.Name AS Connector1Name,
+                       cb.Connector2Id, c2.Name AS Connector2Name, cb.Length, cb.Notes, cb.IsDeleted
+                FROM "Cables" cb
+                JOIN "Connectors" c1 ON c1."Id" = cb."Connector1Id"
+                JOIN "Connectors" c2 ON c2."Id" = cb."Connector2Id"
+                ORDER BY cb.Id
+                """)
+            .ToList();
+
+        Assert.Equal(5, rows.Count);
+        Assert.Equal((1, 1, 1, "USB-C", 2, "USB-A", 1.0m, "USB-C to USB-A", false),
+            (rows[0].Id, rows[0].ProductId, rows[0].Connector1Id, rows[0].Connector1Name, rows[0].Connector2Id, rows[0].Connector2Name, rows[0].Length, rows[0].Notes, rows[0].IsDeleted));
+        Assert.Equal((2, 2, 3, "Lightning", 4, "Micro-USB", 1.5m, "Lightning to Micro-USB", false),
+            (rows[1].Id, rows[1].ProductId, rows[1].Connector1Id, rows[1].Connector1Name, rows[1].Connector2Id, rows[1].Connector2Name, rows[1].Length, rows[1].Notes, rows[1].IsDeleted));
+        Assert.Equal((3, 3, 5, "Mini-USB", 6, "USB-B", 2.0m, "Mini to B", false),
+            (rows[2].Id, rows[2].ProductId, rows[2].Connector1Id, rows[2].Connector1Name, rows[2].Connector2Id, rows[2].Connector2Name, rows[2].Length, rows[2].Notes, rows[2].IsDeleted));
+        Assert.Equal((4, 4, 7, "HDMI", 8, "3.5 mm jack", 2.5m, "HDMI to Jack", false),
+            (rows[3].Id, rows[3].ProductId, rows[3].Connector1Id, rows[3].Connector1Name, rows[3].Connector2Id, rows[3].Connector2Name, rows[3].Length, rows[3].Notes, rows[3].IsDeleted));
+        Assert.Equal((5, 5, 9, "Other", 1, "USB-C", 3.0m, "Soft deleted cable", true),
+            (rows[4].Id, rows[4].ProductId, rows[4].Connector1Id, rows[4].Connector1Name, rows[4].Connector2Id, rows[4].Connector2Name, rows[4].Length, rows[4].Notes, rows[4].IsDeleted));
+    }
+
+    [Fact]
+    public void Cables_down_restores_legacy_column()
+    {
+        _context.GetService<IMigrator>().Migrate("20261123100000_MoveConnectorsToLookupTable");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'CableMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Cable', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Cable M', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
+                (1, 100, 1, 'cb-1', 0),
+                (2, 200, 1, 'cb-2', 1);
+            INSERT INTO Cables (Id, ProductId, Connector1Id, Connector2Id, Length, Notes, IsDeleted) VALUES
+                (1, 1, 1, 9, 1.5, 'Active cable', 0),
+                (2, 2, 3, 2, 2.0, 'Deleted cable', 1);
+            """);
+
+        _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable");
+
+        var columns = _context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Cables')")
+            .ToList();
+        Assert.Contains("Connector1", columns);
+        Assert.Contains("Connector2", columns);
+        Assert.DoesNotContain("Connector1Id", columns);
+        Assert.DoesNotContain("Connector2Id", columns);
+
+        var rows = _context.Database
+            .SqlQueryRaw<CableLegacyFullRow>("""
+                SELECT Id, ProductId, Connector1, Connector2, Length, Notes, IsDeleted
+                FROM "Cables"
+                ORDER BY Id
+                """)
+            .ToList();
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal((1, 1, 0, 8, 1.5m, "Active cable", false),
+            (rows[0].Id, rows[0].ProductId, rows[0].Connector1, rows[0].Connector2, rows[0].Length, rows[0].Notes, rows[0].IsDeleted));
+        Assert.Equal((2, 2, 2, 1, 2.0m, "Deleted cable", true),
+            (rows[1].Id, rows[1].ProductId, rows[1].Connector1, rows[1].Connector2, rows[1].Length, rows[1].Notes, rows[1].IsDeleted));
+    }
+
+    [Theory]
+    [InlineData(10, 1)]
+    [InlineData(1, 10)]
+    public void Cables_down_stops_when_connector_id_outside_legacy_range(int c1Id, int c2Id)
+    {
+        _context.GetService<IMigrator>().Migrate("20261123100000_MoveConnectorsToLookupTable");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO "Connectors" ("Id", "Name", "IsDeleted") VALUES (10, 'Custom', 0);
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'CableMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Cable', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Cable M', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 100, 1, 'cb-10', 0);
+            """);
+        _context.Database.ExecuteSqlRaw(
+            $"INSERT INTO Cables (Id, ProductId, Connector1Id, Connector2Id, Length, IsDeleted) VALUES (1, 1, {c1Id}, {c2Id}, 1.0, 0);");
+
+        var ex = Assert.ThrowsAny<Exception>(() => _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable"));
+        Assert.Contains("abort_connector_id_outside_legacy_enum_range", ex.Message);
+        Assert.Contains("20261123100000_MoveConnectorsToLookupTable", _context.Database.GetAppliedMigrations());
+        Assert.Equal(c1Id, _context.Database.SqlQueryRaw<int>("SELECT Connector1Id AS Value FROM \"Cables\" WHERE Id = 1").Single());
+        Assert.Equal(c2Id, _context.Database.SqlQueryRaw<int>("SELECT Connector2Id AS Value FROM \"Cables\" WHERE Id = 1").Single());
+    }
+
     private sealed class ForeignKeyRow
     {
         public string TargetTable { get; set; } = string.Empty;
@@ -628,6 +784,30 @@ public class MigrationChainTests : IDisposable
         public int PortNumber { get; set; }
         public int Connector { get; set; }
         public byte[]? TimeStamp { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+
+    private sealed class CableMigratedRow
+    {
+        public int Id { get; set; }
+        public int ProductId { get; set; }
+        public int Connector1Id { get; set; }
+        public string Connector1Name { get; set; } = string.Empty;
+        public int Connector2Id { get; set; }
+        public string Connector2Name { get; set; } = string.Empty;
+        public decimal Length { get; set; }
+        public string? Notes { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+
+    private sealed class CableLegacyFullRow
+    {
+        public int Id { get; set; }
+        public int ProductId { get; set; }
+        public int Connector1 { get; set; }
+        public int Connector2 { get; set; }
+        public decimal Length { get; set; }
+        public string? Notes { get; set; }
         public bool IsDeleted { get; set; }
     }
 

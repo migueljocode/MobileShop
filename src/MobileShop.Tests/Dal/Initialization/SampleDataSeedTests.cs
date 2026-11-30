@@ -115,6 +115,24 @@ public class SampleDataSeedTests : IDisposable
     }
 
     [Fact]
+    public void Seeded_cables_resolve_connectors_through_navigations()
+    {
+        using var context = SeedFreshDatabase();
+
+        var cables = context.Cables
+            .Include(cable => cable.Connector1Navigation)
+            .Include(cable => cable.Connector2Navigation)
+            .OrderBy(cable => cable.Id)
+            .ToList();
+
+        Assert.Equal(2, cables.Count);
+        Assert.Equal((ConnectorTestData.UsbC, "USB-C", ConnectorTestData.UsbC, "USB-C"),
+            (cables[0].Connector1Id, cables[0].Connector1Navigation.Name, cables[0].Connector2Id, cables[0].Connector2Navigation.Name));
+        Assert.Equal((ConnectorTestData.Lightning, "Lightning", ConnectorTestData.UsbA, "USB-A"),
+            (cables[1].Connector1Id, cables[1].Connector1Navigation.Name, cables[1].Connector2Id, cables[1].Connector2Navigation.Name));
+    }
+
+    [Fact]
     public void Seeded_transactions_resolve_shop_sentinels_and_navigations()
     {
         using var context = SeedFreshDatabase();
