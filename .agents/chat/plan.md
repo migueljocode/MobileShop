@@ -1,431 +1,426 @@
-# Plan — Stages 1 to 4 — Replace the CableConnector enum with a Connectors lookup table
+# Plan — Stages 1 to 4 — Camera Lens Protector product type + Products list multi-select bulk delete
 
 ## How to read this plan
-- All four stages are planned here at the user's request (2026-11-28). That is a deliberate exception to "active stage only" in `AGENTS.md`. `TODO.md` keeps the four stage lines; the Reviewer ticks them one at a time, after the last step of a stage passes Job B.
-- The Actor takes the first unstruck step whose dependencies are done and does exactly one step per pass. The first step of a stage starts only after the Reviewer has ticked the previous stage in `TODO.md`.
-- Paths: `Models/` = `src/MobileShop.Models/`, `Dal/` = `src/MobileShop.Dal/`, `Services/` = `src/MobileShop.Services/`, `Web/` = `src/MobileShop.Web/`, `Tests/` = `src/MobileShop.Tests/`; `docs/` is the repository folder. Line numbers come from `c94ee3c` and drift as steps land: find every site by symbol.
-- Nothing ships between steps. The user decided (2026-11-28) on one release, after Stage 4. Do not tag, release, run `mobileshop update` or migrate a real database before then; CI is the only gate until the user rehearses on a copy.
-- Repo rules still apply to every step (`AGENTS.md`): named-file `git add`, Conventional Commits, `graphify update .` after code changes (a refreshed `graphify-out/graph.json` may be committed by name; the diff checks below exclude `graphify-out`). The commit messages below are suggestions.
-- When a step passes Job B, the Planner trims it to a struck heading and one line (`planner.md`). The Shared reference stays, because later steps point at it.
+
+- All four stages are planned upfront at the user's request (2026-12-01). That is a deliberate exception to "active stage only" in `AGENTS.md`. `.agents/TODO.md` holds the four stage lines; the Reviewer ticks them one at a time after the final step of each stage passes Job B.
+- The Actor takes the first unstruck step whose dependencies are done and performs **one step per pass**. The first step of a stage starts only after the Reviewer has ticked the previous stage in `.agents/TODO.md`.
+- Path shorthands: `Models/` = `src/MobileShop.Models/`, `Dal/` = `src/MobileShop.Dal/`, `Services/` = `src/MobileShop.Services/`, `Web/` = `src/MobileShop.Web/`, `Tests/` = `src/MobileShop.Tests/`, `docs/` = repository `docs/`. Line numbers come from `main` @ `94225f2` and drift as steps land; locate every edit target by symbol.
+- **Migration-ready, zero-data-loss invariant (`mobileshop update`):** Existing production SQLite databases will upgrade from `20261123100000_MoveConnectorsToLookupTable` via `MobileShop.Web --migrate-database` (`DatabaseMigrator.Migrate(...)` creates a verified SQLite backup first, then runs `context.Database.Migrate()`). Schema changes MUST be strictly additive (`CreateTable` / `CreateIndex` / `AddForeignKey` with `ReferentialAction.NoAction`), MUST NOT alter, recreate, or drop existing tables/columns/rows, and MUST NOT require seeded `Categories` rows in migrations (`ProductsDataService.GetOrCreateCategoryAsync("CameraLensProtector")` creates the category on demand). Product deletion MUST remain soft-delete (`IsDeleted = true`) so transactions, invoices, and reports keep full history.
+- **Nothing ships between steps.** One release ships only after Stage 4 finishes. Never tag, release, or mutate a live database during implementation; CI (`dotnet restore`, `dotnet build`, `dotnet test` on `src/MobileShop.slnx`) is the gate.
+- **Repository rules (`AGENTS.md` / `.agents/project.md`):**
+  - Keep project-wide usings in each project's `GlobalUsings.cs`; keep new/modified feature files free of redundant `using` statements (only EF migrations, `*.Designer.cs`, and `_ViewImports.cshtml` keep local usings).
+  - Never touch `src/MobileShop.Api` or `.github/` workflows or `src/MobileShop.Scripts/`. Only add the required `NotImplementedException` stubs to `Services/DataServices/Api/ApiProductsDataService.cs` when `IProductsDataService` gains new methods.
+  - Mark dead UI registry files (`Web/Pages/Shared/ProductCreateRegistry.cs`, `Web/Pages/Shared/_ProductCreate*Form.cshtml`, `Web/wwwroot/js/product-create-modal.js`) **OUT OF SCOPE** — do not touch them.
+  - Commit with Conventional Commits, no `Co-authored-by`, `git add` named files only (never `-A` or `.`). After modifying code, run `graphify update .` and commit `graphify-out/graph.json` by name if it changed.
 
 ## Reviewer Briefing
-- Phase: replace the `CableConnector` enum with a `Connectors` lookup table. The enum is stored as the integers 0 to 8 in `Cables.Connector1` and `Connector2`, `Headphones.Connector` (nullable) and `PowerBankPorts.Connector`. Four stages (the lines of `TODO.md`), 13 steps (1.1 to 1.3, 2.1 to 2.5, 3.1 to 3.4, 4.1), each ending on a green CI run. User decisions: friendlier names (2026-11-26): new Id = old stored value + 1 and the names in 'The nine connectors' (Shared reference); one migration for the three table conversions and one release, after Stage 4 (answer 'b', 2026-11-28).
-- Two new migrations, no more. M1 `20261122100000_CreateConnectorsTable` (Step 1.1) only creates and seeds the table. M2 `20261123100000_MoveConnectorsToLookupTable` (class `MoveConnectorsToLookupTable`) is created in Step 3.1 and grown by one table in each of 3.2 and 3.3 (Headphones, then PowerBankPorts, then Cables); editing it between those steps is safe because nothing ships before Stage 4. Every one of those steps regenerates M2's Designer with the splice recipe, whose diff must print IDENTICAL. Check that M2 ends with exactly three guards and three flips and that no third migration exists.
-- HIGH risk, MEDIUM confidence: Steps 3.1 to 3.3 (hand-written migration, hand-edited snapshot, Designer built by recipe, no local `dotnet`; CI is the only gate). Step 1.1 is MEDIUM/MEDIUM. Never accept a scaffold from `dotnet ef migrations add`: EF cannot tell a rename from a drop plus an add, so an unedited scaffold turns every stored connector into 0 (CRITICAL). Check M2 operation by operation: every guard block comes FIRST in Up and in Down (EF rebuilds SQLite tables outside a transaction, as far as known, so a guard that failed after a rebuild would leave a half-converted schema); then per table nullable `AddColumn`, backfill (+1, soft-deleted rows included, a NULL headphone connector stays NULL), `AlterColumn` to NOT NULL (PowerBankPorts and Cables only), `DropColumn`, `CreateIndex`, `AddForeignKey` with `NoAction`, the order `AddCpuGpuLookups` uses for `Laptops.CpuId`.
-- Stage 2 (forms) changes no schema and no entity. Look for: dropdown order equal to the old enum order (the seed order); an unmatched select still shows its first item (USB-C) as today; Id 0, an unknown Id and a soft-deleted Id give validation errors, never exceptions; ModelState keys `Product.Connector1Id` and so on; the power-bank field keeps the name `PortTypes` but carries Ids; the temporary `LegacyConnector` helper is the only place that adds or subtracts one. Until Stage 3 converts each table, dropdowns show the friendlier names while detail pages and invoices still print the enum member names (known, temporary).
-- Stage 3 (data): a missing `Include` or projection is the usual slip. After 3.1 and 3.3 the invoice code reads navigations; the invoice tests call `Context.ChangeTracker.Clear()` before the service call so tracked entities cannot hide it. Step 3.4 is the closest CI gets to a real update (M1 and M2 in one `Migrate()` from `AddHeadphones`), and a bad stored value in any table must stop M2 before it changes anything. Step 4.1 deletes the enum, the helper and its test and proves nothing names them. The last step of each stage (1.3, 2.5, 3.4, 4.1) runs that stage's validation commands, so Job B can check them from `act.md`.
-- Facts checked against `c94ee3c`: development databases are built with `EnsureCreated` + `SeedIfEmpty` (they get connectors from `sample-data.json`, not from M1); neither test base runs migrations; `IProductsDataService` has exactly two implementers (Dal and Api); `ProductsDataService` is built by hand in exactly the eight test files of Step 1.3; 22 files name `CableConnector` and every one is in a step below. Assumptions to confirm with the user: nothing outside this repository reads the old columns; installed databases have a migration history table (otherwise the installer's migrator compares schemas first); the user rehearses the real update on a copy of the database before the release, outside CI.
 
-## Stages
-- **Stage 1 — Add the Connectors lookup table, seeded and readable** (Steps 1.1 to 1.3). Adds the table, its seed and `GetConnectorsAsync`; nothing reads the enum differently and no stored data changes.
-- **Stage 2 — Move forms and validation to connector Ids, behind a temporary helper** (Steps 2.1 to 2.5). Forms, input models and validation use Ids; entities and tables still store the enum, through `LegacyConnector`.
-- **Stage 3 — Move the stored connectors into the lookup table** (Steps 3.1 to 3.4). The only stage that changes stored data: one table per step, one migration (M2).
-- **Stage 4 — Retire the CableConnector enum and the helper** (Step 4.1).
+- **Step 1.1 (`HIGH` risk, `HIGH` confidence):** Adds `CameraLensProtector`, `CameraLensProtectorModelFit`, their EF Core configurations (`DeleteBehavior.NoAction` + SQLite filtered unique index `IsDeleted = 0`), `Product`/`Model`/`AppDbContext` wiring, additive migration `20261130100000_AddCameraLensProtectors`, `AppDbContextModelSnapshot`, and `MigrationChainTests`. Both `MigrationChainTests.Migrations_are_discovered_in_order` and `Snapshot_matches_the_current_model` fail CI unless entity, config, snapshot, Designer (via `splice` recipe), migration, and test list update in the same step.
+- **Step 1.2 (`MEDIUM` risk, `HIGH` confidence):** Proves upgrade safety for `mobileshop update` by migrating from `20261123100000_MoveConnectorsToLookupTable` with populated legacy rows (active + soft-deleted) through both EF `Migrate()` and `DatabaseMigrator.Migrate(...)` (verified backup + zero data loss + downgrade safety).
+- **Step 2.1 (`HIGH` risk, `HIGH` confidence):** Wires `CameraLensProtector` into `IProductsDataService`, `ProductsDataService` (`EditIncludes`, `GetInventoryRowsAsync`, `GetDetailsAsync`, `CreateCameraLensProtectorsAsync`, `UpdateProductAsync`, `SynchronizeCameraLensProtectorModelFits`, `GetProductType`, `CaptureEditableState`), and `ApiProductsDataService`. Sibling `Model` naming must find-or-create a `"CameraLensProtector"` category model (`GlassModelNaming.Build(..., " Camera Lens Protector")`) on edit instead of renaming a shared `Model` row.
+- **Step 3.2 (`MEDIUM` risk, `HIGH` confidence):** Updates `Details.cshtml(.cs)` `indexType` switch, `Edit.cshtml(.cs)`, `_ProductEditForm.cshtml`, and docs. Both `Details.cshtml` and `Details.cshtml.cs` MUST explicitly map `"Camera Lens Protector" => "cameralensprotector"` because their default `_ => ...ToLowerInvariant()` branch preserves spaces and would break back/delete redirects.
+- **Step 4.1 (`MEDIUM` risk, `HIGH` confidence):** Implements `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)` atomically: rejects empty/non-positive inputs and rejects any batch containing a missing or already soft-deleted ID *before* calling `products.DeleteRangeAsync(...)` so partial deletions cannot occur.
+- **Step 4.2 (`MEDIUM` risk, `HIGH` confidence):** Adds multi-select checkboxes and bulk delete POST handler to `Products/Index.cshtml(.cs)` without nesting inside the existing `<form method="get">` filter bar, preserving active filter/sort query params across PRG redirect.
 
-## Shared reference (not a step; keep it when finished steps are trimmed)
+## Shared Contracts & Migration Conventions
 
-### The nine connectors
-New Id = old stored value + 1. The seed (Step 1.1), `sample-data.json` (Step 1.2), `ConnectorTestData` and every backfill use this table. The old enum member names survive only as the C# constant names in `ConnectorTestData`.
+- **Migration Designer `splice` recipe (use whenever editing `AppDbContextModelSnapshot.cs`):**
+  A `.Designer.cs` file's `BuildTargetModel` body must stay byte-identical to `AppDbContextModelSnapshot.cs` (only the `[Migration(...)]` attribute and `partial class` name match the new migration). Generate `20261130100000_AddCameraLensProtectors.Designer.cs` from `20261123100000_MoveConnectorsToLookupTable.Designer.cs` + `AppDbContextModelSnapshot.cs`:
+  ```bash
+  splice() {
+    PREV=$1; NEW=$2
+    { awk '{print} /pragma warning disable 612, 618/{exit}' "$PREV.Designer.cs"         | sed -e "/Migration(/s/$PREV/$NEW/" -e "s/partial class ${PREV#*_}/partial class ${NEW#*_}/"
+      awk '/pragma warning disable 612, 618/{f=1;next} /pragma warning restore 612, 618/{f=0} f' AppDbContextModelSnapshot.cs
+      awk '/pragma warning restore 612, 618/{f=1} f' "$PREV.Designer.cs"
+    } > "$NEW.Designer.cs"
+  }
+  body() { awk '/pragma warning disable 612, 618/{f=1;next} /pragma warning restore 612, 618/{f=0} f' "$1"; }
+  (cd src/MobileShop.Dal/Migrations && splice 20261123100000_MoveConnectorsToLookupTable 20261130100000_AddCameraLensProtectors && diff <(body 20261130100000_AddCameraLensProtectors.Designer.cs) <(body AppDbContextModelSnapshot.cs) && echo IDENTICAL)
+  ```
+- **Canonical naming & keys for Camera Lens Protector:**
+  - Category name (`Category.Name`): `"CameraLensProtector"`
+  - Display type (`ProductListItemViewModel.Type`, `ProductDetailsViewModel.Type`, `EditProductInputModel.Type`): `"Camera Lens Protector"`
+  - Route / query / filter / tab key: `"cameralensprotector"` (matches `Products/Index.cshtml` line 151 `p.Type.ToLowerInvariant().Replace(" ", "")`)
+  - Generated `Model.Name` suffix: `" Camera Lens Protector"` (22 chars; fits `GlassModelNaming.MaxNameLength = 100` safely alongside `Model.Name` `[StringLength(100)]`)
+  - SQLite tables: `"CameraLensProtectors"` and `"CameraLensProtectorModelFits"`
 
-| Id | Name | Old enum member (stored value) |
-|---|---|---|
-| 1 | USB-C | UsbC (0) |
-| 2 | USB-A | UsbA (1) |
-| 3 | Lightning | Lightning (2) |
-| 4 | Micro-USB | MicroUsb (3) |
-| 5 | Mini-USB | UsbMini (4) |
-| 6 | USB-B | UsbB (5) |
-| 7 | HDMI | Hdmi (6) |
-| 8 | 3.5 mm jack | Jack35 (7) |
-| 9 | Other | Other (8) |
+---
 
-### Splice recipe (builds a Designer from the snapshot)
-Run it from `src/MobileShop.Dal/Migrations` after the snapshot edit is saved. A Designer's model body must equal the snapshot's: the recipe copies the snapshot body into a copy of the previous Designer, and its last line is the check. It must print `IDENTICAL`; if it prints a diff, fix the snapshot or rerun the recipe, never edit a Designer by hand. Paste the `IDENTICAL` line into `act.md`. Calls: Step 1.1 `splice 20261121100000_AddHeadphones 20261122100000_CreateConnectorsTable`; Steps 3.1, 3.2 and 3.3 each `splice 20261122100000_CreateConnectorsTable 20261123100000_MoveConnectorsToLookupTable` (M1 stays the previous one; the M2 Designer is overwritten every time).
-```bash
-splice() {  # usage: splice <previous id_Name> <new id_Name>
-  PREV=$1; NEW=$2
-  { awk '{print} /pragma warning disable 612, 618/{exit}' $PREV.Designer.cs | sed -e '/Migration(/s/'$PREV'/'$NEW'/' -e 's/partial class '${PREV#*_}'/partial class '${NEW#*_}'/'
-    awk '/pragma warning disable 612, 618/{f=1;next} /pragma warning restore 612, 618/{f=0} f' AppDbContextModelSnapshot.cs
-    awk '/pragma warning restore 612, 618/{f=1} f' $PREV.Designer.cs
-  } > $NEW.Designer.cs
-}
-body() { awk '/pragma warning disable 612, 618/{f=1;next} /pragma warning restore 612, 618/{f=0} f' $1; }
-splice <previous id_Name> <new id_Name>
-diff <(body <new id_Name>.Designer.cs) <(body AppDbContextModelSnapshot.cs) && echo IDENTICAL
-```
+# Stage 1 — Add CameraLensProtector entity, additive migration, and sample-data wiring
 
-### M2 `20261123100000_MoveConnectorsToLookupTable`: shape and verified SQL
-M2 is hand-written (never `dotnet ef migrations add`) and is built up across Steps 3.1 to 3.3. Header and class shape as in `20261121100000_AddHeadphones.cs` (`using Microsoft.EntityFrameworkCore.Migrations;`, `#nullable disable`, `namespace MobileShop.Dal.Migrations { /// <inheritdoc /> public partial class MoveConnectorsToLookupTable : Migration ... }`). Operation shapes (`AddColumn`, `AlterColumn`, `DropColumn`, `CreateIndex`, `AddForeignKey`, `DropForeignKey`, `DropIndex`) are copied from `20261008023227_AddCpuGpuLookups.cs`: Up lines 42 to 91, Down lines 94 to 131. Each step inserts its guard right after the last existing guard block and appends its flip (Up) or undo (Down) block at the end, so M2 always reads like this:
+## [ ] Step 1.1 — CameraLensProtector entity, join entity, EF config, additive migration, snapshot, and chain test
 
-| | Up | Down |
-|---|---|---|
-| First | one guard `Sql` block per table done so far, in the order Headphones, PowerBankPorts, Cables | one Down guard `Sql` block per table done so far, same order |
-| Then, per table, in the same order | the flip: `AddColumn` (nullable) → `Sql` backfill → `AlterColumn` to NOT NULL (PowerBankPorts and Cables only) → `DropColumn` (old column) → `CreateIndex` → `AddForeignKey` with `ReferentialAction.NoAction` | the undo: `DropForeignKey` → `DropIndex` → `AddColumn` (old column) → `Sql` backfill → `DropColumn` (new column) |
+- Files:
+  - inspect: `Models/Entities/Case.cs`, `Models/Entities/CaseModelFit.cs`, `Models/Entities/Configuration/CaseConfiguration.cs`, `Models/Entities/Configuration/CaseModelFitConfiguration.cs`, `Models/Entities/Product.cs`, `Models/Entities/Model.cs`, `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/20261121100000_AddHeadphones.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`
+  - create: `Models/Entities/CameraLensProtector.cs`, `Models/Entities/CameraLensProtectorModelFit.cs`, `Models/Entities/Configuration/CameraLensProtectorConfiguration.cs`, `Models/Entities/Configuration/CameraLensProtectorModelFitConfiguration.cs`, `Dal/Migrations/20261130100000_AddCameraLensProtectors.cs`, `Dal/Migrations/20261130100000_AddCameraLensProtectors.Designer.cs`
+  - modify: `Models/Entities/Product.cs`, `Models/Entities/Model.cs`, `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`
+  - do not touch: `Models/GlobalUsings.cs`, `Dal/GlobalUsings.cs`, `Services/*`, `Web/*`, `Dal/Initialization/*`, `src/MobileShop.Api/*`
+- Symbols: `CameraLensProtector`, `CameraLensProtectorModelFit`, `CameraLensProtectorConfiguration`, `CameraLensProtectorModelFitConfiguration`, `Product.CameraLensProtectorProfile`, `Model.CameraLensProtectorFits`, `AppDbContext.CameraLensProtectors`, `AppDbContext.CameraLensProtectorModelFits`, `AddCameraLensProtectors`, `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Chain_applies_to_an_empty_database`
+- Current -> Desired:
+  - Currently `Product` has profiles through `CaseProfile` and `GlassProfile`, `Model` has `CaseFits` and `GlassFits`, and the migration head is `20261123100000_MoveConnectorsToLookupTable`.
+  - Add `CameraLensProtector` (`[Table("CameraLensProtectors")]`) and `CameraLensProtectorModelFit` (`[Table("CameraLensProtectorModelFits")]`), wire EF configurations + DbSets + snapshot, and add purely additive migration `20261130100000_AddCameraLensProtectors`.
+- Change:
+  1. Create `Models/Entities/CameraLensProtector.cs` mirroring `Case.cs`:
+     - Inherits `BaseEntity`, `[Table("CameraLensProtectors")]`
+     - `public int ProductId { get; set; }`, `public virtual Product ProductNavigation { get; set; } = null!;`
+     - `[StringLength(500, ErrorMessage = "{0} cannot exceed {1} characters.")] public string? Notes { get; set; }`
+     - `public virtual ICollection<CameraLensProtectorModelFit> ModelFits { get; set; } = [];`
+  2. Create `Models/Entities/CameraLensProtectorModelFit.cs` mirroring `CaseModelFit.cs`:
+     - Inherits `BaseEntity`, `[Table("CameraLensProtectorModelFits")]`
+     - `public int CameraLensProtectorId { get; set; }`, `public virtual CameraLensProtector CameraLensProtectorNavigation { get; set; } = null!;`
+     - `public int ModelId { get; set; }`, `public virtual Model ModelNavigation { get; set; } = null!;`
+  3. Update `Models/Entities/Product.cs` (add `public virtual CameraLensProtector? CameraLensProtectorProfile { get; set; }`) and `Models/Entities/Model.cs` (add `public virtual ICollection<CameraLensProtectorModelFit> CameraLensProtectorFits { get; set; } = [];`).
+  4. Create `Models/Entities/Configuration/CameraLensProtectorConfiguration.cs` (`HasOne(c => c.ProductNavigation).WithOne(p => p.CameraLensProtectorProfile).HasForeignKey<CameraLensProtector>(c => c.ProductId).OnDelete(DeleteBehavior.NoAction)`) and `CameraLensProtectorModelFitConfiguration.cs` (unique filtered index on `{ f.CameraLensProtectorId, f.ModelId }` with `.IsUnique().HasFilter("IsDeleted = 0")`, plus `NoAction` FKs to `CameraLensProtectorNavigation.ModelFits` and `ModelNavigation.CameraLensProtectorFits`).
+  5. Update `Dal/EfStructures/AppDbContext.cs` adding `DbSet<CameraLensProtector> CameraLensProtectors` and `DbSet<CameraLensProtectorModelFit> CameraLensProtectorModelFits`.
+  6. Update `Dal/Migrations/AppDbContextModelSnapshot.cs` in alphabetical order with `CameraLensProtector` & `CameraLensProtectorModelFit` entity definitions, relationship blocks, and `Model.CameraLensProtectorFits` + `Product.CameraLensProtectorProfile` navigations matching `Case` & `CaseModelFit`.
+  7. Create `Dal/Migrations/20261130100000_AddCameraLensProtectors.cs`:
+     - `Up`:
+       - `CreateTable("CameraLensProtectors", ...)` with `Id` (`INTEGER`, `Sqlite:Autoincrement`), `ProductId` (`INTEGER`), `Notes` (`TEXT`, `maxLength: 500`, `nullable: true`), `TimeStamp` (`BLOB`, `rowVersion: true`, `nullable: true`), `IsDeleted` (`INTEGER`), `PK_CameraLensProtectors`, `FK_CameraLensProtectors_Products_ProductId` (`onDelete: ReferentialAction.NoAction`, matching EF Core default / `AddHeadphones`).
+       - `CreateTable("CameraLensProtectorModelFits", ...)` with `Id`, `CameraLensProtectorId`, `ModelId`, `TimeStamp`, `IsDeleted`, `PK_CameraLensProtectorModelFits`, `FK_CameraLensProtectorModelFits_CameraLensProtectors_CameraLensProtectorId` (`ReferentialAction.NoAction`), `FK_CameraLensProtectorModelFits_Models_ModelId` (`ReferentialAction.NoAction`).
+       - `CreateIndex("IX_CameraLensProtectors_ProductId", "CameraLensProtectors", "ProductId", unique: true)`.
+       - `CreateIndex("IX_CameraLensProtectorModelFits_CameraLensProtectorId_ModelId", "CameraLensProtectorModelFits", new[] { "CameraLensProtectorId", "ModelId" }, unique: true, filter: "IsDeleted = 0")`.
+       - `CreateIndex("IX_CameraLensProtectorModelFits_ModelId", "CameraLensProtectorModelFits", "ModelId")`.
+     - `Down`: `DropTable("CameraLensProtectorModelFits")` then `DropTable("CameraLensProtectors")`.
+  8. Generate `Dal/Migrations/20261130100000_AddCameraLensProtectors.Designer.cs` using the `splice` recipe and verify `IDENTICAL`.
+  9. Update `MigrationChainTests.cs`: append `"20261130100000_AddCameraLensProtectors"` to `Migrations_are_discovered_in_order()` and assert `CameraLensProtectors` and `CameraLensProtectorModelFits` foreign keys (`NO ACTION`) and indexes (`IX_CameraLensProtectors_ProductId`, `IX_CameraLensProtectorModelFits_CameraLensProtectorId_ModelId` with `IsUnique == 1`) in `Chain_applies_to_an_empty_database()`.
+- Depends on: none
+- Edge cases / error handling:
+  - Filtered unique index `IsDeleted = 0` allows removing a fit (`IsDeleted = true`) and later re-adding the same `(CameraLensProtectorId, ModelId)` without unique-constraint failure.
+  - Both FKs use `ReferentialAction.NoAction` to preserve soft-delete history and prevent cascade deletes.
+  - All existing tables (`Products`, `Models`, `Cases`, `Glasses`, `Transactions`, etc.) are untouched in `Up`.
+- Tests: `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Snapshot_matches_the_current_model`, `MigrationChainTests.Chain_applies_to_an_empty_database`
+- Verify: `splice` diff outputs `IDENTICAL`; CI `dotnet build` & `dotnet test` green (`Action: #<run> — Success`)
+- Done when: CI is green, `Snapshot_matches_the_current_model` passes with zero relational model diffs, and new tables/indexes/FKs are asserted on empty DB migration.
+- Risk: HIGH
+- Confidence: HIGH
 
-Why guards first: EF rebuilds SQLite tables with foreign-key checks switched off, which SQLite only allows outside a transaction, so (as far as known) a migration is not atomic once a rebuild has started. Every guard therefore runs before any change, and a refusal leaves the database as it was. Names, as EF would generate them: indexes `IX_Headphones_ConnectorId`, `IX_PowerBankPorts_ConnectorId`, `IX_Cables_Connector1Id`, `IX_Cables_Connector2Id`; foreign keys `FK_Headphones_Connectors_ConnectorId`, `FK_PowerBankPorts_Connectors_ConnectorId`, `FK_Cables_Connectors_Connector1Id`, `FK_Cables_Connectors_Connector2Id`, each to `Connectors(Id)`. New columns are `AddColumn<int>(type: "INTEGER", nullable: true)`; the Down `AddColumn` of the old column is `nullable: true` for Headphones and `nullable: false, defaultValue: 0` for PowerBankPorts and Cables.
+---
 
-These are the `Sql` statements exactly as they ran in the scratch proof on SQLite 3.53.1 (65 of 65 checks); port them into `migrationBuilder.Sql("""...""")` unchanged, one call per block. The proof ran the three flips as three separate migrations, so the merged order above (all guards first) is not covered by it; the CI tests of Steps 3.1 to 3.4 are what check it.
+## [ ] Step 1.2 — Migration data-preservation and `DatabaseMigrator` upgrade verification (`mobileshop update` path)
 
-Up guard, one block per table. The template is shown with the condition for Cables; the other two tables change only the `EXISTS (...)` condition (table below). The second flag stops a flip that runs without its seed rows; a renamed seed row does not trip it. A failed `CHECK` is the only way plain SQLite SQL can stop a migration, and its error text carries the constraint name.
-```sql
-CREATE TEMP TABLE "__connector_guard" (
-    "legacy_ok" INTEGER NOT NULL CONSTRAINT "abort_unmapped_legacy_connector_value" CHECK ("legacy_ok" = 1),
-    "seed_ok" INTEGER NOT NULL CONSTRAINT "abort_connector_seed_rows_missing" CHECK ("seed_ok" = 1)
-);
-INSERT INTO "__connector_guard" ("legacy_ok", "seed_ok")
-SELECT CASE WHEN EXISTS (SELECT 1 FROM "Cables"
-                         WHERE typeof("Connector1") <> 'integer' OR "Connector1" NOT BETWEEN 0 AND 8
-                            OR typeof("Connector2") <> 'integer' OR "Connector2" NOT BETWEEN 0 AND 8)
-       THEN 0 ELSE 1 END,
-       CASE WHEN (SELECT COUNT(*) FROM "Connectors" WHERE "Id" BETWEEN 1 AND 9) = 9 THEN 1 ELSE 0 END;
-DROP TABLE "__connector_guard";
-```
-| Table | The `EXISTS (...)` condition that sets `legacy_ok` to 0 |
-|---|---|
-| Headphones | `EXISTS (SELECT 1 FROM "Headphones" WHERE "Connector" IS NOT NULL AND (typeof("Connector") <> 'integer' OR "Connector" NOT BETWEEN 0 AND 8))` |
-| PowerBankPorts | `EXISTS (SELECT 1 FROM "PowerBankPorts" WHERE typeof("Connector") <> 'integer' OR "Connector" NOT BETWEEN 0 AND 8)` |
-| Cables | the one in the block above |
-
-Up backfill (the `Sql` after the nullable `AddColumn`; no `IsDeleted` filter, so soft-deleted rows move too, and a NULL headphone connector stays NULL):
-```sql
--- Headphones
-UPDATE "Headphones" SET "ConnectorId" = "Connector" + 1 WHERE "Connector" IS NOT NULL;
--- PowerBankPorts
-UPDATE "PowerBankPorts" SET "ConnectorId" = "Connector" + 1;
--- Cables
-UPDATE "Cables" SET "Connector1Id" = "Connector1" + 1, "Connector2Id" = "Connector2" + 1;
-```
-Down guard, one block per table, shown for Cables (the first operation of Down, so a refusal changes nothing). It refuses when a key is outside 1 to 9, which means a connector added after M2 is in use and the enum cannot represent it:
-```sql
-CREATE TEMP TABLE "__connector_guard" (
-    "ok" INTEGER NOT NULL CONSTRAINT "abort_connector_id_outside_legacy_enum_range" CHECK ("ok" = 1)
-);
-INSERT INTO "__connector_guard" ("ok")
-SELECT CASE WHEN EXISTS (SELECT 1 FROM "Cables" WHERE "Connector1Id" NOT BETWEEN 1 AND 9 OR "Connector2Id" NOT BETWEEN 1 AND 9)
-       THEN 0 ELSE 1 END;
-DROP TABLE "__connector_guard";
-```
-| Table | The `EXISTS (...)` condition that sets `ok` to 0 |
-|---|---|
-| Headphones | `EXISTS (SELECT 1 FROM "Headphones" WHERE "ConnectorId" IS NOT NULL AND "ConnectorId" NOT BETWEEN 1 AND 9)` |
-| PowerBankPorts | `EXISTS (SELECT 1 FROM "PowerBankPorts" WHERE "ConnectorId" NOT BETWEEN 1 AND 9)` |
-| Cables | the one in the block above |
-
-Down backfill (after the old columns are added back):
-```sql
--- Headphones
-UPDATE "Headphones" SET "Connector" = "ConnectorId" - 1 WHERE "ConnectorId" IS NOT NULL;
--- PowerBankPorts
-UPDATE "PowerBankPorts" SET "Connector" = "ConnectorId" - 1;
--- Cables
-UPDATE "Cables" SET "Connector1" = "Connector1Id" - 1, "Connector2" = "Connector2Id" - 1;
-```
-Down serves development and tests; production rollback is the installer's backup restore (`mobileshop rollback`).
-
-## Stage 1 — Add the Connectors lookup table, seeded and readable
-Adds the table, its seed and `GetConnectorsAsync`. Nothing that reads the enum changes, no stored data is touched, and the only API-side edit is the one stub the interface forces (`project.md` allows it because Step 1.3 names it).
-
-**Stage 1 validation** (Step 1.3 runs it and records the output in `act.md`): (a) CI green on the final commit, with its run number; (b) `git diff --stat c94ee3c..HEAD -- . ':!.agents' ':!graphify-out'` lists exactly the 25 files named in Steps 1.1 to 1.3; (c) `git diff --stat c94ee3c..HEAD -- src/MobileShop.Web src/MobileShop.Api src/MobileShop.Models/Enums` prints nothing; (d) the recipe's `IDENTICAL` line from Step 1.1 is on record.
-
-## ~~[x] Step 1.1 — Create and seed the Connectors table (migration M1)~~
-- Files: inspect (patterns to copy): `Models/Entities/Cpu.cs`, `Models/Entities/Configuration/ManufacturerConfiguration.cs`, `Dal/Migrations/20261008023227_AddCpuGpuLookups.cs`, `Dal/Migrations/20260920163656_NormalizeCatalog.cs`, `Dal/Migrations/20261121100000_AddHeadphones.cs` and its `.Designer.cs`. Create 5: `Models/Entities/Connector.cs`, `Models/Entities/Configuration/ConnectorConfiguration.cs`, `Dal/Migrations/20261122100000_CreateConnectorsTable.cs`, `Dal/Migrations/20261122100000_CreateConnectorsTable.Designer.cs`, `Tests/Dal/BaseClass/ConnectorTestData.cs`. Modify 3: `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`. Do not touch anything else: not `CableConnector.cs`, not the Cable, Headphone or PowerBankPort entities or configurations, not `src/MobileShop.Api`, not `Web/`.
-- Symbols: `Connector`, `ConnectorConfiguration`, `AppDbContext.Connectors`, `CreateConnectorsTable`, `ConnectorTestData` (constants `UsbC = 1` to `Other = 9`, `All`, `Seed(AppDbContext)`), `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Chain_applies_to_an_empty_database`.
-- Current -> Desired: the nine connector kinds exist only as the C# enum `CableConnector` (stored as integers 0 to 8). Afterwards a migrated database has the table `Connectors` with nine rows (Id = old stored value + 1, names from 'The nine connectors' in the Shared reference), and nothing reads it yet.
-- Change (do these in order; the Designer is built last because it copies the snapshot):
-  1. `Connector.cs`, like `Cpu.cs` without the `Laptops` collection (no inverse collections):
-     ```csharp
-     namespace MobileShop.Models.Entities;
-
-     [Table("Connectors")]
-     public class Connector : BaseEntity
-     {
-         [Required, StringLength(100)]
-         public string Name { get; set; } = string.Empty;
-     }
-     ```
-  2. `ConnectorConfiguration.cs` in `Models/Entities/Configuration`: `public class ConnectorConfiguration : IEntityTypeConfiguration<Connector>` whose `Configure` holds only the `HasIndex(...).IsUnique().HasFilter("IsDeleted = 0")` statement and its comment, copied from `ManufacturerConfiguration` (leave out its `HasMany`). `AppDbContext` picks it up through `ApplyConfigurationsFromAssembly`.
-  3. `AppDbContext.cs`: add `public virtual DbSet<Connector> Connectors => Set<Connector>();` after the `Gpus` line (25), under `// lookups`.
-  4. `AppDbContextModelSnapshot.cs`: add one entity block, between the `Color` block (ends line 283) and the `Cpu` block (starts line 285). Copy the `Manufacturer` block (lines 623 to 649) and change only the type string to `"MobileShop.Models.Entities.Connector"` and `ToTable("Manufacturers")` to `ToTable("Connectors")`. Keep `Name` as required with `HasMaxLength(100)` and the `HasIndex("Name").IsUnique().HasFilter("IsDeleted = 0")` lines. Nothing else in the snapshot changes: `Connector` has no navigations, so the relationship section near line 1639 gets no entry.
-  5. `20261122100000_CreateConnectorsTable.cs`, hand-written (do not run `dotnet ef migrations add`). File header and class shape as in `20261121100000_AddHeadphones.cs` (`using Microsoft.EntityFrameworkCore.Migrations;`, `#nullable disable`, `namespace MobileShop.Dal.Migrations { /// <inheritdoc /> public partial class CreateConnectorsTable : Migration ... }`). `Up`, in this order: (a) `CreateTable` named `Connectors` with the columns of `Cpus` in `AddCpuGpuLookups.cs` lines 11 to 21 (`Id` int autoincrement, `Name` TEXT max 100 not null, `TimeStamp` BLOB `rowVersion: true, nullable: true`, `IsDeleted` bool) and `table.PrimaryKey("PK_Connectors", x => x.Id)`; (b) `CreateIndex(name: "IX_Connectors_Name", table: "Connectors", column: "Name", unique: true, filter: "IsDeleted = 0")`, as `IX_Manufacturers_Name` in `20260920163656_NormalizeCatalog.cs` lines 557 to 562; (c) `migrationBuilder.Sql("""...""")` with the seed below, verbatim. `Down`: `migrationBuilder.DropTable(name: "Connectors")`.
-     ```sql
-     INSERT INTO "Connectors" ("Id", "Name", "IsDeleted") VALUES
-         (1, 'USB-C', 0), (2, 'USB-A', 0), (3, 'Lightning', 0), (4, 'Micro-USB', 0), (5, 'Mini-USB', 0),
-         (6, 'USB-B', 0), (7, 'HDMI', 0), (8, '3.5 mm jack', 0), (9, 'Other', 0);
-     ```
-  6. `20261122100000_CreateConnectorsTable.Designer.cs`: build it with the splice recipe in the Shared reference, run from `Dal/Migrations` after the snapshot edit is saved: `splice 20261121100000_AddHeadphones 20261122100000_CreateConnectorsTable`, then the `diff` line. It must print `IDENTICAL`.
-  7. `ConnectorTestData.cs` (namespace `MobileShop.Tests.Dal.BaseClass`, already a global using in the test project). The constants keep the old enum member names so later tests read the same; `All` pairs each Id with its friendlier name; `Seed` adds the nine `Connector` rows with explicit Ids, calls `SaveChanges()`, then `context.ChangeTracker.Clear()` so the seeded rows are not tracked (a tracked connector would let EF fix up a navigation and hide a missing `Include` in Stage 3):
-     ```csharp
-     public static class ConnectorTestData
-     {
-         public const int UsbC = 1, UsbA = 2, Lightning = 3, MicroUsb = 4, UsbMini = 5, UsbB = 6, Hdmi = 7, Jack35 = 8, Other = 9;
-
-         public static readonly IReadOnlyList<(int Id, string Name)> All =
-         [
-             (UsbC, "USB-C"), (UsbA, "USB-A"), (Lightning, "Lightning"), (MicroUsb, "Micro-USB"), (UsbMini, "Mini-USB"),
-             (UsbB, "USB-B"), (Hdmi, "HDMI"), (Jack35, "3.5 mm jack"), (Other, "Other")
-         ];
-
-         public static void Seed(AppDbContext context) { /* add, SaveChanges, ChangeTracker.Clear() */ }
-     }
-     ```
-  8. `MigrationChainTests.cs`: see Tests.
-- Depends on: nothing.
-- Edge cases / error handling: no `HasData`: the seed lives in the migration with explicit Ids 1 to 9, so the autoincrement continues at 10 for rows users add later. `Connector` is a short name: write `MobileShop.Models.Entities.Connector` only where the compiler reports a clash (none found at `c94ee3c`). Do not add navigations, foreign keys or any change to the Cable, Headphone and PowerBankPort tables: they move in Stage 3. A database made by `EnsureCreated` gets the new table from the model but no rows (Step 1.2 covers that).
-- Tests: all in `MigrationChainTests`. (a) `Migrations_are_discovered_in_order`: append `"20261122100000_CreateConnectorsTable"` after `"20261121100000_AddHeadphones"` (line 40). (b) `Chain_applies_to_an_empty_database`: add asserts after the existing ones: the rows of `Connectors` read back ordered by Id equal `ConnectorTestData.All`, and `SELECT sql AS Value FROM sqlite_master WHERE type = 'index' AND name = 'IX_Connectors_Name'` contains `UNIQUE` and `IsDeleted = 0`. (c) New `Connectors_migration_leaves_stored_data_alone`, in the style of `Headphone_migration_keeps_existing_rows` (line 123): migrate to `"20261121100000_AddHeadphones"` with `_context.GetService<IMigrator>().Migrate(...)`, insert the same raw-SQL fixture rows (manufacturer, category, model, product and a cable with `Connector1 = 0`, `Connector2 = 2`, lines 127 to 134), then migrate to M1 explicitly with `_context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable")` (not `Database.Migrate()`, so the test keeps its meaning once M2 exists), and assert by raw SQL that the cable still reads 0 and 2, that `Products` and `Cables` keep one row each, and that `Connectors` equals `ConnectorTestData.All`; then migrate back to `"20261121100000_AddHeadphones"` and assert that the `Connectors` table is gone (`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Connectors'` is 0) and the cable still reads 0 and 2. `Snapshot_matches_the_current_model` needs no edit; it fails if the snapshot block is wrong.
-- Verify: CI is green on the pushed commit; record `Action: #<run_number> — Success` in `act.md`. Run the recipe from `Dal/Migrations` and paste its final line (`IDENTICAL`) into `act.md`.
-- Done when: CI green; the recipe printed IDENTICAL; M1 sorts last (test a); the chain tests (b) and (c) and `Snapshot_matches_the_current_model` pass; only the eight files above changed (plus this heading and `act.md`). Suggested commit: `feat(dal): add the Connectors lookup table`.
+- Files:
+  - inspect: `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Dal/Initialization/DatabaseMigratorTests.cs`, `Dal/Initialization/DatabaseMigrator.cs`
+  - modify: `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Dal/Initialization/DatabaseMigratorTests.cs`
+  - do not touch: `Dal/Migrations/*`, `Dal/Initialization/DatabaseMigrator.cs`, `src/MobileShop.Scripts/*`
+- Symbols: `MigrationChainTests`, `DatabaseMigratorTests`, `DatabaseMigrator.Migrate`
+- Current -> Desired:
+  - Currently `MigrationChainTests` tests upgrading from earlier connector migrations and `DatabaseMigratorTests` tests upgrading from `20261001161450_AddPartNumber`.
+  - Add dedicated SQLite upgrade/downgrade tests starting from `20261123100000_MoveConnectorsToLookupTable` (current release head) so upgrading with `mobileshop update` (`--migrate-database`) is verified to keep 100% of existing data and create a verified backup.
+- Change:
+  1. In `MigrationChainTests.cs`, add `AddCameraLensProtectors_up_and_down_preserve_existing_data_and_enforce_filtered_unique_index()`:
+     - Migrate temp SQLite DB to `"20261123100000_MoveConnectorsToLookupTable"`.
+     - Insert representative existing records via raw SQL: active + soft-deleted `Manufacturers`, `Categories`, `Models`, `Products`, `Phones`, `Cases` + `CaseModelFits`, `Glasses` + `GlassModelFits`, `Headphones`, `People`/`Sellers`/`Customers`, and `Transactions`.
+     - Migrate forward to `"20261130100000_AddCameraLensProtectors"`.
+     - Assert every pre-existing row count and column value is unchanged, both new tables exist and are empty, inserting a `CameraLensProtector` + `CameraLensProtectorModelFit` works, soft-deleting a fit (`IsDeleted = 1`) allows re-inserting `(CameraLensProtectorId, ModelId)` while two live (`IsDeleted = 0`) duplicate fits raise `SqliteException`.
+     - Migrate back down to `"20261123100000_MoveConnectorsToLookupTable"`, assert the two new tables are gone, and assert all pre-existing rows remain intact.
+  2. In `DatabaseMigratorTests.cs`, add `Pre_camera_lens_protector_database_is_backed_up_and_upgraded_without_data_loss()`:
+     - Migrate a temp SQLite DB to `"20261123100000_MoveConnectorsToLookupTable"`, seed existing `Manufacturers`/`Categories`/`Models`/`Products`/`Transactions`, invoke `DatabaseMigrator.Migrate(context, databaseFile, NullLogger.Instance)`.
+     - Assert `DatabaseMigrationStatus.Upgraded`, `BackupPath` exists and is readable with `PRAGMA integrity_check == ok` and pre-upgrade migration count (`Count - 1`), `GetPendingMigrations()` is empty, and all seeded `Products`/`Transactions` survived intact in the upgraded database.
+- Depends on: Step 1.1
+- Edge cases / error handling:
+  - Tests both active (`IsDeleted = 0`) and soft-deleted (`IsDeleted = 1`) rows across `Up` and `Down` transitions.
+  - Verifies SQLite backup integrity matching the exact `MobileShop.Web --migrate-database` call executed by `mobileshop update`.
+- Tests: Two new SQLite migration/migrator tests in `MigrationChainTests` and `DatabaseMigratorTests`.
+- Verify: CI green (`Action: #<run> — Success`).
+- Done when: Both upgrade/downgrade data-preservation tests pass in CI.
 - Risk: MEDIUM
-- Confidence: MEDIUM
+- Confidence: HIGH
 
-## ~~[x] Step 1.2 — Seed the development and test databases~~
-- Files: modify 6: `Dal/Initialization/SampleDataLoader.cs`, `Dal/Initialization/SampleDataInitializer.cs`, `Dal/Initialization/sample-data.json`, `Tests/Dal/BaseClass/RepoTestBase.cs`, `Tests/Dal/BaseClass/SqliteRepoTestBase.cs`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`. Do not touch anything else (`ClearData` stays unchanged, as it does for Cpus and Gpus).
-- Symbols: `SampleDataSet.Connectors`, `SampleDataLoader.Load`, `SampleDataInitializer.SeedData`, `SampleDataInitializer.ProcessInsert` (local function), `ConnectorTestData.Seed`, `SampleDataSeedTests.Development_startup_recreates_and_seeds_database_with_expected_counts`, `SampleDataSeedTests.SeedFreshDatabase`.
-- Current -> Desired: databases built by `EnsureCreated` (the development database through `DatabaseInitializer.InitializeForDevelopment`, and both test base classes) have the `Connectors` table but no rows. Afterwards the sample data seeds the nine rows and both test base classes seed them too.
-- Change:
-  1. `sample-data.json`: add a `"connectors"` array right after the `"colors"` array (line 175), nine objects in the same layout as `colors` (`"id"` and `"name"`, one property per line), with the Ids and names of 'The nine connectors'. The array must exist: `SampleDataLoader.Load` reads each array with `root.GetProperty(...)`, which throws when the property is missing.
-  2. `SampleDataLoader.cs`: add `public List<Connector> Connectors { get; init; } = [];` to `SampleDataSet` (after `Colors`, line 11) and `Connectors = Deserialize<Connector>(root, "connectors"),` to `Load()` (after the `Colors` line, line 60).
-  3. `SampleDataInitializer.cs`: in `SeedData`, add `ProcessInsert(context, context.Connectors, data.Connectors);` immediately before the `Cables` line (76).
-  4. `RepoTestBase.cs`: in the constructor, call `ConnectorTestData.Seed(Context);` right after `Context = new AppDbContext(options);`. `SqliteRepoTestBase.cs`: call it right after `Context.Database.EnsureCreated();` (lines 22 to 23).
-- Depends on: Step 1.1.
-- Edge cases / error handling: neither test base runs migrations, so without this no connector row exists when Stage 2 validates an Id. `ProcessInsert` returns early on a non-empty table, so `ClearAndReseedDatabase` (which does not clear `Connectors`) and `DropAndCreateDatabase` (which uses `Migrate()`, so M1 has already seeded) never duplicate rows. `ProductsDataServiceTests.cs` describes a first-time model-build race in the InMemory provider (lines 7 to 14) and forces its catalog tests to run serially; the base constructors now do one `SaveChanges()`, which triggers that first build earlier, not more often. If CI shows an intermittent 'entity type not found' style failure after this step, do not add retries, delays or `[Collection]` attributes on your own: report it under Problems and stop.
-- Tests: in `SampleDataSeedTests`, `Development_startup_recreates_and_seeds_database_with_expected_counts` (line 41) also asserts `Assert.Equal(9, context.Connectors.Count());`, and a new fact (for example `Seeded_connectors_match_the_shared_list`) builds the database with `SeedFreshDatabase()` (line 349; it uses `EnsureCreated` + `SeedIfEmpty`, so the rows really come from `sample-data.json`) and asserts that the `Connectors` rows ordered by Id equal `ConnectorTestData.All`. Together with Step 1.1's chain test this ties the migration seed, `sample-data.json` and the test helper to one list.
-- Verify: CI is green on the pushed commit; record `Action: #<run_number> — Success` in `act.md`.
-- Done when: CI green and both contract checks pass. Suggested commit: `feat(dal): seed connectors for development and tests`.
-- Risk: LOW
-- Confidence: MEDIUM
+---
 
-## ~~[x] Step 1.3 — Add GetConnectorsAsync to the data service~~
-- Files: modify 11: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, and the eight test files that build `ProductsDataService` by hand: `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs` (also the new cases), `Tests/Services/DataServices/Dal/ProductsDataServiceEditIncludesTests.cs`, and under `Tests/Web/Pages/Products/`: `CreateAppleIdModelTests.cs`, `CreateGlassModelTests.cs`, `CreatePhoneModelTests.cs`, `CreateDeviceModelTests.cs`, `EditModelTests.cs`, `CreateAccessoryModelTests.cs`. Do not touch anything else (the API stub is the only API-side edit this plan allows; it lives in `Services/`, not in `src/MobileShop.Api`).
-- Symbols: `IProductsDataService.GetConnectorsAsync()`, the `ProductsDataService` primary constructor, `ProductsDataService.GetConnectorsAsync()`, `ApiProductsDataService.GetConnectorsAsync()`, `DropdownOptionViewModel(int Id, string Name)`.
-- Current -> Desired: nothing can read the connector list. Afterwards the service returns the live connectors in Id order, the way `GetCpusAsync` returns CPUs.
+## [ ] Step 1.3 — Sample data wiring (non-breaking) and Stage 1 validation
+
+- Files:
+  - inspect: `Dal/Initialization/SampleDataLoader.cs`, `Dal/Initialization/SampleDataInitializer.cs`, `Dal/Initialization/sample-data.json`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`
+  - modify: `Dal/Initialization/SampleDataLoader.cs`, `Dal/Initialization/SampleDataInitializer.cs`, `Dal/Initialization/sample-data.json`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`
+  - do not touch: `Dal/Migrations/*`, `Services/*`, `Web/*`, `src/MobileShop.Api/*`
+- Symbols: `SampleDataSet.CameraLensProtectors`, `SampleDataSet.CameraLensProtectorModelFits`, `SampleDataLoader.Load`, `SampleDataInitializer.ClearData`, `SampleDataInitializer.SeedData`, `SampleDataSeedTests`
+- Current -> Desired:
+  - `SampleDataLoader` and `SampleDataInitializer` wire `Cases`/`CaseModelFits` and `Glasses`/`GlassModelFits`, and `sample-data.json` declares `"headphones": []` without changing seeded `17` products / `26` transactions asserted in `SampleDataSeedTests`.
+  - Wire `CameraLensProtectors` and `CameraLensProtectorModelFits` identically so dev reset/clear/seed handles them in FK-safe order without breaking existing seed counts.
 - Change:
-  1. `IProductsDataService.cs`: add `Task<IReadOnlyList<DropdownOptionViewModel>> GetConnectorsAsync();` after `GetGpusAsync` (line 39).
-  2. `ProductsDataService.cs`: add `IBaseRepo<Connector> connectors,` to the primary constructor after `IBaseRepo<Gpu> gpus,` (line 26), before the logger. Add `/// <inheritdoc />` and `public async Task<IReadOnlyList<DropdownOptionViewModel>> GetConnectorsAsync()` right after `GetGpusAsync` (lines 429 to 435), with the same shape as `GetCpusAsync` (line 422) but `.OrderBy(connector => connector.Id)` and `new DropdownOptionViewModel(connector.Id, connector.Name)`.
-  3. `ApiProductsDataService.cs`: after `GetGpusAsync` (lines 36 to 37) add `GetConnectorsAsync` as one stub with the same body: `=> throw new NotImplementedException("ApiProductsDataService is not implemented yet.");`.
-  4. In each of the eight test files, insert `new BaseRepo<Connector>(Context)` as the argument after `new BaseRepo<Gpu>(Context)` (the next argument is `NullLogger<ProductsDataService>.Instance`). Sites: `ProductsDataServiceEditIncludesTests.cs:22`, `ProductsDataServiceTests.cs:38`, `CreateAccessoryModelTests.cs:16` (one line), `CreateAppleIdModelTests.cs:34`, `CreateDeviceModelTests.cs:6` (one long line), `CreateGlassModelTests.cs:25`, `CreatePhoneModelTests.cs:30`, `EditModelTests.cs:27`.
-- Depends on: Step 1.2 (the new tests rely on `RepoTestBase` seeding the connectors).
-- Edge cases / error handling: no DI change: `IBaseRepo<>` is registered as an open generic (`Services/ServiceCollectionExtensions.cs`, line 65). The list leaves out soft-deleted rows through the global query filter. `IProductsDataService` has exactly two implementers (Dal and Api); tests that mock the interface with Moq (`IndexModelTests`) need no change.
-- Tests: new cases in `ProductsDataServiceTests` (it derives from `RepoTestBase`, so the nine connectors are already seeded): `GetConnectorsAsync` returns the nine `ConnectorTestData.All` rows as `DropdownOptionViewModel` in Id order; after marking the connector with Id 4 soft-deleted (`IsDeleted = true`, `SaveChanges()`) it returns eight rows and none has Id 4.
-- Verify: this is the last step of Stage 1, so it runs the Stage 1 validation. CI is green on the pushed commit (all tests, not only the new ones); record `Action: #<run_number> — Success` in `act.md`. Also record in `act.md` the output of checks (b) and (c) of the Stage 1 validation: (b) must list exactly the 25 files named in Steps 1.1 to 1.3, (c) must be empty.
-- Done when: CI green on the final commit; the Stage 1 validation holds; the new cases pass. Suggested commit: `feat(services): expose the connector list`.
+  1. In `SampleDataLoader.cs`: add `public List<CameraLensProtector> CameraLensProtectors { get; init; } = [];` and `public List<CameraLensProtectorModelFit> CameraLensProtectorModelFits { get; init; } = [];` to `SampleDataSet`; populate both in `Load` via `Deserialize<CameraLensProtector>(root, "cameraLensProtectors")` and `Deserialize<CameraLensProtectorModelFit>(root, "cameraLensProtectorModelFits")`.
+  2. In `SampleDataInitializer.cs`:
+     - In `ClearData`, call `ClearSet<CameraLensProtectorModelFit>(context);` and `ClearSet<CameraLensProtector>(context);` before `ClearSet<Product>(context)` and `ClearSet<Model>(context)` (matching `CaseModelFit`/`Case`).
+     - In `SeedData`, call `ProcessInsert(context, context.CameraLensProtectors, data.CameraLensProtectors);` and `ProcessInsert(context, context.CameraLensProtectorModelFits, data.CameraLensProtectorModelFits);` after `Products` and `Models`.
+  3. In `Dal/Initialization/sample-data.json`: add `"cameraLensProtectors": []` and `"cameraLensProtectorModelFits": []` (leave existing seeded `categories`, `products`, and `transactions` untouched).
+  4. In `Tests/Dal/Initialization/SampleDataSeedTests.cs`: assert `Assert.Equal(0, context.CameraLensProtectors.Count());` and `Assert.Equal(0, context.CameraLensProtectorModelFits.Count());` alongside `Tablets`/`SmartWatches`/`Laptops`/`PortableStorages`.
+- Depends on: Step 1.1
+- Edge cases / error handling:
+  - `ClearData` deletes `CameraLensProtectorModelFit` before `CameraLensProtector` before `Product`/`Model` so re-seeding never trips SQLite `NoAction` FK constraints even when camera lens protector sample rows are later added.
+  - Keeping JSON arrays empty preserves exact counts (`17` products, `26` transactions) asserted across `SampleDataSeedTests`.
+- Tests: `SampleDataSeedTests` assertions on empty `CameraLensProtectors` / `CameraLensProtectorModelFits` and existing seed invariants.
+- Verify:
+  - CI green (`Action: #<run> — Success`).
+  - Stage 1 validation: `MigrationChainTests`, `DatabaseMigratorTests`, and `SampleDataSeedTests` all pass; `git diff --name-only 94225f2..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` is empty.
+- Done when: `SampleDataLoader`/`SampleDataInitializer`/`sample-data.json` compile and pass Stage 1 validation in CI.
 - Risk: LOW
 - Confidence: HIGH
 
-## Stage 2 — Move forms and validation to connector Ids, behind a temporary helper
-Forms, input models, page models and validation switch to connector Ids. Entities, configurations and tables still store the enum, through the temporary helper below, so the schema does not change in this stage. Detail pages and invoices still print enum member names until Stage 3 converts each table.
+---
 
-**The temporary helper.** `Models/Enums/LegacyConnector.cs` is created in Step 2.1 and deleted in Step 4.1. It is the only place in the code that adds or subtracts one between an enum value and a connector Id:
-```csharp
-namespace MobileShop.Models.Enums;
+# Stage 2 — Wire CameraLensProtector into services, spec keys, invoices, and API stub
 
-/// <summary>Temporary bridge between the stored <see cref="CableConnector"/> enum and connector Ids. Deleted in Step 4.1.</summary>
-public static class LegacyConnector
-{
-    public static int ToId(CableConnector connector) => (int)connector + 1;
+## [ ] Step 2.1 — Input model, service contract, `ProductsDataService` CRUD, `ApiProductsDataService` stub, and tests
 
-    public static bool TryFromId(int id, out CableConnector connector)
-    {
-        connector = (CableConnector)(id - 1);
-        return Enum.IsDefined(connector);   // true exactly for Ids 1 to 9
-    }
-}
-```
-**Validation pattern for Steps 2.1 to 2.5.** In `ProductsDataService`, an Id is valid when it is in the live list (`GetConnectorsAsync()`, so soft-deleted connectors are out) and `LegacyConnector.TryFromId` maps it; the entity then receives the mapped enum. Add one private helper in Step 2.1 and use it everywhere: `private static bool IsLiveConnector(IReadOnlyList<DropdownOptionViewModel> live, int id) => live.Any(option => option.Id == id);`, used as `IsLiveConnector(live, id) && LegacyConnector.TryFromId(id, out var connector)`. Stage 3 removes the `TryFromId` half at each call site as its table moves; `IsLiveConnector` stays. Id 0 (the default of an unset `int`), an unknown Id and a soft-deleted Id are validation errors with the existing messages, never exceptions. The service loads the live list once per call.
-
-**Stage 2 validation** (Step 2.5 runs it and records the output in `act.md`): (a) CI green on the final commit, with its run number; (b) `grep -rl 'CableConnector' src/MobileShop.Web src/MobileShop.Models/ViewModels` lists only `src/MobileShop.Models/ViewModels/Web/ProductDetailsViewModel.cs` (Stage 3 converts it); (c) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Models/Entities` lists only `Connector.cs` and `Configuration/ConnectorConfiguration.cs`; (d) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Dal` lists only the seven Dal paths of Stage 1 (`EfStructures/AppDbContext.cs`, `Migrations/20261122100000_CreateConnectorsTable.cs` and its `.Designer.cs`, `Migrations/AppDbContextModelSnapshot.cs`, `Initialization/SampleDataLoader.cs`, `Initialization/SampleDataInitializer.cs`, `Initialization/sample-data.json`).
-
-## ~~[x] Step 2.1 — Cable create form takes connector Ids~~
-- Files: create 2 (temporary): `Models/Enums/LegacyConnector.cs`, `Tests/Models/Enums/LegacyConnectorTests.cs` (a new folder; namespace `MobileShop.Tests.Models.Enums`). Modify 7: `Models/ViewModels/Web/BindModels/CreateCableInputModel.cs`, `Web/Pages/Products/CreateCable.cshtml`, `Web/Pages/Products/CreateCable.cshtml.cs`, `Web/Pages/Shared/_ProductCreateCableForm.cshtml`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`. Do not touch anything else: no entity, configuration, migration, `ProductDetailsViewModel` or `Details.cshtml`.
-- Symbols: `LegacyConnector.ToId`, `LegacyConnector.TryFromId`, `CreateCableInputModel.Connector1Id` and `Connector2Id`, `CreateCableModel.Connectors` and `PopulateAsync`, `ProductsDataService.CreateCablesAsync` (~975), `ProductsDataService.IsLiveConnector`.
-- Current -> Desired: the cable form binds the enums `Connector1` and `Connector2`, and the service stores them unchecked. Afterwards it binds `Connector1Id` and `Connector2Id`, and the service rejects an Id that is not a live connector.
+- Files:
+  - inspect: `Models/ViewModels/Web/BindModels/CreateCaseInputModel.cs`, `Models/ViewModels/Web/BindModels/EditProductInputModel.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Shared/GlassModelNaming.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceEditIncludesTests.cs`
+  - create: `Models/ViewModels/Web/BindModels/CreateCameraLensProtectorInputModel.cs`
+  - modify: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceEditIncludesTests.cs`
+  - do not touch: `Models/ViewModels/Web/ProductDetailsViewModel.cs` (already has `CompatibleModels` & `Notes`), `Models/ViewModels/Web/BindModels/EditProductInputModel.cs` (already has `CompatibleModels` & `Notes`), `src/MobileShop.Api/*`, `Services/DataServices/Dal/ReportsDataService.cs`, `Web/*`
+- Symbols: `CreateCameraLensProtectorInputModel`, `IProductsDataService.CreateCameraLensProtectorsAsync`, `ApiProductsDataService.CreateCameraLensProtectorsAsync`, `ProductsDataService.EditIncludes`, `ProductsDataService.GetInventoryRowsAsync`, `ProductsDataService.GetDetailsAsync`, `ProductsDataService.CreateCameraLensProtectorsAsync`, `ProductsDataService.ResolveCompatibleCameraLensProtectorModelsAsync`, `ProductsDataService.UpdateProductAsync`, `ProductsDataService.SynchronizeCameraLensProtectorModelFits`, `ProductsDataService.GetProductType`, `ProductsDataService.CaptureEditableState`, `ProductsDataServiceEditIncludesTests`
+- Current -> Desired:
+  - Currently `ProductsDataService` supports create/list/details/edit for `Case` and `Glass`.
+  - Support full create (`CreateCameraLensProtectorsAsync`), list (`GetInventoryRowsAsync`), details (`GetDetailsAsync`), edit-load (`EditIncludes`), and update (`UpdateProductAsync`) for `CameraLensProtector`.
 - Change:
-  1. `LegacyConnector.cs`: as in the Stage 2 introduction.
-  2. `CreateCableInputModel.cs` lines 9 to 10: `public int Connector1Id { get; set; }` and `public int Connector2Id { get; set; }`.
-  3. `CreateCable.cshtml.cs` (class `CreateCableModel`): add `public IReadOnlyList<DropdownOptionViewModel> Connectors { get; private set; } = [];` after `Models`, and load it in the one-line `PopulateAsync` (line 14) with `Connectors=await dataService.GetConnectorsAsync();`, the way `CreateLaptop.cshtml.cs` loads `Cpus` (line 57).
-  4. `CreateCable.cshtml` lines 31 to 32: bind `Input.Connector1Id` and `Input.Connector2Id` (`asp-for`, and the label `asp-for`) with `asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))"` instead of `Html.GetEnumSelectList<...CableConnector>()`.
-  5. `_ProductCreateCableForm.cshtml`: add `var connectors = ViewData["Connectors"] as IReadOnlyList<MobileShop.Models.ViewModels.Web.DropdownOptionViewModel> ?? [];` to the top block (as `_ProductCreateLaptopForm.cshtml` line 5 does for `cpus`); lines 25 to 26: `name="input.Connector1Id"` and `name="input.Connector2Id"`, with `@foreach (var connector in connectors) { <option value="@connector.Id">@connector.Name</option> }` in place of the `Html.GetEnumSelectList` loop. Only the unused `ProductCreateRegistry` uses this partial, but Razor compiles it, so it must build.
-  6. `ProductsDataService.CreateCablesAsync`: becomes `async`. First `var live = await GetConnectorsAsync();`, then for each end `IsLiveConnector(live, input.Connector1Id) && LegacyConnector.TryFromId(input.Connector1Id, out var connector1)`; on failure `return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(CreateCableInputModel.Connector1Id), null);` (and the same for end 2 with `Connector2Id`). Then `return await CreateAccessoryBatchAsync(... product => product.CableProfile = new Cable { Connector1 = connector1, Connector2 = connector2, Length = input.Length })`, with the arguments as they are today. Add `IsLiveConnector` here.
-- Depends on: Step 1.3.
-- Edge cases / error handling: Id 0 means 'not set' (input models default to 0): reject it, an unknown Id and a soft-deleted Id with a validation error, never an exception. A select with no matching option still shows its first item (USB-C), as today. The seed order keeps the dropdown order equal to the old enum order. Until each table moves in Stage 3, dropdowns show the friendlier names while details pages and invoices still print the enum member names.
-- Tests: `LegacyConnectorTests`: `ToId` and `TryFromId` round-trip all nine enum values; 0, 10 and -1 are rejected; a hand-written list in the test pairs each enum member with its friendlier name, and each Id equals the `ConnectorTestData.All` row with that name. `ProductsDataServiceTests`: update the cable create inputs at ~2442 and ~2485 (`Connector1 = CableConnector...` becomes `Connector1Id = ConnectorTestData...`, the same for end 2); new cases: Ids 1 and 3 store the enum members UsbC and Lightning (assert on the entity); 0, 10 and a soft-deleted Id are rejected with the field names `Connector1Id` and `Connector2Id`. `CreateAccessoryModelTests`: `Cable_Create_Works` (line 31) uses `Connector1Id = ConnectorTestData.UsbC` and `Connector2Id = ConnectorTestData.Hdmi`.
-- Verify: CI green, run number recorded; `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreateCableInputModel.cs` prints nothing.
-- Done when: CI green and the cable form posts Ids. Suggested commit: `refactor(web): create cables with connector Ids`.
-- Risk: MEDIUM — the first form change; a Razor or binding slip is visible only in CI.
-- Confidence: MEDIUM
+  1. Create `Models/ViewModels/Web/BindModels/CreateCameraLensProtectorInputModel.cs` mirroring `CreateCaseInputModel`:
+     - `SellerId` (`[Range(1, int.MaxValue, ErrorMessage = "Select a seller.")]`)
+     - `ManufacturerId` (`[Required]`)
+     - `CompatibleModelIds` (`List<int> = []`)
+     - `Notes` (`[StringLength(500)] string?`)
+     - `Price` (`[Range(0, MoneyLimits.MaxRials)] long`)
+     - `ProfitPercent` (`[Range(0, double.MaxValue)] decimal?`)
+     - `ProfitAmount` (`[Range(0, MoneyLimits.MaxRials)] long?`)
+     - `Count` (`[Range(1, int.MaxValue, ErrorMessage = "Count must be at least 1.")] int = 1`)
+  2. Add `Task<ServiceResult> CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input);` to `IProductsDataService` and `=> throw new NotImplementedException();` stub to `ApiProductsDataService`.
+  3. Update `ProductsDataService`:
+     - `EditIncludes`: append `"CameraLensProtectorProfile"`, `"CameraLensProtectorProfile.ModelFits"`, `"CameraLensProtectorProfile.ModelFits.ModelNavigation"`.
+     - `GetInventoryRowsAsync`: add `"cameralensprotector"` to `showAll`'s `is not (...)` check and add `if (showAll || normalizedType == "cameralensprotector")` block projecting `ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null)` ordered by `ProductId`.
+     - `GetDetailsAsync`: add `"cameralensprotector"` to the `NormalizeDetailsType` allowlist and add `else if (string.Equals(type, "cameralensprotector", StringComparison.OrdinalIgnoreCase))` calling `products.SelectAsync(product => product.Id == id && product.CameraLensProtectorProfile != null, ...)` returning `ProductDetailsViewModel("Camera Lens Protector", ..., CompatibleModels = product.CameraLensProtectorProfile!.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelNavigation.Name).ToList(), Notes = product.CameraLensProtectorProfile.Notes)`.
+     - Add `CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input)` and `ResolveCompatibleCameraLensProtectorModelsAsync(IReadOnlyCollection<int> requestedIds)` mirroring `CreateCasesAsync` + `CreateGlassesAsync`:
+       - Validate `Count >= 1`, `Price <= MoneyLimits.MaxRials`, `ProfitAmount <= MoneyLimits.MaxRials`, `TryComputeFinishedPrice`, `manufacturers.FindAsync(input.ManufacturerId)`, `ResolveCompatibleCameraLensProtectorModelsAsync` (distinct IDs, at least 1, every model exists and has `CategoryNavigation.Name == PhoneCategoryName`), `ResolvePurchasePartiesAsync(input.SellerId)`, `GetOrCreateCategoryAsync("CameraLensProtector")`.
+       - Compute model name via `GlassModelNaming.Build(compatibleModels.Select(m => m.Name).ToList(), " Camera Lens Protector")` and find or create `Model` under `(input.ManufacturerId, category.Id, modelName)`.
+       - Build `input.Count` `Product` + `CameraLensProtector` (with `Notes = NormalizeNote(input.Notes)`) + `CameraLensProtectorModelFit` + `TransactionDirection.Buy` rows and commit together in one `AddRangeAsync` save.
+     - Update `UpdateProductAsync`:
+       - Include `"Camera Lens Protector"` in `if (actualType is "Case" or "Glass" or "Camera Lens Protector")` and require `CompatibleModels.Count > 0` for `actualType is "Glass" or "Camera Lens Protector"`.
+       - Add `case "Camera Lens Protector":` updating `product.CameraLensProtectorProfile!.Notes = NormalizeNote(input.Notes);`, calling `SynchronizeCameraLensProtectorModelFits(product.CameraLensProtectorProfile, selectedCompatibleModels)` when `selectedCompatibleModels is not null`, checking non-empty fits, and rebuilding/reassigning the product's `Model` via `GlassModelNaming.Build(..., " Camera Lens Protector")` + `GetOrCreateCategoryAsync("CameraLensProtector")` without mutating any existing shared `Model`.
+     - Add `SynchronizeCameraLensProtectorModelFits(CameraLensProtector profile, IReadOnlyCollection<Model> selectedModels)`.
+     - Update `GetProductType(Product)` (`if (product.CameraLensProtectorProfile is not null) return "Camera Lens Protector";`) and `CaptureEditableState(Product, string)` (`"Camera Lens Protector" => new { product.CameraLensProtectorProfile!.Notes, ModelIds = product.CameraLensProtectorProfile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToArray() }`).
+- Depends on: Stage 1 complete
+- Edge cases / error handling:
+  - Reject non-phone compatible model IDs (e.g., Cable/Glass/Case models), missing manufacturer/seller, duplicate compatible model IDs on edit (`CompatibleModels`), empty compatible model list, or zero/negative count with field-level `ServiceResult`.
+  - Editing compatible phones on one unit of a multi-unit batch moves only that `Product` to the new matching `Model` (find-or-create), leaving sibling products unchanged.
+- Tests:
+  - `ProductsDataServiceTests.cs`: batch create (including `Buy` transactions + category auto-creation when missing), failure paths (count, price overflow, invalid/non-phone compatible model, missing manufacturer/seller), `GetInventoryRowsAsync("cameralensprotector")` & `"all"`, `GetDetailsAsync(..., "cameralensprotector")` & `"Camera Lens Protector"` (excludes soft-deleted fits), `UpdateProductAsync` (fit add/remove/re-add, notes, model rename isolation, and unchanged returns `Changed == false`).
+  - `ProductsDataServiceEditIncludesTests.cs`: add `GetProductForEditAsync_loads_camera_lens_protector_compatible_model_navigation()`.
+- Verify: CI green (`Action: #<run> — Success`).
+- Done when: All `ProductsDataService` create/read/edit paths and tests pass in CI.
+- Risk: HIGH
+- Confidence: HIGH
 
-## ~~[x] Step 2.2 — Headphone create form takes a connector Id~~
-- Files: modify 6: `Models/ViewModels/Web/BindModels/CreateHeadphoneInputModel.cs`, `Web/Pages/Products/CreateHeadphone.cshtml`, `Web/Pages/Products/CreateHeadphone.cshtml.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`.
-- Symbols: `CreateHeadphoneInputModel.ConnectorId`, `CreateHeadphoneModel.Connectors` and `PopulateAsync` (line 60), `ProductsDataService.CreateHeadphonesAsync` (validation ~1022, create ~1046).
-- Current -> Desired: the form binds `CableConnector? Connector`. Afterwards it binds `int? ConnectorId`.
-- Change: `CreateHeadphoneInputModel.cs` line 20 becomes `public int? ConnectorId { get; set; }`. `CreateHeadphone.cshtml.cs`: add a `Connectors` property like the cable page's and load it in `PopulateAsync`. `CreateHeadphone.cshtml` lines 64 to 68: bind `Input.ConnectorId` (label, select and validation span) with `asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))"`; keep the `<option value="">-- None --</option>`. The service: when `input.ConnectorId` has a value it must pass `IsLiveConnector` and `TryFromId`, otherwise `return new ServiceResult(false, "Select a valid connector.", nameof(CreateHeadphoneInputModel.ConnectorId), null);`; null means none. The entity gets `Connector = <mapped enum or null>`.
-- Depends on: Step 2.1.
-- Edge cases / error handling: null means none and must store NULL; 0, an unknown Id and a soft-deleted Id are validation errors, not exceptions.
-- Tests: `ProductsDataServiceTests`: the `CreateHeadphoneInputModel` inputs at ~2888 (UsbC), ~2937 (null stays null), ~3018 (Jack35), ~3083 (UsbC) and ~3140 (Jack35) become `ConnectorId = ConnectorTestData...`; new cases: a headphone with Id 8 stores Jack35, one without a connector saves NULL, and 0, 10 and a soft-deleted Id are rejected with the field name `ConnectorId`. `CreateAccessoryModelTests`: `Headphone_Create_Works` input (line 126) uses `ConnectorId = ConnectorTestData.UsbC`; its assertion at line 151 reads the entity and stays until Step 3.1.
-- Verify: CI green, run number recorded; `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreateHeadphoneInputModel.cs` prints nothing.
-- Done when: CI green. Suggested commit: `refactor(web): create headphones with a connector Id`.
+---
+
+## [ ] Step 2.2 — Spec keys, invoice extras, `TransactionsDataService` integration, and Stage 2 validation
+
+- Files:
+  - inspect: `Models/Extensions/ProductSpecExtensions.cs`, `Models/Extensions/InvoiceProfileExtensions.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Tests/Models/Extensions/ProductSpecExtensionsTests.cs`, `Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`
+  - modify: `Models/Extensions/ProductSpecExtensions.cs`, `Models/Extensions/InvoiceProfileExtensions.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Tests/Models/Extensions/ProductSpecExtensionsTests.cs`, `Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`
+  - do not touch: `Web/*`, `src/MobileShop.Api/*`, `Services/DataServices/Dal/ReportsDataService.cs`
+- Symbols: `ProductSpecExtensions.ToSpecKey`, `InvoiceProfileExtensions.GetInvoiceExtras`, `TransactionsDataService.GetSelectableProductsAsync`, `TransactionsDataService.IncludeProductGraph`, `TransactionsDataService.GetProductExtras`
+- Current -> Desired:
+  - Currently `ToSpecKey` includes `GlassProfile` and `CaseProfile` fit segments, and `TransactionsDataService` lists, loads, and prints invoices for `Glass` and `Case`.
+  - Include `CameraLensProtectorProfile` everywhere `Glass`/`Case` are handled for grouping/selling/invoicing.
+- Change:
+  1. In `Models/Extensions/ProductSpecExtensions.cs` (`ToSpecKey`): add `segments.Add(FitSegment(product.CameraLensProtectorProfile?.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId)));` before `SecondHandProfile` segment.
+  2. In `Models/Extensions/InvoiceProfileExtensions.cs`: add `public static IEnumerable<(string Label, string Value)> GetInvoiceExtras(this CameraLensProtector protector)` yielding `("Notes", protector.Notes)` when `!string.IsNullOrWhiteSpace(protector.Notes)`.
+  3. In `Services/DataServices/Dal/TransactionsDataService.cs`:
+     - In `GetSelectableProductsAsync(TransactionDirection direction)`: query `cameraLensProtectorRows` where `product.CameraLensProtectorProfile != null && product.Transactions.All(transaction => transaction.Direction != direction)`, projecting `"Camera Lens Protector"`, `SuggestedPrice`, `ManufacturerId/Name`, `ModelId/Name`, and `.Concat(cameraLensProtectorRows)` into the returned list.
+     - In `IncludeProductGraph`: add `.Include(t => t.ProductNavigation).ThenInclude(p => p.CameraLensProtectorProfile).ThenInclude(p => p!.ModelFits)`.
+     - In `GetProductExtras`: add `if (product.CameraLensProtectorProfile is not null) return product.CameraLensProtectorProfile.GetInvoiceExtras();`.
+- Depends on: Step 2.1
+- Edge cases / error handling:
+  - `ToSpecKey` excludes soft-deleted `ModelFits` (`!fit.IsDeleted`) and `Notes` so units with the same live compatible phones group onto one invoice line regardless of notes or edit history.
+  - `TransactionsDataService.RecordSellAsync` / factor generation handles `"Camera Lens Protector"` automatically once selectable rows + `IncludeProductGraph` + `GetProductExtras` are wired; `ReportsDataService` works automatically because `CreateCameraLensProtectorsAsync` creates `Buy` transactions.
+- Tests:
+  - `ProductSpecExtensionsTests.cs`: verify distinct compatible model IDs give different keys, reversed fit order gives equal keys, soft-deleted fits and notes are ignored.
+  - `TransactionsDataServiceTests.cs`: verify `GetSelectableProductsAsync(TransactionDirection.Sell)` lists created Camera Lens Protectors, selling one creates a sell transaction + factor with `ProductType == "Camera Lens Protector"`, and non-empty notes appear in invoice extras.
+- Verify:
+  - CI green (`Action: #<run> — Success`).
+  - Stage 2 validation: All Models, Dal, and Services tests pass; `ApiProductsDataService` has only the single stub addition.
+- Done when: Spec grouping, sell selection, invoice factor generation, and Stage 2 tests pass in CI.
 - Risk: LOW
 - Confidence: HIGH
 
-## ~~[x] Step 2.3 — Power-bank create form takes connector Ids per port~~
-- Files: modify 6: `Models/ViewModels/Web/BindModels/CreatePowerBankInputModel.cs`, `Web/Pages/Products/CreatePowerBank.cshtml`, `Web/Pages/Products/CreatePowerBank.cshtml.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`.
-- Symbols: `CreatePowerBankInputModel.PortTypes`, `CreatePowerBankModel.Connectors` and `PopulateAsync` (one line, line 9), `ProductsDataService.CreatePowerBanksAsync` (~985 to 1000).
-- Current -> Desired: `List<CableConnector> PortTypes`. Afterwards `List<int> PortTypes` holding connector Ids.
-- Change: line 12 of the input model changes the type. `CreatePowerBank.cshtml.cs`: add `Connectors` and load it in `PopulateAsync`. `CreatePowerBank.cshtml`: `data-selected-types` (line 29) becomes `string.Join(",", Model.Input.PortTypes)` (no `(int)` cast); the port template (lines 42 to 50) builds its options from `Model.Connectors` (`<option value="@connector.Id">@connector.Name</option>`) and keeps the `-- Select connector --` option. The service makes `CreatePowerBanksAsync` `async`; it keeps the port-count checks and their messages, then requires every Id in `input.PortTypes` to pass `IsLiveConnector` and `TryFromId` (message `Select a valid connector type for every port.`, field `PortTypes`) and stores the mapped enums in port order.
-- Depends on: Step 2.2.
-- Edge cases / error handling: the field keeps the name `PortTypes` (it now carries Ids); the script keys `dataset.selectedTypes` and the template id `portTypeSelectTemplate` do not change. Known risk (design document, Risks): a form opened before the release and posted after it sends old values 0 to 8, which are read as Ids (0 is rejected, 1 to 8 shift by one connector). The mitigation is that staff reload open pages after the release; no code handles it.
-- Tests: `ProductsDataServiceTests`: the power-bank create inputs at ~2444 and ~2487 use Ids; new cases: ports with Ids 1 and 7 store UsbC and Hdmi in port order, Id 0 or 10 is rejected, a count mismatch still fails. `CreateAccessoryModelTests`: `PowerBank_Create_Works` input (line 47) and `PowerBank_Create_Requires_a_type_for_each_port` input (line 56) use Ids (`ConnectorTestData.UsbC`, `ConnectorTestData.UsbA`); the entity assertion at line 50 stays until Step 3.2.
-- Verify: CI green, run number recorded; `grep -n 'CableConnector' src/MobileShop.Models/ViewModels/Web/BindModels/CreatePowerBankInputModel.cs` prints nothing.
-- Done when: CI green. Suggested commit: `refactor(web): create power banks with connector Ids`.
-- Risk: MEDIUM — the JavaScript port template cannot be tested in CI.
-- Confidence: MEDIUM
+---
 
-## ~~[x] Step 2.4 — Edit form: cable and headphone connectors take Ids~~
-- Files: modify 6: `Models/ViewModels/Web/BindModels/EditProductInputModel.cs`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`. Inspect only: `Web/Pages/Products/Edit.cshtml` (its script reads `Product.PortTypes` and `Product_PortTypes_`, which do not change).
-- Symbols: `EditProductInputModel.Connector1Id`, `Connector2Id` and `HeadphoneConnectorId`; `EditModel.Connectors` (renamed from `CableConnectors`); the edit validation (~1191 to 1194, ~1235 to 1236) and update (~1332 to 1333, ~1371) in `ProductsDataService`.
-- Current -> Desired: the edit form binds the enums. Afterwards it binds `int? Connector1Id`, `Connector2Id` and `HeadphoneConnectorId`, with its options from `GetConnectorsAsync()`.
+# Stage 3 — Add CameraLensProtector web pages, navigation, edit/details UI, and docs
+
+## [ ] Step 3.1 — `CreateCameraLensProtector` page, JS wiring, Navigation menu, `Products/Index` tab, and tests
+
+- Files:
+  - inspect: `Web/Pages/Products/CreateCase.cshtml`, `Web/Pages/Products/CreateCase.cshtml.cs`, `Web/Pages/Products/CreateGlass.cshtml`, `Web/Pages/Products/CreateGlass.cshtml.cs`, `Web/wwwroot/js/create-glass-fits.js`, `Web/Pages/Products/Index.cshtml`, `Web/Pages/Products/Index.cshtml.cs`, `Web/ViewComponents/NavigationMenuViewComponent.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`
+  - create: `Web/Pages/Products/CreateCameraLensProtector.cshtml`, `Web/Pages/Products/CreateCameraLensProtector.cshtml.cs`
+  - modify: `Web/wwwroot/js/create-glass-fits.js`, `Web/Pages/Products/Index.cshtml`, `Web/Pages/Products/Index.cshtml.cs`, `Web/ViewComponents/NavigationMenuViewComponent.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`
+  - do not touch: `Web/Pages/Shared/ProductCreateRegistry.cs`, `Web/Pages/Shared/_ProductCreate*Form.cshtml`, `Web/wwwroot/js/product-create-modal.js`, `src/MobileShop.Api/*`
+- Symbols: `CreateCameraLensProtectorModel`, `CreateCameraLensProtector.cshtml`, `create-glass-fits.js`, `Index.cshtml` `tabs`, `IndexModel.GetCategoryName`, `NavigationMenuViewComponent.Invoke`
+- Current -> Desired:
+  - Currently users can create Cases and Glasses via dedicated Razor Pages with the compatible-phones modal + chip list, and filter Products by type tabs.
+  - Provide the same polished create workflow, navigation link, and Products list tab/filter support for Camera Lens Protectors.
 - Change:
-  1. `EditProductInputModel.cs`: `Connector1` and `Connector2` (lines 87 to 88) become `public int? Connector1Id { get; set; }` and `public int? Connector2Id { get; set; }`; `HeadphoneConnector` (line 111) becomes `public int? HeadphoneConnectorId { get; set; }`. `PortTypes` (line 99) is untouched here.
-  2. `Edit.cshtml.cs`: rename the property `CableConnectors` (line 10) to `Connectors`, and in `PopulateDropdownsAsync` (~128) replace the `Enum.GetValues<CableConnector>()` construction with `Connectors = await dataService.GetConnectorsAsync();`. The page check for cables (lines 98 to 101) becomes a null check only: `Product.Connector1Id is null` adds the ModelState error `"Product.Connector1Id"` with `"Select a valid connector for Connector 1."` (and the same for end 2 with `"Product.Connector2Id"`); whether an Id is live is the service's job. The mapping from the entity (lines 221 to 241) shows the stored enum as an Id: `Connector1Id = product.CableProfile is { } cable ? LegacyConnector.ToId(cable.Connector1) : null` (end 2 alike), and `HeadphoneConnectorId = product.HeadphoneProfile?.Connector is { } connector ? LegacyConnector.ToId(connector) : null`.
-  3. `_ProductEditForm.cshtml`: the three selects (lines 292 to 304 and 408 to 412) bind `Product.Connector1Id`, `Product.Connector2Id` and `Product.HeadphoneConnectorId` (labels, selects and validation spans) with `asp-items="@(new SelectList(Model.Connectors, "Id", "Name"))"`, keeping their first options (`-- Select connector --` for the cable, `-- None --` for the headphone). The port template (lines 365 and 375) keeps `Enum.GetValues<CableConnector>()` until Step 2.5.
-  4. `ProductsDataService` (update validation and update): the cable check (~1191 to 1194) requires `input.Connector1Id` and `input.Connector2Id` to have a value that passes `IsLiveConnector` and `TryFromId` (messages as today, fields `nameof(input.Connector1Id)` and `nameof(input.Connector2Id)`); the headphone check (~1235 to 1236) accepts null or a valid Id (field `nameof(input.HeadphoneConnectorId)`); the update (~1332 to 1333 and ~1371) stores the mapped enums (null for a cleared headphone connector). `CaptureEditableState` (~1501 to 1519) still reads the entity enums in this step, so 'No changes were made' keeps working.
-- Depends on: Step 2.3.
-- Edge cases / error handling: a headphone edit that posts null stores NULL; a cable needs both Ids. The service reports an invalid Id through `ErrorField`, which the page adds to ModelState under that bare name (as today for `Connector1`).
-- Tests: `EditModelTests`: lines 71 to 72 (input `Connector1Id = null`, `Connector2Id = ConnectorTestData.UsbA`), 79 (ModelState key `Product.Connector1Id`), 80 to 81 (`page.Connectors` contains `ConnectorTestData.UsbC` and `ConnectorTestData.Lightning` as Ids), 151 to 152 (`page.Product.Connector1Id` and `Connector2Id` equal `ConnectorTestData.UsbC` and `UsbA`), 166 and 569 (`page.Product.HeadphoneConnectorId` equals `ConnectorTestData.UsbC`), 210 to 211 and 235 (inputs `Connector1Id`, `Connector2Id`, `HeadphoneConnectorId = ConnectorTestData.Jack35`), 601 (`HeadphoneConnectorId = null`). The entity fixtures and asserts at lines 61, 83, 482, 491, 511 and 622 stay until Stage 3. `ProductsDataServiceTests`: the cable edit inputs at ~2593 to 2594, ~2619 to 2620 and ~2643 to 2644 use Ids (an invalid one such as 999), the `ErrorField` asserts at ~2598 and ~2624 expect `"Connector1Id"`, the headphone edit inputs at ~3104 and ~3156 use `HeadphoneConnectorId`; new cases: an unchanged post still reports no change, clearing the headphone connector stores NULL (the existing ~3140 to 3162 case covers it once converted).
-- Verify: CI green, run number recorded.
-- Done when: CI green. Suggested commit: `refactor(web): edit cable and headphone connectors by Id`.
-- Risk: MEDIUM
-- Confidence: MEDIUM
-
-## ~~[x] Step 2.5 — Edit form: power-bank ports take Ids~~
-- Files: modify 5: `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`.
-- Symbols: `EditProductInputModel.PortTypes` (already `List<int>`), `parsedPortTypes` in `ProductsDataService` (~1203 to 1216, ~1348 to 1356).
-- Current -> Desired: `PortTypes` holds enum values 0 to 8. Afterwards it holds connector Ids 1 to 9.
-- Change: `Edit.cshtml.cs` line 231 builds `PortTypes` with `LegacyConnector.ToId(p.Connector)` instead of `(int)p.Connector`. `_ProductEditForm.cshtml`: the port selects (lines 365 and 375) take their options from `Model.Connectors` (`<option value="@connector.Id" selected="...">@connector.Name</option>`, with the existing `selected` test comparing the stored Id with `connector.Id`) instead of `Enum.GetValues<CableConnector>()`. `ProductsDataService`: `parsedPortTypes` stays a `List<CableConnector>`; replace `(CableConnector)portType` and `Enum.IsDefined` (~1212 to 1214) with `IsLiveConnector` plus `TryFromId`, and `Connector = parsedPortTypes[index]` (~1356) still receives an enum.
-- Depends on: Step 2.4.
-- Edge cases / error handling: the count rule (`PortTypes.Count == PortCount`) and its messages stay. After this step no page or input model names `CableConnector`.
-- Tests: `EditModelTests`: line 156 (`page.Product.PortTypes` equals `[ConnectorTestData.UsbC]`) and line 223 (`input.PortTypes = [ConnectorTestData.UsbC]`). `ProductsDataServiceTests`: the power-bank edit inputs at ~2803 (`[ConnectorTestData.Hdmi, ConnectorTestData.Lightning]`) and ~2821 (`[ConnectorTestData.UsbA]`) use Ids; new cases: Id 0 and Id 10 are rejected, and the port order is kept. The entity asserts at ~2796, ~2808 and ~2816 stay until Step 3.2.
-- Verify: this is the last step of Stage 2, so it runs the Stage 2 validation. CI is green on the pushed commit (all tests); record `Action: #<run_number> — Success` in `act.md`, with the output of checks (b), (c) and (d) of the Stage 2 validation: (b) lists only `ProductDetailsViewModel.cs`, (c) lists only the two Stage 1 files, (d) lists only the seven Stage 1 paths.
-- Done when: CI green on the final commit and the Stage 2 validation holds. Suggested commit: `refactor(web): edit power-bank ports by connector Id`.
-- Risk: MEDIUM
-- Confidence: MEDIUM
-
-## Stage 3 — Move the stored connectors into the lookup table
-The only stage that changes stored data. One table per step (3.1 Headphones, 3.2 PowerBankPorts, 3.3 Cables), all inside the single migration M2 described in the Shared reference; Step 3.4 tests the whole update. After this stage only `CableConnector`, `LegacyConnector` and its test still name the enum.
-
-**Rules for Steps 3.1 to 3.3.** A step is one entity, one configuration, one hand-written growth of M2 with its regenerated Designer, the snapshot, and every line that reads that entity's connector. Validation stops using `TryFromId` for that entity and only checks `IsLiveConnector`. The details projection returns the connector's name through the navigation (a projection joins on its own, so it needs no `Include`); the 'changed?' projection (`CaptureEditableState`) compares Ids; the invoice code reads navigations, which `IncludeProductGraph` must load. The printed text of invoices and details pages changes from the enum member (`UsbC`) to the friendlier name (`USB-C`); tests that asserted the old text change with it. Build M2's Designer with the splice recipe at every step and paste the `IDENTICAL` line into `act.md`.
-
-**Test recipe for Steps 3.1 to 3.3** (all in `Tests/Dal/EfStructures/MigrationChainTests.cs`; each step adds the cases for its table, named as in the step). Every test reads and writes with raw SQL, so it does not depend on the code under test, and every test fills only its own table, so the other flips in M2 run over empty tables. Give each test its own database.
-- Whole-row test: migrate to M1 with `_context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable")`; insert a fixture that fills every column of the table (NULLs where the column allows them, one soft-deleted row, explicit `TimeStamp` bytes such as `X'0102030405060708'` on every row) plus rows in unrelated tables (manufacturer, category, model, product, and for Cables the second end); capture every table; call `_context.Database.Migrate()` (this runs M2). Assert: every column of the table apart from the moved one is identical; the moved one equals the old value + 1 (NULL stays NULL); the column set is the old set minus the old column plus the new one (`pragma_table_info`); every other table is identical to its capture; `PRAGMA foreign_key_check` returns no rows. It catches a Designer that rebuilds a table without a column or an index.
-- Guard theory `Connector_flip_stops_on_an_unmapped_value` (one `[Theory]`; each step adds its table's cases): a bad value in the table (`9`, `-1`, the text `'abc'`, `1.5`; once also in a soft-deleted row). `Migrate()` throws (`Assert.ThrowsAny<Exception>`; the whole exception text contains `abort_unmapped_legacy_connector_value`); afterwards `GetAppliedMigrations()` contains M1 but not M2, every legacy table done so far still has its old column and no new one, and the bad value is still stored. Do not call `Migrate()` again on that database.
-- Down tests `Connector_flip_down_restores_the_<table>_values` and `Connector_flip_down_refuses_a_<table>_connector_added_later`: migrate to HEAD, insert rows using Ids 1 and 3 (the second test: add a connector with Id 10 by raw SQL and use it in a row), then migrate down to M1 with `Migrate("20261122100000_CreateConnectorsTable")`. First test: the old column holds 0 and 2, the new column is gone, and `Migrate()` again lands on Ids 1 and 3. Second test: the call throws and the text contains `abort_connector_id_outside_legacy_enum_range`; no table changed (the new columns are still there and the old ones absent), because every Down guard runs first.
-- `Chain_applies_to_an_empty_database` gets one more assert per step, listed in the step.
-
-## ~~[x] Step 3.1 — Headphones: Connector becomes ConnectorId (M2 starts here)~~
-- Files: create 2: `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.cs` and `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.Designer.cs`. Modify 16: `Models/Entities/Headphone.cs`, `Models/Entities/Configuration/HeadphoneConfiguration.cs`, `Models/Extensions/InvoiceProfileExtensions.cs`, `Models/Extensions/ProductSpecExtensions.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`, `Tests/Models/Extensions/ProductSpecExtensionsTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`. Do not touch the Cable and PowerBankPort entities and configurations, their columns, `Models/Enums/*`, or anything else.
-- Symbols: `Headphone.ConnectorId`, `Headphone.ConnectorNavigation`, `HeadphoneConfiguration`, `ProductDetailsViewModel.HeadphoneConnectorName`, `TransactionsDataService.IncludeProductGraph`, `MoveConnectorsToLookupTable` (Headphones parts).
-- Current -> Desired: `Headphones.Connector` is a nullable integer holding the enum value 0 to 8 (NULL = none). Afterwards `Headphones.ConnectorId` is a nullable foreign key to `Connectors(Id)`, value + 1, NULL stays NULL, and every reader uses it.
-- Change:
-  1. `Headphone.cs` line 12: replace `public CableConnector? Connector { get; set; }` with `public int? ConnectorId { get; set; }` and `public virtual Connector? ConnectorNavigation { get; set; }`.
-  2. `HeadphoneConfiguration.cs`: add `builder.HasOne(h => h.ConnectorNavigation).WithMany().HasForeignKey(h => h.ConnectorId).OnDelete(DeleteBehavior.NoAction);` (optional, so no `IsRequired`).
-  3. Snapshot, `Headphone` block (~537) and its relationship block (~1403): replace the property line `b.Property<int?>("Connector").HasColumnType("INTEGER");` with `b.Property<int?>("ConnectorId").HasColumnType("INTEGER");` in the same place; add `b.HasIndex("ConnectorId");` before `b.HasIndex("ProductId").IsUnique();`; in the relationship block add, before the `ProductNavigation` entry, `b.HasOne("MobileShop.Models.Entities.Connector", "ConnectorNavigation").WithMany().HasForeignKey("ConnectorId").OnDelete(DeleteBehavior.NoAction);` (no `.IsRequired()`, as the Laptop block does for the optional `GpuNavigation`, laid out over lines like its neighbours) and `b.Navigation("ConnectorNavigation");` before `b.Navigation("ProductNavigation");`.
-  4. `20261123100000_MoveConnectorsToLookupTable.cs`: hand-written as the Shared reference describes (header and class shape, the order of operations, the verified SQL). Up: a comment `// 1. Guards (every table, first)` and the Headphones guard `Sql` block; a comment `// 2. Headphones` and the flip: `AddColumn<int>(name: "ConnectorId", table: "Headphones", type: "INTEGER", nullable: true)`, the Headphones backfill `Sql`, `DropColumn(name: "Connector", table: "Headphones")`, `CreateIndex(name: "IX_Headphones_ConnectorId", table: "Headphones", column: "ConnectorId")`, `AddForeignKey(name: "FK_Headphones_Connectors_ConnectorId", table: "Headphones", column: "ConnectorId", principalTable: "Connectors", principalColumn: "Id", onDelete: ReferentialAction.NoAction)`. Down: the Headphones Down guard first, then `DropForeignKey(name: "FK_Headphones_Connectors_ConnectorId", table: "Headphones")`, `DropIndex(name: "IX_Headphones_ConnectorId", table: "Headphones")`, `AddColumn<int>(name: "Connector", table: "Headphones", type: "INTEGER", nullable: true)`, the Headphones Down backfill `Sql`, `DropColumn(name: "ConnectorId", table: "Headphones")`.
-  5. `20261123100000_MoveConnectorsToLookupTable.Designer.cs`: the splice recipe, `splice 20261122100000_CreateConnectorsTable 20261123100000_MoveConnectorsToLookupTable`; it must print `IDENTICAL`.
-  6. `InvoiceProfileExtensions.cs` (lines 114 to 115): `if (headphone.ConnectorId.HasValue) yield return ("Connector", headphone.ConnectorNavigation!.Name);`. The line is still emitted only when a connector is set, and a missing `Include` fails loudly instead of silently dropping the line. `ProductSpecExtensions.cs` (line 115): `headphone.ConnectorId?.ToString() ?? string.Empty`, as `laptop.GpuId?.ToString()` does.
-  7. `ProductDetailsViewModel.cs` (line 61): `public string? HeadphoneConnectorName { get; init; }`. `Details.cshtml` (lines 129 to 130): `@(Model.Product.HeadphoneConnectorName ?? "N/A")`.
-  8. `ProductsDataService.cs`: details projection (~333): `HeadphoneConnectorName = product.HeadphoneProfile.ConnectorNavigation == null ? null : product.HeadphoneProfile.ConnectorNavigation.Name` (the existing `ColorNavigation == null ? null : ...` pattern; `?.` is not allowed in an expression tree). Create (~1022 and ~1046): keep the live-list check but drop `TryFromId`; set `ConnectorId = input.ConnectorId`. Edit validation (~1235): the same; update (~1371): `product.HeadphoneProfile.ConnectorId = input.HeadphoneConnectorId;`; 'changed?' projection (~1519): `product.HeadphoneProfile.ConnectorId`.
-  9. `TransactionsDataService.IncludeProductGraph` (~502 to 525): after the `HeadphoneProfile` line add `.Include(t => t.ProductNavigation).ThenInclude(p => p.HeadphoneProfile).ThenInclude(headphone => headphone!.ConnectorNavigation)`, the way the `LaptopProfile` lines load `CpuNavigation`.
-  10. `Edit.cshtml.cs` (line 241): `HeadphoneConnectorId = product.HeadphoneProfile?.ConnectorId` (no `LegacyConnector.ToId`).
-- Depends on: Stage 2 (ticked in `TODO.md`).
-- Edge cases / error handling: the backfill has no `IsDeleted` filter, so soft-deleted headphones move too, and `WHERE "Connector" IS NOT NULL` keeps NULL as NULL (never turns it into Id 1). The migration must be written by hand: an unedited `dotnet ef migrations add` scaffold would drop the column and add an empty one (CRITICAL). The other two tables are not touched in this step; leave the comment lines in M2 where Steps 3.2 and 3.3 add their guard and flip.
-- Tests: `MigrationChainTests`: `Migrations_are_discovered_in_order` gets `"20261123100000_MoveConnectorsToLookupTable"` appended; `Chain_applies_to_an_empty_database` asserts that `pragma_foreign_key_list('Headphones')` has the key `ConnectorId` to `Connectors(Id)` with `NO ACTION`, that `IX_Headphones_ConnectorId` exists and that the unique index on `Headphones.ProductId` is still there; new `Headphones_flip_keeps_every_row` (the whole-row test; the fixture covers NULL, `0`, `7` and `8` and a soft-deleted row, with `Kind`, `Connection`, `NoiseCancelling`, `HasMicrophone` (NULL and values) and `Notes` filled); the guard theory with the Headphones cases; `Connector_flip_stops_when_a_seed_row_is_missing` (after M1 run `DELETE FROM "Connectors" WHERE "Id" = 5`; `Migrate()` throws and the text contains `abort_connector_seed_rows_missing`; M2 is not applied and nothing changed) and `Connector_flip_ignores_a_renamed_seed_row` (`UPDATE "Connectors" SET "Name" = 'USB Type-C' WHERE "Id" = 1` does not block the flip: `Migrate()` succeeds and a row that held 0 now holds 1); the two Down tests for Headphones. `ProductsDataServiceTests`: the entity asserts at ~2911 and ~2955 and ~3123 and ~3162 use `ConnectorId` (`ConnectorTestData.UsbC`, null, `ConnectorTestData.Jack35`, null); the details asserts at ~3055 and ~3062 use `HeadphoneConnectorName` (`"3.5 mm jack"` and null). `TransactionsDataServiceTests`: the headphone fixtures at ~825, ~879 and ~894 use `ConnectorId = ConnectorTestData.Jack35`, `ConnectorTestData.UsbC` and null; the assert at ~911 expects `("Connector", "USB-C")`; the assert at ~920 stays. These invoice tests clear the change tracker before the service call, so a missing `Include` would fail here. `ProductSpecExtensionsTests`: ~120, ~134 and ~148 `ConnectorId = null`, ~161 `ConnectorId = ConnectorTestData.UsbC`. `CreateAccessoryModelTests`: the assert at line 151 becomes `Assert.Equal(ConnectorTestData.UsbC, p.HeadphoneProfile.ConnectorId)`. `EditModelTests`: the fixture at line 511 uses `ConnectorId = ConnectorTestData.UsbC` and the assert at line 622 is `Assert.Null(updated.HeadphoneProfile.ConnectorId)`.
-- Verify: CI green, run number recorded; the recipe's `IDENTICAL` line pasted into `act.md`; `grep -rn 'HeadphoneConnector\b' src --include=*.cs --include=*.cshtml` prints nothing (the `\b` keeps `HeadphoneConnectorId` and `HeadphoneConnectorName` out).
-- Done when: CI green; M2 sorts after M1; the whole-row test, the guard theory, the seed-guard facts and the Down tests pass. Suggested commit: `refactor(dal): move headphone connectors into the Connectors lookup`.
-- Risk: HIGH — first hand-written data migration and the first hand-built Designer for it.
-- Confidence: MEDIUM
-
-## ~~[x] Step 3.2 — PowerBankPorts: Connector becomes ConnectorId (M2 grows)~~
-- Files: edit `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.cs` and regenerate `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.Designer.cs` (both exist from Step 3.1). Modify 10: `Models/Entities/PowerBankPort.cs`, `Models/Entities/Configuration/PowerBankPortConfiguration.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Web/Pages/Products/Edit.cshtml.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`. Inspect only: `Web/Pages/Products/Details.cshtml` (line 110 joins `PortTypes`; the strings need no edit). Do not touch the Cable entity and configuration or `Models/Enums/*`.
-- Symbols: `PowerBankPort.ConnectorId`, `PowerBankPort.ConnectorNavigation`, `PowerBankPortConfiguration`, `ProductDetailsViewModel.PortTypes`, `parsedPortTypes`.
-- Current -> Desired: `PowerBankPorts.Connector` is a NOT NULL integer (the enum value). Afterwards `PowerBankPorts.ConnectorId` is a NOT NULL foreign key to `Connectors(Id)`, value + 1, and every reader uses it.
-- Change:
-  1. `PowerBankPort.cs` line 12: replace `public CableConnector Connector { get; set; }` with `public int ConnectorId { get; set; }` and `public virtual Connector ConnectorNavigation { get; set; } = null!;`.
-  2. `PowerBankPortConfiguration.cs`: keep the existing cascade from `PowerBanks` and the unique (`PowerBankId`, `PortNumber`) index; add `builder.HasOne(port => port.ConnectorNavigation).WithMany().HasForeignKey(port => port.ConnectorId).OnDelete(DeleteBehavior.NoAction);`.
-  3. Snapshot, `PowerBankPort` block (~901) and relationship block (~1518): `b.Property<int>("Connector")` becomes `b.Property<int>("ConnectorId")` (same place, same formatting); add `b.HasIndex("ConnectorId");` before `b.HasIndex("PowerBankId", "PortNumber").IsUnique();`; in the relationship block add, before the `PowerBankNavigation` entry, `b.HasOne("MobileShop.Models.Entities.Connector", "ConnectorNavigation").WithMany().HasForeignKey("ConnectorId").OnDelete(DeleteBehavior.NoAction).IsRequired();` (laid out like its neighbours; the existing cascade entry stays) and `b.Navigation("ConnectorNavigation");` before `b.Navigation("PowerBankNavigation");`.
-  4. M2: insert the PowerBankPorts Up guard block (Shared reference) right after the Headphones guard; append the flip at the end of Up: `AddColumn<int>(name: "ConnectorId", table: "PowerBankPorts", type: "INTEGER", nullable: true)`, the PowerBankPorts backfill `Sql`, `AlterColumn<int>(name: "ConnectorId", table: "PowerBankPorts", type: "INTEGER", nullable: false, oldClrType: typeof(int), oldType: "INTEGER", oldNullable: true)`, `DropColumn(name: "Connector", table: "PowerBankPorts")`, `CreateIndex(name: "IX_PowerBankPorts_ConnectorId", ...)`, `AddForeignKey(name: "FK_PowerBankPorts_Connectors_ConnectorId", ..., onDelete: ReferentialAction.NoAction)`. In Down insert the PowerBankPorts Down guard after the Headphones Down guard and append the undo at the end: `DropForeignKey`, `DropIndex`, `AddColumn<int>(name: "Connector", table: "PowerBankPorts", type: "INTEGER", nullable: false, defaultValue: 0)`, the Down backfill `Sql`, `DropColumn(name: "ConnectorId", table: "PowerBankPorts")`. The backfill runs before `AlterColumn`, as in `AddCpuGpuLookups.cs`.
-  5. Designer: the same `splice` command as in Step 3.1 (it overwrites the M2 Designer); it must print `IDENTICAL`.
-  6. `ProductDetailsViewModel.cs` (line 52): `public IReadOnlyList<string> PortTypes { get; init; } = [];`. `ProductsDataService.cs`: details projection (~309): `PortTypes` selects `port.ConnectorNavigation.Name` in port-number order; create (~985 to 1000): drop the `TryFromId` mapping, keep the live-list check, and build `new PowerBankPort { PortNumber = index + 1, ConnectorId = id }`; edit (~1203 to 1216 and ~1348 to 1356): `parsedPortTypes` becomes a `List<int>` after the live-list check and `ConnectorId = parsedPortTypes[index]`; 'changed?' projection (~1511): `.Select(port => new { port.PortNumber, port.ConnectorId })`. `Edit.cshtml.cs` (line 231): `Select(p => p.ConnectorId)`.
-- Depends on: Step 3.1.
-- Edge cases / error handling: ports of a power bank are deleted with it (cascade) and a power bank's ports are replaced as a set on edit: keep that logic as it is. Ports of soft-deleted power banks move too (no `IsDeleted` filter in the backfill). Insert the guard and the flip at the places named above; do not renumber or reorder the Headphones blocks.
-- Tests: `MigrationChainTests`: `Chain_applies_to_an_empty_database` also asserts the key `ConnectorId` to `Connectors(Id)` with `NO ACTION` from `PowerBankPorts`, the cascade key from `PowerBankId` to `PowerBanks` and the unique (`PowerBankId`, `PortNumber`) index; new `PowerBankPorts_flip_keeps_every_row` (one power bank with nine ports, one per old value 0 to 8, plus a port of a soft-deleted row; `PortNumber` and `TimeStamp` compared); the guard theory gets the PowerBankPorts cases; the two Down tests for PowerBankPorts. `ProductsDataServiceTests`: the details assert at ~2510 expects `["USB-C", "HDMI"]` for `PortTypes`; the entity fixtures at ~2796 and ~2816 use `ConnectorId = ConnectorTestData.UsbC` (and `UsbA`); the assert at ~2808 compares `port.ConnectorId` with `[ConnectorTestData.Hdmi, ConnectorTestData.Lightning]`. `CreateAccessoryModelTests`: the assert at line 50 compares `port.ConnectorId` with `[ConnectorTestData.UsbC, ConnectorTestData.UsbA]`. `EditModelTests`: the fixture at line 491 uses `ConnectorId = ConnectorTestData.UsbC`.
-- Verify: CI green, run number recorded; the recipe's `IDENTICAL` line pasted into `act.md`.
-- Done when: CI green; M2 still the only migration after M1; the whole-row test, the guard theory and the Down tests pass for PowerBankPorts. Suggested commit: `refactor(dal): move power-bank port connectors into the Connectors lookup`.
-- Risk: HIGH — a table rebuild with a cascade key and a composite unique index.
-- Confidence: MEDIUM
-
-## ~~[x] Step 3.3 — Cables: Connector1 and Connector2 become keys (M2 completed)~~
-- Files: edit `Dal/Migrations/20261123100000_MoveConnectorsToLookupTable.cs` and regenerate its `.Designer.cs`. Modify 17: `Models/Entities/Cable.cs`, `Models/Entities/Configuration/CableConfiguration.cs`, `Models/Extensions/InvoiceProfileExtensions.cs`, `Models/Extensions/ProductSpecExtensions.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Dal/Initialization/sample-data.json`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`, `Tests/Models/Extensions/ProductSpecExtensionsTests.cs`, `Tests/Web/Pages/Products/EditModelTests.cs`. Do not touch `Models/Enums/*`.
-- Symbols: `Cable.Connector1Id`, `Cable.Connector2Id`, `Cable.Connector1Navigation`, `Cable.Connector2Navigation`, `CableConfiguration`, `ProductDetailsViewModel.Connector1Name` and `Connector2Name`.
-- Current -> Desired: `Cables.Connector1` and `Connector2` are NOT NULL integers (enum values). Afterwards `Connector1Id` and `Connector2Id` are NOT NULL foreign keys to `Connectors(Id)`, value + 1.
-- Change:
-  1. `Cable.cs` (lines 9 to 12): replace the two enum properties with `public int Connector1Id { get; set; }`, `public virtual Connector Connector1Navigation { get; set; } = null!;`, `public int Connector2Id { get; set; }` and `public virtual Connector Connector2Navigation { get; set; } = null!;`.
-  2. `CableConfiguration.cs`: map both keys explicitly (`Cable` points twice at one table): `builder.HasOne(c => c.Connector1Navigation).WithMany().HasForeignKey(c => c.Connector1Id).OnDelete(DeleteBehavior.NoAction);` and the same for end 2; keep the existing mapping of the rest.
-  3. Snapshot, `Cable` block (~101 to 137) and relationship block (~1269): `b.Property<int>("Connector1")` and `("Connector2")` become `"Connector1Id"` and `"Connector2Id"`; add `b.HasIndex("Connector1Id");` and `b.HasIndex("Connector2Id");` before `b.HasIndex("ProductId").IsUnique();`; in the relationship block add before the `ProductNavigation` entry two entries `b.HasOne("MobileShop.Models.Entities.Connector", "Connector1Navigation").WithMany().HasForeignKey("Connector1Id").OnDelete(DeleteBehavior.NoAction).IsRequired();` and the same for end 2, and `b.Navigation("Connector1Navigation");` and `b.Navigation("Connector2Navigation");` before `b.Navigation("ProductNavigation");` (laid out like their neighbours).
-  4. M2: insert the Cables Up guard block (Shared reference) after the PowerBankPorts guard and append the flip at the end of Up: `AddColumn<int>` for `Connector1Id` and `Connector2Id` (`nullable: true`), the Cables backfill `Sql`, `AlterColumn<int>` for both (NOT NULL, as in Step 3.2), `DropColumn` for `Connector1` and `Connector2`, `CreateIndex` for `IX_Cables_Connector1Id` and `IX_Cables_Connector2Id`, `AddForeignKey` for `FK_Cables_Connectors_Connector1Id` and `FK_Cables_Connectors_Connector2Id` (`NoAction`). In Down insert the Cables Down guard after the PowerBankPorts one and append the undo: two `DropForeignKey`, two `DropIndex`, `AddColumn<int>` for `Connector1` and `Connector2` (`nullable: false, defaultValue: 0`), the Down backfill `Sql`, `DropColumn` for `Connector1Id` and `Connector2Id`. After this step M2 holds three guards and three flips in each direction and nothing else.
-  5. Designer: the same `splice` command as in Step 3.1; it must print `IDENTICAL`.
-  6. `InvoiceProfileExtensions.cs` (line 50): `yield return ("Connectors", $"{cable.Connector1Navigation.Name} to {cable.Connector2Navigation.Name}");`. `ProductSpecExtensions.cs` (lines 79 to 80): `cable.Connector1Id.ToString()` and `cable.Connector2Id.ToString()`.
-  7. `ProductDetailsViewModel.cs` (lines 46 to 47): `public string? Connector1Name { get; init; }` and `Connector2Name`. `Details.cshtml` (lines 83 to 86): show `Model.Product.Connector1Name` and `Connector2Name`. `ProductsDataService.cs`: details projection (~301): `Connector1Name = product.CableProfile.Connector1Navigation.Name` (end 2 alike); create (~975): `new Cable { Connector1Id = input.Connector1Id, Connector2Id = input.Connector2Id, Length = input.Length }`, keeping the live-list check and dropping `TryFromId`; edit validation (~1191 to 1194): the live-list check only; update (~1332 to 1333): `product.CableProfile!.Connector1Id = input.Connector1Id!.Value;` (end 2 alike); 'changed?' projection (~1501): `product.CableProfile!.Connector1Id, product.CableProfile.Connector2Id`.
-  8. `TransactionsDataService.IncludeProductGraph`: after the `CableProfile` line add two chains, `.Include(t => t.ProductNavigation).ThenInclude(p => p.CableProfile).ThenInclude(cable => cable!.Connector1Navigation)` and the same for `Connector2Navigation`.
-  9. `Edit.cshtml.cs` (lines 221 to 222): `Connector1Id = product.CableProfile?.Connector1Id` and `Connector2Id = product.CableProfile?.Connector2Id`.
-  10. `sample-data.json` (`"cables"`, lines ~878 to 895): replace each cable's `"connector1": "UsbC"` style pair with `"connector1Id"` and `"connector2Id"`: the first cable 1 and 1 (USB-C, USB-C), the second 3 and 2 (Lightning, USB-A). The loader reads keys case-insensitively and the `Connectors` rows are inserted before the cables (Step 1.2).
-- Depends on: Step 3.2.
-- Edge cases / error handling: the backfill moves both ends in one `UPDATE`, soft-deleted cables included. The two foreign keys point at the same table: the snapshot needs both `HasOne` entries and both `Navigation` lines, and `CableConfiguration` must map each key explicitly (EF cannot choose between two navigations to one type). After this step nothing but `CableConnector.cs`, `LegacyConnector.cs` and its test names the enum.
-- Tests: `MigrationChainTests`: `Chain_applies_to_an_empty_database` also asserts the two keys from `Cables` to `Connectors(Id)` with `NO ACTION`, their two indexes and the unique index on `Cables.ProductId`; new `Cables_flip_keeps_every_row` (the two ends together cover 0 to 8, a soft-deleted cable, `Length` and `Notes` filled); the guard theory gets the Cables cases, one per end; the two Down tests for Cables; `Headphone_migration_keeps_existing_rows` (lines 123 to 150): the cable that was inserted with 0 and 2 is read back as Ids 1 and 3 named USB-C and Lightning (lines 147 to 148: assert `cable.Connector1Id` and `Connector2Id`, and the names through a join or an `Include` of the two navigations; the test migrates to HEAD, so it needs M2). `SampleDataSeedTests`: a new fact (use `SeedFreshDatabase()`): the two seeded cables resolve to USB-C/USB-C and Lightning/USB-A through their navigations. `ProductsDataServiceTests`: the assert at ~2500 expects `Connector1Name` `"USB-C"`; the cable fixtures at ~2584, ~2610 and ~2634 use `Connector1Id = ConnectorTestData.UsbC` and `Connector2Id = ConnectorTestData.UsbA`; the asserts at ~2603, ~2650 and ~2651 compare `Connector1Id` and `Connector2Id` with `ConnectorTestData.UsbC`, `Lightning` and `MicroUsb`. `TransactionsDataServiceTests`: the cable fixture at ~704 uses `Connector1Id = ConnectorTestData.UsbC` and `Connector2Id = ConnectorTestData.UsbC`; add an assert that its invoice extras contain `("Connectors", "USB-C to USB-C")` (the test clears the change tracker, so a missing `Include` fails here). `ProductSpecExtensionsTests`: new cases: two cables that differ only in `Connector2Id` have different keys, and two with the same Ids have the same key. `EditModelTests`: the fixtures at lines 61 and 482 use `Connector1Id = ConnectorTestData.UsbC` and `Connector2Id = ConnectorTestData.UsbA`; the assert at line 83 compares `unchanged.Connector1Id` with `ConnectorTestData.UsbC`.
-- Verify: CI green, run number recorded; the recipe's `IDENTICAL` line pasted into `act.md`; `grep -rln 'LegacyConnector.TryFromId\|LegacyConnector.ToId' src --include=*.cs --include=*.cshtml` lists only `LegacyConnectorTests.cs`.
-- Done when: CI green; the whole-row test, the guard theory and the Down tests pass for Cables; `Headphone_migration_keeps_existing_rows` passes with the new expectation. Suggested commit: `refactor(dal): move cable connectors into the Connectors lookup`.
-- Risk: HIGH — two keys to one table and the widest set of readers.
-- Confidence: MEDIUM
-
-## ~~[x] Step 3.4 — Test the whole update from the last release~~
-- Files: modify 1: `Tests/Dal/EfStructures/MigrationChainTests.cs`. Test-only step: do not touch anything else.
-- Symbols: `Update_from_the_last_release_keeps_every_connector`, `Update_stops_when_any_table_has_a_bad_value`.
-- Current -> Desired: every flip is tested alone, from M1. Afterwards the whole update, M1 and M2 together in one `Migrate()` from the last release (`20261121100000_AddHeadphones`), is tested the way `mobileshop update` will run it.
-- Change: add the two tests below. Reuse the fixture builders of Steps 3.1 to 3.3 (move them into private helper methods of the test class if they were written inline).
-  1. `Update_from_the_last_release_keeps_every_connector`: migrate to `20261121100000_AddHeadphones`; fill the three legacy tables as in Steps 3.1 to 3.3 and add rows in `Products` and `Customers`; capture every table; call `_context.Database.Migrate()` once. Assert: every table other than the three is identical; every moved value is old + 1 with the matching friendlier name (read through a join to `Connectors`); `GetAppliedMigrations()` ends with M1 then M2, in that order; `PRAGMA integrity_check` returns `ok`; `PRAGMA foreign_key_check` returns no rows.
-  2. `Update_stops_when_any_table_has_a_bad_value` (a `[Theory]` over the three tables): from `20261121100000_AddHeadphones` with one bad value (`9`) in one table at a time, `_context.Database.Migrate()` throws and the exception text contains `abort_unmapped_legacy_connector_value`; `GetAppliedMigrations()` contains M1 but not M2 (EF does not undo M1; the installer's verified backup restore does); all three legacy tables still have their old columns, no new ones and their old values; `Connectors` holds the nine rows.
-- Depends on: Step 3.3.
-- Edge cases / error handling: raw SQL only, so the tests do not depend on the code under test. Give each case its own database.
-- Tests: the two tests above are the step.
-- Verify: this is the last step of Stage 3, so it runs the Stage 3 validation. CI is green on the pushed commit (all tests); record `Action: #<run_number> — Success` in `act.md`, with the output of these checks: (b) `git diff --name-only --diff-filter=A c94ee3c..HEAD -- src/MobileShop.Dal/Migrations` lists exactly four files: `20261122100000_CreateConnectorsTable.cs`, its `.Designer.cs`, `20261123100000_MoveConnectorsToLookupTable.cs` and its `.Designer.cs`; (c) `grep -rl 'CableConnector' src --include=*.cs` lists only `Models/Enums/CableConnector.cs`, `Models/Enums/LegacyConnector.cs` and `Tests/Models/Enums/LegacyConnectorTests.cs`; (d) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` prints nothing; (e) the three recipe `IDENTICAL` lines of Steps 3.1 to 3.3 are on record.
-- Done when: CI green on the final commit and the Stage 3 validation holds. Suggested commit: `test(dal): cover the connector update from the last release`.
-- Risk: LOW
-- Confidence: MEDIUM
-
-## Stage 4 — Retire the CableConnector enum and the helper
-After Stage 3 nothing reads the enum any more, so it and its temporary helper are dead code.
-
-**Stage 4 validation** (Step 4.1 runs it and records the output in `act.md`): (a) CI green on the final commit, with its run number; (b) `grep -rnE 'CableConnector|LegacyConnector' src docs` prints nothing; (c) `git diff --name-only --diff-filter=A c94ee3c..HEAD -- src/MobileShop.Dal/Migrations` lists exactly four files: `20261122100000_CreateConnectorsTable.cs`, its `.Designer.cs`, `20261123100000_MoveConnectorsToLookupTable.cs` and its `.Designer.cs`; (d) `git diff --name-only c94ee3c..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` prints nothing.
-
-## ~~[x] Step 4.1 — Delete the enum, the helper and its test; update the ERD~~
-- Files: delete 3: `Models/Enums/CableConnector.cs`, `Models/Enums/LegacyConnector.cs`, `Tests/Models/Enums/LegacyConnectorTests.cs` (the folder `Tests/Models/Enums/` goes with it). Modify 1: `docs/erd.mermaid`. Then follow the `AGENTS.md` graphify rule (`graphify update .`) and commit a refreshed `graphify-out/graph.json` by name if it changed. Do not touch anything else.
-- Symbols: none in code. In the ERD: the new entity `CONNECTOR` and the entities `CABLE`, `HEADPHONE` and `POWER_BANK_PORT`.
-- Current -> Desired: `CableConnector` and `LegacyConnector` exist but nothing uses them (the Stage 3 validation proves it), and the ERD still shows the four enum columns. Afterwards both are gone and the ERD shows the `Connectors` table and its keys.
-- Change:
-  1. Delete the three files.
-  2. `docs/erd.mermaid`, using only syntax already in the file (find each place by its text, because lines shift as you edit): after the line `    GPU o|--o{ LAPTOP : "graphics"` add the four relationship lines `    CONNECTOR ||--o{ CABLE : "first end"`, `    CONNECTOR ||--o{ CABLE : "second end"`, `    CONNECTOR o|--o{ HEADPHONE : "plug"` and `    CONNECTOR ||--o{ POWER_BANK_PORT : "port type"`; after the `GPU { ... }` entity block add `    CONNECTOR {` with the lines `        int Id PK` and `        string Name` and the closing `    }`; in `CABLE` replace `int Connector1 "enum"` and `int Connector2 "enum"` with `int Connector1Id FK` and `int Connector2Id FK`; in `HEADPHONE` replace `int Connector "enum nullable"` with `int ConnectorId FK "nullable"` (the notation `int GpuId FK "nullable"` already uses); in `POWER_BANK_PORT` replace `int Connector "enum"` with `int ConnectorId FK`.
-- Depends on: Stage 3 (ticked in `TODO.md`).
-- Edge cases / error handling: if the Stage 4 validation check (b) prints anything before you delete the files, stop and report it: something still names the enum and Stage 3 is not finished. Do not delete `IsLiveConnector` or anything else in `ProductsDataService`: only the two enum files and the test go.
-- Tests: none added. Deleting `LegacyConnectorTests` is intended: its only subject is gone.
-- Verify: this is the last step of the plan, so it runs the Stage 4 validation and then the Global Definition of Done below. CI is green on the pushed commit (all tests); record `Action: #<run_number> — Success` in `act.md`, with the output of checks (b), (c) and (d).
-- Done when: CI green on the final commit and the Stage 4 validation holds. Suggested commit: `refactor(models): remove the CableConnector enum and its helper`.
+  1. Create `Web/Pages/Products/CreateCameraLensProtector.cshtml.cs` (`CreateCameraLensProtectorModel(IProductsDataService dataService)`):
+     - `[BindProperty] public CreateCameraLensProtectorInputModel Input { get; set; } = new();`
+     - `Message`, `[TempData] SuccessMessage`, `Manufacturers`, `SelectedFits`, `FitTemplate`
+     - `OnGetAsync`, `OnGetModelsAsync(int manufacturerId)` (filters `"Phone"`), `OnPostCreateManufacturerAsync`, `OnPostCreateModelAsync`
+     - `OnPostAsync`: validates `ModelState`, calls `dataService.CreateCameraLensProtectorsAsync(Input)`, surfaces field/general errors while repopulating `Manufacturers` and `SelectedFits`, sets `SuccessMessage = Input.Count == 1 ? "Camera lens protector created successfully." : $"Created {Input.Count} camera lens protector(s) successfully."`, redirects to self.
+  2. Create `Web/Pages/Products/CreateCameraLensProtector.cshtml`:
+     - Reuses `#productCreateForm`, `_ProductSellerPicker`, compatible-phones modal chip list (`#glassFitList`, `_GlassFitListItem`, `#glassFitTemplate`, `#glassFitEmpty`, `#glassFitValidation`, `#glassFitLive`, `#addCompatiblePhoneModal`), manufacturer selector `#cameraLensProtectorManufacturerSelect` + modal `#addCameraLensProtectorManufacturerModal` + `#saveCameraLensProtectorManufacturerBtn`, pricing section (`create-product-pricing.js`), `Notes` textarea, `Count` input, action bar (`Save camera lens protector`), `_ProductCreateSuccess`, `Model.Message` alert, and `@section Scripts` loading `_ValidationScriptsPartial`, `create-product-pricing.js`, and `create-glass-fits.js` (with `asp-append-version="true"`).
+  3. In `Web/wwwroot/js/create-glass-fits.js` (lines 20-21): extend `productManufacturer` and `saveProductManufacturerButton` fallbacks to also match `cameraLensProtectorManufacturerSelect` and `saveCameraLensProtectorManufacturerBtn`.
+  4. In `Web/Pages/Products/Index.cshtml`: add `("cameralensprotector", "Camera Lens Protectors", "/Products/CreateCameraLensProtector", "Create camera lens protector")` to `tabs`.
+  5. In `Web/Pages/Products/Index.cshtml.cs`: add `"cameralensprotector" => "CameraLensProtector",` to `GetCategoryName()`.
+  6. In `Web/ViewComponents/NavigationMenuViewComponent.cs`: add `Link("Add camera lens protector", "Register a new camera lens protector.", "/Products/CreateCameraLensProtector", "nav-subicon-plus")` to the `"products"` sub-items.
+- Depends on: Step 2.1
+- Edge cases / error handling:
+  - Invalid `ModelState` or service validation failure repopulates `SelectedFits` in added order so users do not lose picked compatible phones on postback.
+  - Inline manufacturer creation from `#addCameraLensProtectorManufacturerModal` appends to both `#cameraLensProtectorManufacturerSelect` and `#compatiblePhoneManufacturer` without reloading the page.
+  - Selecting a manufacturer on the `Camera Lens Protectors` tab in `Products/Index` queries `GetModelsAsync(id, "CameraLensProtector")` so the `ModelId` filter shows Camera Lens Protector models.
+- Tests:
+  - `CreateAccessoryModelTests.cs`: add `CameraLensProtector_Create_Works()`, `CameraLensProtector_InvalidModelState_RepopulatesDropdownsAndFits()`, and `CameraLensProtector_GetModels_ReturnsPhoneModelsOnly()`.
+- Verify: CI green (`Action: #<run> — Success`).
+- Done when: Create page, JS wiring, nav item, Index tab/filter, and PageModel tests pass in CI.
 - Risk: LOW
 - Confidence: HIGH
+
+---
+
+## [ ] Step 3.2 — Details, Edit UI, documentation (`docs/erd.mermaid`, `README.md`), and Stage 3 validation
+
+- Files:
+  - inspect: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Web/Pages/Products/IndexModelTests.cs`
+  - modify: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Web/Pages/Products/IndexModelTests.cs`
+  - do not touch: `src/MobileShop.Api/*`, `Dal/Migrations/*`
+- Symbols: `Details.cshtml` `indexType`, `DetailsModel.OnPostDeleteAsync`, `EditModel.PopulateDropdownsAsync`, `EditModel.MapToEditModel`, `EditModel.GetProductType`, `EditModel.GetProfileNotes`, `_ProductEditForm.cshtml`, `Edit.cshtml` `@section Scripts`, `docs/erd.mermaid`, `README.md`
+- Current -> Desired:
+  - Currently `Details` and `Edit` render compatible models and notes for `Glass`/`Case`, and `Details.cshtml(.cs)` map multi-word product types to their lowercase tab keys.
+  - Render full Details + Edit (using the `Glass` modal chip-list UI + notes) for `"Camera Lens Protector"`, fix multi-word `indexType` redirects, and update `docs/erd.mermaid` and `README.md`.
+- Change:
+  1. In `Web/Pages/Products/Details.cshtml`:
+     - Add `"Camera Lens Protector" => "cameralensprotector",` to `indexType`.
+     - Expand compatible-models block `@if (Model.Product.Type is "Case" or "Glass" or "Camera Lens Protector")` and notes block `@if (Model.Product.Type is "Glass" or "Camera Lens Protector")`.
+  2. In `Web/Pages/Products/Details.cshtml.cs`:
+     - Add `"Camera Lens Protector" => "cameralensprotector",` to `indexType` inside `OnPostDeleteAsync`.
+  3. In `Web/Pages/Products/Edit.cshtml.cs`:
+     - `PopulateDropdownsAsync`: extend `if (type is "Case" or "Glass")` to `if (type is "Case" or "Glass" or "Camera Lens Protector")`, and extend `if (type == "Glass")` to `if (type is "Glass" or "Camera Lens Protector")` so `SelectedGlassFits` renders.
+     - `MapToEditModel`: extend `CompatibleModels` assignment with `?? product.CameraLensProtectorProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList()`.
+     - `GetProductType`: add `if (product.CameraLensProtectorProfile != null) return "Camera Lens Protector";`.
+     - `GetProfileNotes`: add `"Camera Lens Protector" => product.CameraLensProtectorProfile?.Notes,`.
+  4. In `Web/Pages/Shared/_ProductEditForm.cshtml`: extend `@if (Model.Product.Type == "Glass")` to `@if (Model.Product.Type is "Glass" or "Camera Lens Protector")` with dynamic heading `@(Model.Product.Type == "Glass" ? "Glass details" : "Camera Lens Protector details")`.
+  5. In `Web/Pages/Products/Edit.cshtml`: extend `@if (Model.Product?.Type == "Glass")` to `@if (Model.Product?.Type is "Glass" or "Camera Lens Protector")` so `create-glass-fits.js` loads for Camera Lens Protector edits.
+  6. In `docs/erd.mermaid`: add `CAMERA_LENS_PROTECTOR` and `CAMERA_LENS_PROTECTOR_MODEL_FIT` entities and relationships (`PRODUCT ||--o| CAMERA_LENS_PROTECTOR`, `CAMERA_LENS_PROTECTOR ||--o{ CAMERA_LENS_PROTECTOR_MODEL_FIT`, `MODEL ||--o{ CAMERA_LENS_PROTECTOR_MODEL_FIT`).
+  7. In `README.md`: update the Inventory feature bullet to include `camera lens protectors`.
+- Depends on: Step 3.1
+- Edge cases / error handling:
+  - Both `Details.cshtml` ("Back to products") and `Details.cshtml.cs` (`OnPostDeleteAsync` redirect) map `"Camera Lens Protector"` -> `"cameralensprotector"` so links/redirects never land on an invalid `"camera lens protector"` tab query value.
+  - Validation failure on `Edit` repopulates `SelectedGlassFits` so previously picked compatible phones remain visible.
+- Tests:
+  - `EditModelTests.cs`: add Camera Lens Protector edit-get (`SelectedGlassFits`, `Notes`, `CompatibleModels`), edit-post success (updates fits, notes, model name), and invalid edit-post (empty `CompatibleModels` repopulates `SelectedGlassFits`).
+  - `IndexModelTests.cs` (or a new `DetailsModelTests` block alongside existing tests): assert `DetailsModel.OnPostDeleteAsync(..., "Camera Lens Protector")` redirects to `/Products/Index` with `type = "cameralensprotector"`.
+- Verify:
+  - CI green (`Action: #<run> — Success`).
+  - Stage 3 validation: Create, Index tab, Details, Edit, Sell/Factor, and docs all match cleanly.
+- Done when: Details, Edit, docs, and Stage 3 tests pass in CI.
+- Risk: MEDIUM
+- Confidence: HIGH
+
+---
+
+# Stage 4 — Add multiple select and bulk soft-delete to the Products list page
+
+## [ ] Step 4.1 — Batch soft-delete service contract, implementation, API stub, and unit tests
+
+- Files:
+  - inspect: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Dal/Repo/IBaseRepo.cs`, `Dal/Repo/BaseRepo.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`
+  - modify: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`
+  - do not touch: `Dal/Migrations/*`, `Web/*`, `src/MobileShop.Api/*`
+- Symbols: `IProductsDataService.SoftDeleteProductsAsync`, `ProductsDataService.SoftDeleteProductsAsync`, `ApiProductsDataService.SoftDeleteProductsAsync`, `IBaseRepo<Product>.CountAsync`, `IBaseRepo<Product>.DeleteRangeAsync`
+- Current -> Desired:
+  - Currently `IProductsDataService` only exposes `SoftDeleteProductAsync(int productId)` for single-item deletion from `Details`.
+  - Add atomic batch soft-delete `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)` that preserves all historical transactions/reports and guarantees zero partial deletions on bad input.
+- Change:
+  1. In `IProductsDataService.cs`: add `Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds);`.
+  2. In `ApiProductsDataService.cs`: add `public Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds) => throw new NotImplementedException();`.
+  3. In `ProductsDataService.cs`: implement `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)`:
+     - If `productIds is null || productIds.Count == 0`, return `new ServiceResult(false, "Select at least one product to remove.")`.
+     - If `productIds.Any(id => id <= 0)`, return `new ServiceResult(false, "Select valid products to remove.")`.
+     - `var distinctIds = productIds.Distinct().ToList();`
+     - Verify every ID is live: `var liveCount = await products.CountAsync(product => distinctIds.Contains(product.Id));`
+       If `liveCount != distinctIds.Count`, return `new ServiceResult(false, "One or more selected products could not be found.")`.
+     - Soft-delete in one batch: `var deleted = await products.DeleteRangeAsync(product => distinctIds.Contains(product.Id));`
+       If `deleted <= 0`, log warning and return `new ServiceResult(false, "The selected products could not be removed.")`.
+     - Log info and return `new ServiceResult(true, null)`.
+- Depends on: Stage 3 complete
+- Edge cases / error handling:
+  - Duplicate IDs in `productIds` deduplicate cleanly and succeed as long as all distinct IDs are valid and live.
+  - If any ID in the batch is missing or already soft-deleted (`IsDeleted = true`), `liveCount != distinctIds.Count` aborts before `DeleteRangeAsync` runs — zero partial deletes.
+  - Soft-delete sets `Product.IsDeleted = true` only, leaving `Transactions` intact for historical reports and freeing filtered unique `Barcode` values (`IsDeleted = 0`).
+- Tests:
+  - `ProductsDataServiceTests.cs`:
+    - `SoftDeleteProductsAsync_soft_deletes_multiple_products_and_preserves_transactions()` (tests mixed product types including Camera Lens Protector, verifies hidden from `GetInventoryRowsAsync` & `GetDetailsAsync`, `IgnoreQueryFilters()` `IsDeleted == true`, and `Transactions` still present).
+    - `SoftDeleteProductsAsync_deduplicates_duplicate_ids()`.
+    - `SoftDeleteProductsAsync_rejects_empty_and_non_positive_ids()`.
+    - `SoftDeleteProductsAsync_is_atomic_when_any_id_is_missing_or_already_deleted()` (verifies valid sibling in the same request stays `IsDeleted == false`).
+- Verify: CI green (`Action: #<run> — Success`).
+- Done when: `SoftDeleteProductsAsync` contract, DAL implementation, API stub, and service unit tests pass in CI.
+- Risk: MEDIUM
+- Confidence: HIGH
+
+---
+
+## [ ] Step 4.2 — `Products/Index` multi-select UI, bulk delete handler, JS/CSS, PageModel tests, and final validation
+
+- Files:
+  - inspect: `Web/Pages/Products/Index.cshtml`, `Web/Pages/Products/Index.cshtml.cs`, `Web/Pages/Transactions/Index.cshtml`, `Web/Pages/Shared/_ProductCreateSuccess.cshtml`, `Web/wwwroot/css/surfaces.css`, `Tests/Web/Pages/Products/IndexModelTests.cs`
+  - create: `Web/wwwroot/js/products-bulk-select.js`
+  - modify: `Web/Pages/Products/Index.cshtml`, `Web/Pages/Products/Index.cshtml.cs`, `Web/wwwroot/css/surfaces.css`, `Tests/Web/Pages/Products/IndexModelTests.cs`
+  - do not touch: `Web/Pages/Transactions/*`, `src/MobileShop.Api/*`, `Dal/Migrations/*`
+- Symbols: `IndexModel.SelectedProductIds`, `IndexModel.SuccessMessage`, `IndexModel.ErrorMessage`, `IndexModel.OnPostDeleteSelectedAsync`, `Index.cshtml` `#bulkDeleteProductsForm`, `#selectAllProducts`, `#selectedProductsCount`, `#bulkDeleteProductsBtn`, `products-bulk-select.js`, `.bulk-actions-bar`, `.table-select-col`, `IndexModelTests`
+- Current -> Desired:
+  - Currently `Products/Index` renders a filter `<form method="get">` and a read-only table where deletion requires opening each product's `Details` page one by one.
+  - Add accessible row selection + select-all header checkbox, live selected count, enabled-when-selected `"Remove selected"` button with confirmation, and POST handler that soft-deletes all selected products while preserving active filters and sort order.
+- Change:
+  1. Update `Web/Pages/Products/Index.cshtml.cs`:
+     - Add `[TempData] public string? SuccessMessage { get; set; }`, `[TempData] public string? ErrorMessage { get; set; }`, and `[BindProperty] public List<int> SelectedProductIds { get; set; } = [];`.
+     - Add `OnPostDeleteSelectedAsync(string? type = null, int? partNumberId = null, string? availability = null, int? manufacturerId = null, int? modelId = null, string? sortBy = null, string? sortDirection = null)`:
+       - Build normalized `routeValues` preserving `type` (lowercase or `"all"`), `partNumberId` (when `> 0`), `availability` (`"available"` / `"sold"` / `null`), `manufacturerId` (when `> 0`), `modelId` (when `> 0`), `sortBy` (`NormalizeSortBy(sortBy)`), `sortDirection` (`"desc"` or `"asc"`).
+       - Call `var distinctIds = SelectedProductIds.Where(id => id > 0).Distinct().ToList();` and `var result = await dataService.SoftDeleteProductsAsync(SelectedProductIds);`.
+       - On failure: set `ErrorMessage = result.Message ?? "The selected products could not be removed.";` and `return RedirectToPage(routeValues);`.
+       - On success: set `SuccessMessage = distinctIds.Count == 1 ? "1 product removed." : $"{distinctIds.Count} products removed.";` and `return RedirectToPage(routeValues);`.
+  2. Update `Web/Pages/Products/Index.cshtml`:
+     - Below `.page-head`, render `<partial name="_ProductCreateSuccess" model="Model.SuccessMessage" />` and `@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div> }`.
+     - Keep `<div class="filter-bar"><form method="get">...</form></div>` untouched (no nested forms!).
+     - When `Model.Products.Count > 0`, wrap the bulk action bar and `.table-responsive` table inside `<form method="post" asp-page-handler="DeleteSelected" id="bulkDeleteProductsForm">` with `@Html.AntiForgeryToken()` and hidden inputs for active filter/sort values (`type`, `partNumberId`, `availability` using `Model.AvailabilityRoute`, `manufacturerId`, `modelId`, `sortBy`, `sortDirection`).
+     - Render `.bulk-actions-bar` above `.table-responsive` with `<span id="selectedProductsCount" class="text-muted">0 selected</span>` and `<button type="submit" id="bulkDeleteProductsBtn" class="btn btn-outline-danger btn-sm" disabled>Remove selected</button>`.
+     - Prepend `<th scope="col" class="table-select-col"><input type="checkbox" id="selectAllProducts" class="form-check-input" aria-label="Select all visible products" /></th>` to `<thead><tr>` and `<td class="table-select-col"><input type="checkbox" class="form-check-input js-product-select" name="SelectedProductIds" value="@p.ProductId" aria-label="Select @p.Name (@p.Identifier)" /></td>` to each `<tbody><tr>`.
+     - Add `@section Scripts { <script src="~/js/products-bulk-select.js" asp-append-version="true"></script> }`.
+  3. Create `Web/wwwroot/js/products-bulk-select.js`:
+     - Syncs `#selectAllProducts` (`checked` and `indeterminate` states) with all `.js-product-select` checkboxes, updates `#selectedProductsCount` (`"{n} selected"`), toggles `#bulkDeleteProductsBtn.disabled`, and on `#bulkDeleteProductsForm` `submit` prevents submission when count is 0 or prompts `confirm("Remove " + count + (count === 1 ? " selected product?" : " selected products?"))` (matching `Details.cshtml` line 26 delete confirmation).
+  4. Update `Web/wwwroot/css/surfaces.css`: add compact `.bulk-actions-bar` (flex layout, gap, margin-bottom) and `.table-select-col` (fixed narrow column width, centered alignment).
+- Depends on: Step 4.1
+- Edge cases / error handling:
+  - Keeping `#bulkDeleteProductsForm` as a sibling *after* `<div class="filter-bar"><form method="get">...</form></div>` guarantees valid HTML and ensures filter dropdown auto-submits (`onchange="this.form.submit()"`) never trigger POST deletion.
+  - With JS disabled, individual row checkboxes still post `SelectedProductIds` cleanly, and server-side validation handles zero selections with an error banner.
+  - All existing `IndexModelTests` `OnGetAsync` tests keep passing without breaking constructor signature (`IndexModel(IProductsDataService dataService)` unchanged).
+- Tests:
+  - `IndexModelTests.cs`:
+    - `OnPostDeleteSelectedAsync_CallsServiceSetsSuccessMessageAndPreservesFilters()`
+    - `OnPostDeleteSelectedAsync_SingleProductUsesSingularMessage()`
+    - `OnPostDeleteSelectedAsync_FailureSetsErrorMessageAndPreservesFilters()`
+    - `OnPostDeleteSelectedAsync_EmptySelectionReturnsFailureWithoutSuccessMessage()`
+- Verify:
+  - CI green (`Action: #<run> — Success`).
+  - Stage 4 + Full Final Validation:
+    - `git diff --name-only --diff-filter=A 94225f2..HEAD -- src/MobileShop.Dal/Migrations` contains only `20261130100000_AddCameraLensProtectors.cs` and `20261130100000_AddCameraLensProtectors.Designer.cs`.
+    - `git diff --name-only 94225f2..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` is empty.
+    - `MigrationChainTests`, `DatabaseMigratorTests`, `SampleDataSeedTests`, `ProductsDataServiceTests`, `ProductsDataServiceEditIncludesTests`, `ProductSpecExtensionsTests`, `TransactionsDataServiceTests`, `CreateAccessoryModelTests`, `EditModelTests`, and `IndexModelTests` all pass in CI.
+    - `graphify update .` executed after code changes; updated `graphify-out/graph.json` committed by name if changed.
+- Done when: All 4 stages are implemented, all checks in Global Definition of Done pass in CI, and no unresolved defects remain.
+- Risk: MEDIUM
+- Confidence: HIGH
+
+---
 
 ## Global Definition of Done
-- Every step is struck, each with `Action: #<run_number> — Success` on record, and CI is green on the last commit of each stage.
-- The validation of Stages 1, 2, 3 and 4 held when each ran (their outputs are in the `act.md` of Steps 1.3, 2.5, 3.4 and 4.1).
-- Migrations: M1 `20261122100000_CreateConnectorsTable` and M2 `20261123100000_MoveConnectorsToLookupTable` are the only new ones, written by hand; M2 holds three guards first and then three flips in Up, and the same in Down; each Designer came from the splice recipe with an `IDENTICAL` line on record; `Snapshot_matches_the_current_model` and the chain tests pass.
-- `Update_from_the_last_release_keeps_every_connector` and `Update_stops_when_any_table_has_a_bad_value` pass in CI.
-- `grep -rnE 'CableConnector|LegacyConnector' src docs` prints nothing; `src/MobileShop.Api`, `src/MobileShop.Scripts` and `.github` have no change since `c94ee3c`; the only API-side edit is the `Services/DataServices/Api` stub of Step 1.3.
-- The cumulative diff stays inside the files the steps name (compare `git diff --stat c94ee3c..HEAD -- . ':!.agents' ':!graphify-out'` with the file lists above; any other file is OUT OF SCOPE).
-- Release gate (the user, not CI; none of it is a step): before the release the user rehearses `mobileshop update` on a COPY of the real database, compares the connector values row by row with the pre-update copy (design document, Rehearsal), and keeps the `.bak` until satisfied. Nothing is tagged or released before Stage 4 is ticked.
-- `TODO.md`: the Reviewer ticks the four stage lines one at a time, each after its last step passes Job B.
+
+- `CameraLensProtector` & `CameraLensProtectorModelFit` entities, EF configurations, `AppDbContext`, snapshot, Designer (`IDENTICAL` to snapshot), additive migration `20261130100000_AddCameraLensProtectors`, and sample-data wiring exist and preserve all pre-existing data across `mobileshop update` (`DatabaseMigrator.Migrate(...)` + `MigrationChainTests`).
+- `ProductsDataService`, `TransactionsDataService`, `ProductSpecExtensions`, `InvoiceProfileExtensions`, and `ApiProductsDataService` (stub only) support `CameraLensProtector` end-to-end and batch `SoftDeleteProductsAsync` atomically.
+- Web UI supports creating, listing, filtering, inspecting (`Details`), editing (`Edit`), selling, invoicing, and bulk soft-deleting (`Products/Index`) products, with `docs/erd.mermaid` and `README.md` updated.
+- No unrelated refactors (`ProductCreateRegistry`, `_ProductCreate*Form`, `product-create-modal.js`, `src/MobileShop.Api`, `GlobalUsings.cs` violations); CI green (`Action: #<run_number> — Success`); `graphify update .` refreshed.

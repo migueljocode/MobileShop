@@ -1,4 +1,4 @@
-- [x] ~~Stage 1 — Add the Connectors lookup table, seeded and readable~~
-- [x] ~~Stage 2 — Move forms and validation to connector Ids, behind a temporary helper~~
-- [x] ~~Stage 3 — Move the stored connectors into the lookup table~~
-- [x] ~~Stage 4 — Retire the CableConnector enum and the helper~~
+- [ ] Stage 1 — Add CameraLensProtector entity, additive migration, and sample-data wiring
+- [ ] Stage 2 — Wire CameraLensProtector into services, spec keys, invoices, and API stub
+- [ ] Stage 3 — Add CameraLensProtector web pages, navigation, edit/details UI, and docs
+- [ ] Stage 4 — Add multiple select and bulk soft-delete to the Products list page
