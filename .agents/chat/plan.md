@@ -5,22 +5,24 @@
 - All four stages are planned upfront at the user's request (2026-12-01). That is a deliberate exception to "active stage only" in `AGENTS.md`. `.agents/TODO.md` holds the four stage lines; the Reviewer ticks them one at a time after the final step of each stage passes Job B.
 - The Actor takes the first unstruck step whose dependencies are done and performs **one step per pass**. The first step of a stage starts only after the Reviewer has ticked the previous stage in `.agents/TODO.md`.
 - Path shorthands: `Models/` = `src/MobileShop.Models/`, `Dal/` = `src/MobileShop.Dal/`, `Services/` = `src/MobileShop.Services/`, `Web/` = `src/MobileShop.Web/`, `Tests/` = `src/MobileShop.Tests/`, `docs/` = repository `docs/`. Line numbers come from `main` @ `94225f2` and drift as steps land; locate every edit target by symbol.
-- **Migration-ready, zero-data-loss invariant (`mobileshop update`):** Existing production SQLite databases will upgrade from `20261123100000_MoveConnectorsToLookupTable` via `MobileShop.Web --migrate-database` (`DatabaseMigrator.Migrate(...)` creates a verified SQLite backup first, then runs `context.Database.Migrate()`). Schema changes MUST be strictly additive (`CreateTable` / `CreateIndex` / `AddForeignKey` with `ReferentialAction.NoAction`), MUST NOT alter, recreate, or drop existing tables/columns/rows, and MUST NOT require seeded `Categories` rows in migrations (`ProductsDataService.GetOrCreateCategoryAsync("CameraLensProtector")` creates the category on demand). Product deletion MUST remain soft-delete (`IsDeleted = true`) so transactions, invoices, and reports keep full history.
+- **Migration-ready, zero-data-loss invariant (`mobileshop update`):** The last release, `v0.2.2`, contains migrations only up to `20261121100000_AddHeadphones`. `20261122100000_CreateConnectorsTable` and `20261123100000_MoveConnectorsToLookupTable` are on `main` but unreleased; they ship together with `20261130100000_AddCameraLensProtectors` in the single release after Stage 4. A production SQLite database therefore upgrades from `20261121100000_AddHeadphones` through all three migrations in one `context.Database.Migrate()` call, run by `MobileShop.Web --migrate-database` (`DatabaseMigrator.Migrate(...)` creates a verified SQLite backup first). The new migration MUST be strictly additive (`CreateTable` / `CreateIndex` only; foreign keys keep the default `NoAction`), MUST NOT alter, recreate, or drop existing tables/columns/rows, and MUST NOT seed `Categories` rows (`ProductsDataService.GetOrCreateCategoryAsync("CameraLensProtector")` creates the category on demand). Product deletion MUST remain soft-delete (`IsDeleted = true`); no `Transactions` row is ever deleted (Assumption A2 covers how reports treat a soft-deleted product).
 - **Nothing ships between steps.** One release ships only after Stage 4 finishes. Never tag, release, or mutate a live database during implementation; CI (`dotnet restore`, `dotnet build`, `dotnet test` on `src/MobileShop.slnx`) is the gate.
 - **Repository rules (`AGENTS.md` / `.agents/project.md`):**
   - Keep project-wide usings in each project's `GlobalUsings.cs`; keep new/modified feature files free of redundant `using` statements (only EF migrations, `*.Designer.cs`, and `_ViewImports.cshtml` keep local usings).
   - Never touch `src/MobileShop.Api` or `.github/` workflows or `src/MobileShop.Scripts/`. Only add the required `NotImplementedException` stubs to `Services/DataServices/Api/ApiProductsDataService.cs` when `IProductsDataService` gains new methods.
   - Mark dead UI registry files (`Web/Pages/Shared/ProductCreateRegistry.cs`, `Web/Pages/Shared/_ProductCreate*Form.cshtml`, `Web/wwwroot/js/product-create-modal.js`) **OUT OF SCOPE** — do not touch them.
-  - Commit with Conventional Commits, no `Co-authored-by`, `git add` named files only (never `-A` or `.`). After modifying code, run `graphify update .` and commit `graphify-out/graph.json` by name if it changed.
+  - Commit with Conventional Commits, no `Co-authored-by`, `git add` named files only (never `-A` or `.`).
+  - Graph refresh (Assumption A4): a tool-using Actor runs `graphify update .` once, at the end of the **last step of each stage** (Steps 1.3, 2.2, 3.2, 4.2), and commits the changed `graphify-out/` files by name in a separate `chore(graph): refresh knowledge graph after Stage N` commit, as `94225f2` did. `graphify-out/` is never listed under a step's `Files`. A chatbot Actor skips it (`.agents/chatbot.md`: `check.sh` refreshes and auto-commits the graph).
+- **Revision (after Job A `APPROVED WITH CORRECTIONS`):** the two HIGH findings are folded in (Step 1.1 now also updates `Update_from_the_last_release_keeps_every_connector`; the production baseline is `v0.2.2` / `20261121100000_AddHeadphones`, so Step 1.2 is rewritten), together with the cheap MEDIUM/LOW notes. Open decisions and assumptions are listed in *Assumptions & Open Decisions*.
 
 ## Reviewer Briefing
 
-- **Step 1.1 (`HIGH` risk, `HIGH` confidence):** Adds `CameraLensProtector`, `CameraLensProtectorModelFit`, their EF Core configurations (`DeleteBehavior.NoAction` + SQLite filtered unique index `IsDeleted = 0`), `Product`/`Model`/`AppDbContext` wiring, additive migration `20261130100000_AddCameraLensProtectors`, `AppDbContextModelSnapshot`, and `MigrationChainTests`. Both `MigrationChainTests.Migrations_are_discovered_in_order` and `Snapshot_matches_the_current_model` fail CI unless entity, config, snapshot, Designer (via `splice` recipe), migration, and test list update in the same step.
-- **Step 1.2 (`MEDIUM` risk, `HIGH` confidence):** Proves upgrade safety for `mobileshop update` by migrating from `20261123100000_MoveConnectorsToLookupTable` with populated legacy rows (active + soft-deleted) through both EF `Migrate()` and `DatabaseMigrator.Migrate(...)` (verified backup + zero data loss + downgrade safety).
-- **Step 2.1 (`HIGH` risk, `HIGH` confidence):** Wires `CameraLensProtector` into `IProductsDataService`, `ProductsDataService` (`EditIncludes`, `GetInventoryRowsAsync`, `GetDetailsAsync`, `CreateCameraLensProtectorsAsync`, `UpdateProductAsync`, `SynchronizeCameraLensProtectorModelFits`, `GetProductType`, `CaptureEditableState`), and `ApiProductsDataService`. Sibling `Model` naming must find-or-create a `"CameraLensProtector"` category model (`GlassModelNaming.Build(..., " Camera Lens Protector")`) on edit instead of renaming a shared `Model` row.
-- **Step 3.2 (`MEDIUM` risk, `HIGH` confidence):** Updates `Details.cshtml(.cs)` `indexType` switch, `Edit.cshtml(.cs)`, `_ProductEditForm.cshtml`, and docs. Both `Details.cshtml` and `Details.cshtml.cs` MUST explicitly map `"Camera Lens Protector" => "cameralensprotector"` because their default `_ => ...ToLowerInvariant()` branch preserves spaces and would break back/delete redirects.
-- **Step 4.1 (`MEDIUM` risk, `HIGH` confidence):** Implements `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)` atomically: rejects empty/non-positive inputs and rejects any batch containing a missing or already soft-deleted ID *before* calling `products.DeleteRangeAsync(...)` so partial deletions cannot occur.
-- **Step 4.2 (`MEDIUM` risk, `HIGH` confidence):** Adds multi-select checkboxes and bulk delete POST handler to `Products/Index.cshtml(.cs)` without nesting inside the existing `<form method="get">` filter bar, preserving active filter/sort query params across PRG redirect.
+- **Step 1.1 (`HIGH` risk, `HIGH` confidence):** Adds `CameraLensProtector`, `CameraLensProtectorModelFit`, their EF Core configurations (`DeleteBehavior.NoAction` + SQLite filtered unique index `IsDeleted = 0`), `Product`/`Model`/`AppDbContext` wiring, additive migration `20261130100000_AddCameraLensProtectors`, `AppDbContextModelSnapshot`, and `MigrationChainTests`. Three existing tests go red unless the same step updates what they check: the expected list in `Migrations_are_discovered_in_order`, the snapshot for `Snapshot_matches_the_current_model`, and `Update_from_the_last_release_keeps_every_connector` itself (its `excluded` table set and its `applied[^n]` asserts assume `MoveConnectorsToLookupTable` is the last migration); `Chain_applies_to_an_empty_database` gains assertions for the new tables. The Designer comes from the `splice` recipe.
+- **Step 1.2 (`LOW` risk, `HIGH` confidence):** One test in `MigrationChainTests` for the filtered unique index (live duplicate rejected, soft-deleted duplicate allowed) and for `Down` (both tables dropped, other rows intact). The upgrade proof for `mobileshop update` is Step 1.1's extended `Update_from_the_last_release_keeps_every_connector` (v0.2.2 head `20261121100000_AddHeadphones` through the three unreleased migrations) plus the existing `DatabaseMigratorTests.Legacy_migration_database_is_backed_up_before_upgrade`; no `DatabaseMigratorTests` change.
+- **Step 2.1 (`HIGH` risk, `HIGH` confidence):** Wires `CameraLensProtector` into `IProductsDataService`, `ProductsDataService` (`EditIncludes`, `GetInventoryRowsAsync`, `GetDetailsAsync`, `CreateCameraLensProtectorsAsync`, `UpdateProductAsync`, `SynchronizeCameraLensProtectorModelFits`, `GetProductType`, `CaptureEditableState`), and `ApiProductsDataService`. Compatible phones are resolved with the existing `ResolveCompatibleCaseModelsAsync` (no third copy). On edit, the product moves to a find-or-created `"CameraLensProtector"` category model (`GlassModelNaming.Build(..., " Camera Lens Protector")`) instead of renaming a shared `Model` row. All `case` arms of the `UpdateProductAsync` switch share one scope, so the copied Glass locals must be renamed.
+- **Step 3.2 (`MEDIUM` risk, `HIGH` confidence):** Updates `Details.cshtml(.cs)` `indexType` switch, `Edit.cshtml(.cs)`, `_ProductEditForm.cshtml`, docs, and adds `Tests/Web/Pages/Products/DetailsModelTests.cs` (no `DetailsModel` test exists today). Both `Details.cshtml` and `Details.cshtml.cs` MUST explicitly map `"Camera Lens Protector" => "cameralensprotector"` because their default `_ => ...ToLowerInvariant()` branch keeps the spaces and would break the back link and the delete redirect.
+- **Step 4.1 (`MEDIUM` risk, `HIGH` confidence):** Implements `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)` atomically: rejects empty/non-positive input and any batch containing a missing or already soft-deleted ID *before* calling `products.DeleteRangeAsync(...)`, so partial deletions cannot occur. It keeps parity with the single delete (`SoftDeleteProductAsync`): no guard for sold products (open decision, Assumption A2).
+- **Step 4.2 (`MEDIUM` risk, `HIGH` confidence):** Adds multi-select checkboxes and a bulk delete POST handler to `Products/Index.cshtml(.cs)`. The new `<form method="post">` is a sibling after `<div class="toolbar">` (never nested in the GET filter form) and carries the active filter/sort values as hidden inputs, so the PRG redirect preserves them.
 
 ## Shared Contracts & Migration Conventions
 
@@ -44,6 +46,15 @@
   - Generated `Model.Name` suffix: `" Camera Lens Protector"` (22 chars; fits `GlassModelNaming.MaxNameLength = 100` safely alongside `Model.Name` `[StringLength(100)]`)
   - SQLite tables: `"CameraLensProtectors"` and `"CameraLensProtectorModelFits"`
 
+## Assumptions & Open Decisions
+
+Labeled so the Actor does not mistake them for settled requirements. None of them blocks Step 1.1.
+
+- **A1 — Shape of the new product type (kept from the original plan):** `CameraLensProtector` follows the `Glass`/`Case` profile pattern: a one-to-one profile with `Notes` (max 500) and a phone-compatibility list (`CameraLensProtectorModelFits`), at least one compatible phone on create and edit, a generated `Model` name per compatible-phone set, and `Count` units per create (each with a `Buy` transaction). No further attributes are added.
+- **A2 — Bulk delete of sold products (OPEN, user decision):** `SoftDeleteProductsAsync` keeps parity with the existing single delete (`SoftDeleteProductAsync(int)` has no guard): it soft-deletes any live product, sold or not. No `Transactions` row is deleted, but `ReportsDataService` reads through the required `Transaction.ProductNavigation` and production code never calls `IgnoreQueryFilters` (only `SampleDataInitializer` does), so a soft-deleted product's transactions most likely drop out of the reports (code reading, not executed). Bulk select makes that one click per batch. If the user wants a guard (refuse, or skip, products that have a `Sell` transaction), that is a follow-up change to Step 4.1; do not add it unprompted.
+- **A3 — Products list model filter:** `IndexModel.GetCategoryName()` maps `"cameralensprotector"` to `"CameraLensProtector"` (Case-style): the Model dropdown lists the generated camera-lens-protector models of the selected manufacturer, and the existing name-based row filter (`Name.StartsWith(manufacturer)` plus `Name.Contains(model)`) matches them.
+- **A4 — Graph refresh cadence:** `AGENTS.md` says to run `graphify update .` after code changes; the repo history refreshes the graph once per stage in a `chore(graph)` commit (`94225f2`). The plan follows that history (see *How to read this plan*). If the user wants a refresh after every step, only the cadence changes.
+
 ---
 
 # Stage 1 — Add CameraLensProtector entity, additive migration, and sample-data wiring
@@ -51,13 +62,13 @@
 ## [ ] Step 1.1 — CameraLensProtector entity, join entity, EF config, additive migration, snapshot, and chain test
 
 - Files:
-  - inspect: `Models/Entities/Case.cs`, `Models/Entities/CaseModelFit.cs`, `Models/Entities/Configuration/CaseConfiguration.cs`, `Models/Entities/Configuration/CaseModelFitConfiguration.cs`, `Models/Entities/Product.cs`, `Models/Entities/Model.cs`, `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/20261121100000_AddHeadphones.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`
+  - inspect: `Models/Entities/Case.cs`, `Models/Entities/CaseModelFit.cs`, `Models/Entities/Configuration/CaseConfiguration.cs`, `Models/Entities/Configuration/CaseModelFitConfiguration.cs`, `Models/Entities/Product.cs`, `Models/Entities/Model.cs`, `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/20260920163656_NormalizeCatalog.cs` (the `Cases` / `CaseModelFits` tables to copy), `Dal/Migrations/20261121100000_AddHeadphones.cs` (file header), `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`
   - create: `Models/Entities/CameraLensProtector.cs`, `Models/Entities/CameraLensProtectorModelFit.cs`, `Models/Entities/Configuration/CameraLensProtectorConfiguration.cs`, `Models/Entities/Configuration/CameraLensProtectorModelFitConfiguration.cs`, `Dal/Migrations/20261130100000_AddCameraLensProtectors.cs`, `Dal/Migrations/20261130100000_AddCameraLensProtectors.Designer.cs`
   - modify: `Models/Entities/Product.cs`, `Models/Entities/Model.cs`, `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`
   - do not touch: `Models/GlobalUsings.cs`, `Dal/GlobalUsings.cs`, `Services/*`, `Web/*`, `Dal/Initialization/*`, `src/MobileShop.Api/*`
-- Symbols: `CameraLensProtector`, `CameraLensProtectorModelFit`, `CameraLensProtectorConfiguration`, `CameraLensProtectorModelFitConfiguration`, `Product.CameraLensProtectorProfile`, `Model.CameraLensProtectorFits`, `AppDbContext.CameraLensProtectors`, `AppDbContext.CameraLensProtectorModelFits`, `AddCameraLensProtectors`, `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Chain_applies_to_an_empty_database`
+- Symbols: `CameraLensProtector`, `CameraLensProtectorModelFit`, `CameraLensProtectorConfiguration`, `CameraLensProtectorModelFitConfiguration`, `Product.CameraLensProtectorProfile`, `Model.CameraLensProtectorFits`, `AppDbContext.CameraLensProtectors`, `AppDbContext.CameraLensProtectorModelFits`, `AddCameraLensProtectors`, `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Chain_applies_to_an_empty_database`, `MigrationChainTests.Update_from_the_last_release_keeps_every_connector`
 - Current -> Desired:
-  - Currently `Product` has profiles through `CaseProfile` and `GlassProfile`, `Model` has `CaseFits` and `GlassFits`, and the migration head is `20261123100000_MoveConnectorsToLookupTable`.
+  - Currently `Product` has profiles through `CaseProfile` and `GlassProfile`, `Model` has `CaseFits` and `GlassFits`, and the newest migration on `main` is `20261123100000_MoveConnectorsToLookupTable` (unreleased; the last release, `v0.2.2`, ends at `20261121100000_AddHeadphones`).
   - Add `CameraLensProtector` (`[Table("CameraLensProtectors")]`) and `CameraLensProtectorModelFit` (`[Table("CameraLensProtectorModelFits")]`), wire EF configurations + DbSets + snapshot, and add purely additive migration `20261130100000_AddCameraLensProtectors`.
 - Change:
   1. Create `Models/Entities/CameraLensProtector.cs` mirroring `Case.cs`:
@@ -72,58 +83,66 @@
   3. Update `Models/Entities/Product.cs` (add `public virtual CameraLensProtector? CameraLensProtectorProfile { get; set; }`) and `Models/Entities/Model.cs` (add `public virtual ICollection<CameraLensProtectorModelFit> CameraLensProtectorFits { get; set; } = [];`).
   4. Create `Models/Entities/Configuration/CameraLensProtectorConfiguration.cs` (`HasOne(c => c.ProductNavigation).WithOne(p => p.CameraLensProtectorProfile).HasForeignKey<CameraLensProtector>(c => c.ProductId).OnDelete(DeleteBehavior.NoAction)`) and `CameraLensProtectorModelFitConfiguration.cs` (unique filtered index on `{ f.CameraLensProtectorId, f.ModelId }` with `.IsUnique().HasFilter("IsDeleted = 0")`, plus `NoAction` FKs to `CameraLensProtectorNavigation.ModelFits` and `ModelNavigation.CameraLensProtectorFits`).
   5. Update `Dal/EfStructures/AppDbContext.cs` adding `DbSet<CameraLensProtector> CameraLensProtectors` and `DbSet<CameraLensProtectorModelFit> CameraLensProtectorModelFits`.
-  6. Update `Dal/Migrations/AppDbContextModelSnapshot.cs` in alphabetical order with `CameraLensProtector` & `CameraLensProtectorModelFit` entity definitions, relationship blocks, and `Model.CameraLensProtectorFits` + `Product.CameraLensProtectorProfile` navigations matching `Case` & `CaseModelFit`.
-  7. Create `Dal/Migrations/20261130100000_AddCameraLensProtectors.cs`:
+  6. Update `Dal/Migrations/AppDbContextModelSnapshot.cs` by copying the existing `Case` / `CaseModelFit` blocks and renaming. EF sorts entity types and navigations alphabetically (`Cable` < `CameraLensProtector` < `Case`), so every new block goes immediately before the matching `Case` block:
+     - Property blocks (the `Case` block ends with `b.ToTable("Cases")`; the `CaseModelFit` block has `b.HasIndex("CaseId", "ModelId").IsUnique().HasFilter("IsDeleted = 0")` and `b.ToTable("CaseModelFits")`): add `CameraLensProtector` (properties `Id`, `IsDeleted`, `Notes` (`HasMaxLength(500)`), `ProductId`, `TimeStamp`; unique `HasIndex("ProductId")`; `ToTable("CameraLensProtectors")`) and `CameraLensProtectorModelFit` (`Id`, `CameraLensProtectorId`, `IsDeleted`, `ModelId`, `TimeStamp`; `HasIndex("ModelId")`; unique filtered `HasIndex("CameraLensProtectorId", "ModelId")`; `ToTable("CameraLensProtectorModelFits")`).
+     - Relationship blocks (the `Case` block uses `.WithOne("CaseProfile")`; the `CaseModelFit` block uses `"CaseNavigation"` / `.WithMany("ModelFits")` and `"ModelNavigation"` / `.WithMany("CaseFits")`): add the same two blocks with `.WithOne("CameraLensProtectorProfile")`, `"CameraLensProtectorNavigation"` / `.WithMany("ModelFits")`, and `.WithMany("CameraLensProtectorFits")`, all `.OnDelete(DeleteBehavior.NoAction)`.
+     - Navigation blocks: add `modelBuilder.Entity("MobileShop.Models.Entities.CameraLensProtector", b => { b.Navigation("ModelFits"); });` before the `Case` navigation block; add `b.Navigation("CameraLensProtectorFits");` as the first entry of the `Model` navigation block (before `CaseFits`); add `b.Navigation("CameraLensProtectorProfile");` to the `Product` navigation block between `CableProfile` and `CaseProfile`.
+  7. Create `Dal/Migrations/20261130100000_AddCameraLensProtectors.cs` (file header as in `20261121100000_AddHeadphones.cs`: `using Microsoft.EntityFrameworkCore.Migrations;`, `#nullable disable`, the `MobileShop.Dal.Migrations` namespace block, `/// <inheritdoc />`) by copying the `Cases` and `CaseModelFits` `CreateTable`, `CreateIndex`, and `DropTable` calls from `20260920163656_NormalizeCatalog.cs` and renaming. Like `NormalizeCatalog` and `AddHeadphones`, leave `onDelete` out: the default is `ReferentialAction.NoAction`.
      - `Up`:
-       - `CreateTable("CameraLensProtectors", ...)` with `Id` (`INTEGER`, `Sqlite:Autoincrement`), `ProductId` (`INTEGER`), `Notes` (`TEXT`, `maxLength: 500`, `nullable: true`), `TimeStamp` (`BLOB`, `rowVersion: true`, `nullable: true`), `IsDeleted` (`INTEGER`), `PK_CameraLensProtectors`, `FK_CameraLensProtectors_Products_ProductId` (`onDelete: ReferentialAction.NoAction`, matching EF Core default / `AddHeadphones`).
-       - `CreateTable("CameraLensProtectorModelFits", ...)` with `Id`, `CameraLensProtectorId`, `ModelId`, `TimeStamp`, `IsDeleted`, `PK_CameraLensProtectorModelFits`, `FK_CameraLensProtectorModelFits_CameraLensProtectors_CameraLensProtectorId` (`ReferentialAction.NoAction`), `FK_CameraLensProtectorModelFits_Models_ModelId` (`ReferentialAction.NoAction`).
+       - `CreateTable("CameraLensProtectors", ...)` with `Id` (`INTEGER`, `Sqlite:Autoincrement`), `ProductId` (`INTEGER`), `Notes` (`TEXT`, `maxLength: 500`, `nullable: true`), `TimeStamp` (`BLOB`, `rowVersion: true`, `nullable: true`), `IsDeleted` (`INTEGER`), `PK_CameraLensProtectors`, and `FK_CameraLensProtectors_Products_ProductId` (to `Products.Id`).
+       - `CreateTable("CameraLensProtectorModelFits", ...)` with `Id`, `CameraLensProtectorId`, `ModelId`, `TimeStamp`, `IsDeleted`, `PK_CameraLensProtectorModelFits`, `FK_CameraLensProtectorModelFits_CameraLensProtectors_CameraLensProtectorId` (to `CameraLensProtectors.Id`), and `FK_CameraLensProtectorModelFits_Models_ModelId` (to `Models.Id`).
        - `CreateIndex("IX_CameraLensProtectors_ProductId", "CameraLensProtectors", "ProductId", unique: true)`.
        - `CreateIndex("IX_CameraLensProtectorModelFits_CameraLensProtectorId_ModelId", "CameraLensProtectorModelFits", new[] { "CameraLensProtectorId", "ModelId" }, unique: true, filter: "IsDeleted = 0")`.
        - `CreateIndex("IX_CameraLensProtectorModelFits_ModelId", "CameraLensProtectorModelFits", "ModelId")`.
      - `Down`: `DropTable("CameraLensProtectorModelFits")` then `DropTable("CameraLensProtectors")`.
   8. Generate `Dal/Migrations/20261130100000_AddCameraLensProtectors.Designer.cs` using the `splice` recipe and verify `IDENTICAL`.
-  9. Update `MigrationChainTests.cs`: append `"20261130100000_AddCameraLensProtectors"` to `Migrations_are_discovered_in_order()` and assert `CameraLensProtectors` and `CameraLensProtectorModelFits` foreign keys (`NO ACTION`) and indexes (`IX_CameraLensProtectors_ProductId`, `IX_CameraLensProtectorModelFits_CameraLensProtectorId_ModelId` with `IsUnique == 1`) in `Chain_applies_to_an_empty_database()`.
+  9. Update the existing `MigrationChainTests.cs` tests that list or inspect the chain:
+     - `Migrations_are_discovered_in_order()`: append `"20261130100000_AddCameraLensProtectors"` to the expected list.
+     - `Chain_applies_to_an_empty_database()`: assert the new tables' foreign keys (`NO ACTION`) and indexes, mirroring its existing `Headphones` block (`pragma_foreign_key_list` into `ForeignKeyRow`, `pragma_index_list` into `IndexRow`): `CameraLensProtectors` references `Products(Id)` and has `IX_CameraLensProtectors_ProductId` with `IsUnique == 1`; `CameraLensProtectorModelFits` references `CameraLensProtectors(Id)` and `Models(Id)` and has `IX_CameraLensProtectorModelFits_ModelId` and `IX_CameraLensProtectorModelFits_CameraLensProtectorId_ModelId` with `IsUnique == 1`.
+  10. Update `MigrationChainTests.Update_from_the_last_release_keeps_every_connector` (it migrates `20261121100000_AddHeadphones` to the head; with a third migration after `AddHeadphones` it fails as written):
+     - Add `"CameraLensProtectors"` and `"CameraLensProtectorModelFits"` to its `excluded` set. Without this, `Assert.Equal(beforeTables.Keys..., afterTables.Keys...)` fails: `CaptureAllTables` lists every non-`sqlite_` table, and the two new tables exist only after `Migrate()`.
+     - After `_context.Database.Migrate()` assert that both new tables exist and are empty: `Assert.Equal("0", ExecuteScalarString("SELECT COUNT(*) FROM CameraLensProtectors;"))`, and the same for `CameraLensProtectorModelFits`.
+     - Replace the applied-migration asserts with `Assert.True(applied.Count >= 3)`, `applied[^3] == "20261122100000_CreateConnectorsTable"`, `applied[^2] == "20261123100000_MoveConnectorsToLookupTable"`, `applied[^1] == "20261130100000_AddCameraLensProtectors"`.
+     - Leave every other `Database.Migrate()` test as is: the guard-failure tests throw inside `MoveConnectorsToLookupTable` before the new migration runs, and the `*_down_*` tests migrate to `CreateConnectorsTable` / `MoveConnectorsToLookupTable` explicitly.
 - Depends on: none
 - Edge cases / error handling:
   - Filtered unique index `IsDeleted = 0` allows removing a fit (`IsDeleted = true`) and later re-adding the same `(CameraLensProtectorId, ModelId)` without unique-constraint failure.
-  - Both FKs use `ReferentialAction.NoAction` to preserve soft-delete history and prevent cascade deletes.
+  - All three foreign keys keep the default `ReferentialAction.NoAction` to preserve soft-delete history and prevent cascade deletes.
   - All existing tables (`Products`, `Models`, `Cases`, `Glasses`, `Transactions`, etc.) are untouched in `Up`.
-- Tests: `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Snapshot_matches_the_current_model`, `MigrationChainTests.Chain_applies_to_an_empty_database`
+  - `Update_from_the_last_release_keeps_every_connector` is the data-preservation proof for the production path (v0.2.2 head `20261121100000_AddHeadphones` through all three unreleased migrations in one `Migrate()`): with the two new tables excluded, every other table must be identical before and after.
+- Tests: `MigrationChainTests.Migrations_are_discovered_in_order`, `MigrationChainTests.Snapshot_matches_the_current_model`, `MigrationChainTests.Chain_applies_to_an_empty_database`, `MigrationChainTests.Update_from_the_last_release_keeps_every_connector`
 - Verify: `splice` diff outputs `IDENTICAL`; CI `dotnet build` & `dotnet test` green (`Action: #<run> — Success`)
-- Done when: CI is green, `Snapshot_matches_the_current_model` passes with zero relational model diffs, and new tables/indexes/FKs are asserted on empty DB migration.
+- Done when: CI is green, `Snapshot_matches_the_current_model` passes with zero relational model diffs, the new tables/indexes/FKs are asserted on an empty-database migration, and `Update_from_the_last_release_keeps_every_connector` passes with the new migration as the head.
 - Risk: HIGH
 - Confidence: HIGH
 
 ---
 
-## [ ] Step 1.2 — Migration data-preservation and `DatabaseMigrator` upgrade verification (`mobileshop update` path)
+## [ ] Step 1.2 — Filtered unique index and `Down` test for the new tables
 
 - Files:
-  - inspect: `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Dal/Initialization/DatabaseMigratorTests.cs`, `Dal/Initialization/DatabaseMigrator.cs`
-  - modify: `Tests/Dal/EfStructures/MigrationChainTests.cs`, `Tests/Dal/Initialization/DatabaseMigratorTests.cs`
-  - do not touch: `Dal/Migrations/*`, `Dal/Initialization/DatabaseMigrator.cs`, `src/MobileShop.Scripts/*`
-- Symbols: `MigrationChainTests`, `DatabaseMigratorTests`, `DatabaseMigrator.Migrate`
+  - inspect: `Tests/Dal/EfStructures/MigrationChainTests.cs` (helpers `ExecuteScalarString` and `HasForeignKeyViolations`; the raw-SQL inserts in `Update_from_the_last_release_keeps_every_connector`)
+  - modify: `Tests/Dal/EfStructures/MigrationChainTests.cs`
+  - do not touch: `Dal/Migrations/*`, `Dal/Initialization/*`, `Tests/Dal/Initialization/DatabaseMigratorTests.cs`, `src/MobileShop.Scripts/*`
+- Symbols: `MigrationChainTests.AddCameraLensProtectors_enforces_the_filtered_unique_index_and_down_drops_both_tables`
 - Current -> Desired:
-  - Currently `MigrationChainTests` tests upgrading from earlier connector migrations and `DatabaseMigratorTests` tests upgrading from `20261001161450_AddPartNumber`.
-  - Add dedicated SQLite upgrade/downgrade tests starting from `20261123100000_MoveConnectorsToLookupTable` (current release head) so upgrading with `mobileshop update` (`--migrate-database`) is verified to keep 100% of existing data and create a verified backup.
+  - Currently nothing exercises the filtered unique index or the `Down` of `20261130100000_AddCameraLensProtectors`; Step 1.1 only asserts that the tables, foreign keys, and indexes exist.
+  - The upgrade proof for `mobileshop update` already exists after Step 1.1: `Update_from_the_last_release_keeps_every_connector` (v0.2.2 head `20261121100000_AddHeadphones` through the three unreleased migrations, every other table unchanged, `PRAGMA integrity_check` and foreign keys clean) and `DatabaseMigratorTests.Legacy_migration_database_is_backed_up_before_upgrade` (verified backup before `Migrate()`, independent of which migration is newest). Do not add a second, narrower copy of either.
 - Change:
-  1. In `MigrationChainTests.cs`, add `AddCameraLensProtectors_up_and_down_preserve_existing_data_and_enforce_filtered_unique_index()`:
-     - Migrate temp SQLite DB to `"20261123100000_MoveConnectorsToLookupTable"`.
-     - Insert representative existing records via raw SQL: active + soft-deleted `Manufacturers`, `Categories`, `Models`, `Products`, `Phones`, `Cases` + `CaseModelFits`, `Glasses` + `GlassModelFits`, `Headphones`, `People`/`Sellers`/`Customers`, and `Transactions`.
-     - Migrate forward to `"20261130100000_AddCameraLensProtectors"`.
-     - Assert every pre-existing row count and column value is unchanged, both new tables exist and are empty, inserting a `CameraLensProtector` + `CameraLensProtectorModelFit` works, soft-deleting a fit (`IsDeleted = 1`) allows re-inserting `(CameraLensProtectorId, ModelId)` while two live (`IsDeleted = 0`) duplicate fits raise `SqliteException`.
-     - Migrate back down to `"20261123100000_MoveConnectorsToLookupTable"`, assert the two new tables are gone, and assert all pre-existing rows remain intact.
-  2. In `DatabaseMigratorTests.cs`, add `Pre_camera_lens_protector_database_is_backed_up_and_upgraded_without_data_loss()`:
-     - Migrate a temp SQLite DB to `"20261123100000_MoveConnectorsToLookupTable"`, seed existing `Manufacturers`/`Categories`/`Models`/`Products`/`Transactions`, invoke `DatabaseMigrator.Migrate(context, databaseFile, NullLogger.Instance)`.
-     - Assert `DatabaseMigrationStatus.Upgraded`, `BackupPath` exists and is readable with `PRAGMA integrity_check == ok` and pre-upgrade migration count (`Count - 1`), `GetPendingMigrations()` is empty, and all seeded `Products`/`Transactions` survived intact in the upgraded database.
+  1. In `MigrationChainTests.cs` add `[Fact] AddCameraLensProtectors_enforces_the_filtered_unique_index_and_down_drops_both_tables()`:
+     - `_context.GetService<IMigrator>().Migrate("20261130100000_AddCameraLensProtectors")`.
+     - Insert with `_context.Database.ExecuteSqlRaw`, using the minimal columns the existing tests use: one `Manufacturers`, `Categories`, `Models`, and `Products` row; one `CameraLensProtectors (Id, ProductId, Notes, IsDeleted)` row; one live `CameraLensProtectorModelFits (Id, CameraLensProtectorId, ModelId, IsDeleted)` row.
+     - A second live fit row for the same `(CameraLensProtectorId, ModelId)` throws (`Assert.ThrowsAny<Exception>`, as the other tests in this file do).
+     - Set the first fit row to `IsDeleted = 1`; inserting the same `(CameraLensProtectorId, ModelId)` live row now succeeds.
+     - `_context.GetService<IMigrator>().Migrate("20261123100000_MoveConnectorsToLookupTable")`; assert that both new tables are absent from `sqlite_master`, that the `Products` and `Models` rows are still there, that `ExecuteScalarString("PRAGMA integrity_check;")` is `"ok"`, and that `HasForeignKeyViolations()` is `false`.
 - Depends on: Step 1.1
 - Edge cases / error handling:
-  - Tests both active (`IsDeleted = 0`) and soft-deleted (`IsDeleted = 1`) rows across `Up` and `Down` transitions.
-  - Verifies SQLite backup integrity matching the exact `MobileShop.Web --migrate-database` call executed by `mobileshop update`.
-- Tests: Two new SQLite migration/migrator tests in `MigrationChainTests` and `DatabaseMigratorTests`.
+  - A soft-deleted fit row (`IsDeleted = 1`) must not block re-adding the same pair; that is the reason for the `IsDeleted = 0` filter.
+  - `Down` drops `CameraLensProtectorModelFits` before `CameraLensProtectors`; the `Products`, `Models`, and `Manufacturers` rows survive.
+- Tests: the one new test above.
 - Verify: CI green (`Action: #<run> — Success`).
-- Done when: Both upgrade/downgrade data-preservation tests pass in CI.
-- Risk: MEDIUM
+- Done when: the new test passes in CI.
+- Risk: LOW
 - Confidence: HIGH
 
 ---
@@ -153,6 +172,7 @@
 - Verify:
   - CI green (`Action: #<run> — Success`).
   - Stage 1 validation: `MigrationChainTests`, `DatabaseMigratorTests`, and `SampleDataSeedTests` all pass; `git diff --name-only 94225f2..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` is empty.
+  - Stage 1 graph refresh per *How to read this plan* (separate `chore(graph)` commit; skipped by chatbot Actors).
 - Done when: `SampleDataLoader`/`SampleDataInitializer`/`sample-data.json` compile and pass Stage 1 validation in CI.
 - Risk: LOW
 - Confidence: HIGH
@@ -168,7 +188,7 @@
   - create: `Models/ViewModels/Web/BindModels/CreateCameraLensProtectorInputModel.cs`
   - modify: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceEditIncludesTests.cs`
   - do not touch: `Models/ViewModels/Web/ProductDetailsViewModel.cs` (already has `CompatibleModels` & `Notes`), `Models/ViewModels/Web/BindModels/EditProductInputModel.cs` (already has `CompatibleModels` & `Notes`), `src/MobileShop.Api/*`, `Services/DataServices/Dal/ReportsDataService.cs`, `Web/*`
-- Symbols: `CreateCameraLensProtectorInputModel`, `IProductsDataService.CreateCameraLensProtectorsAsync`, `ApiProductsDataService.CreateCameraLensProtectorsAsync`, `ProductsDataService.EditIncludes`, `ProductsDataService.GetInventoryRowsAsync`, `ProductsDataService.GetDetailsAsync`, `ProductsDataService.CreateCameraLensProtectorsAsync`, `ProductsDataService.ResolveCompatibleCameraLensProtectorModelsAsync`, `ProductsDataService.UpdateProductAsync`, `ProductsDataService.SynchronizeCameraLensProtectorModelFits`, `ProductsDataService.GetProductType`, `ProductsDataService.CaptureEditableState`, `ProductsDataServiceEditIncludesTests`
+- Symbols: `CreateCameraLensProtectorInputModel`, `IProductsDataService.CreateCameraLensProtectorsAsync`, `ApiProductsDataService.CreateCameraLensProtectorsAsync`, `ProductsDataService.EditIncludes`, `ProductsDataService.GetInventoryRowsAsync`, `ProductsDataService.GetDetailsAsync`, `ProductsDataService.CreateCameraLensProtectorsAsync`, `ProductsDataService.UpdateProductAsync`, `ProductsDataService.SynchronizeCameraLensProtectorModelFits`, `ProductsDataService.GetProductType`, `ProductsDataService.CaptureEditableState`, `ProductsDataServiceEditIncludesTests`
 - Current -> Desired:
   - Currently `ProductsDataService` supports create/list/details/edit for `Case` and `Glass`.
   - Support full create (`CreateCameraLensProtectorsAsync`), list (`GetInventoryRowsAsync`), details (`GetDetailsAsync`), edit-load (`EditIncludes`), and update (`UpdateProductAsync`) for `CameraLensProtector`.
@@ -186,22 +206,23 @@
   3. Update `ProductsDataService`:
      - `EditIncludes`: append `"CameraLensProtectorProfile"`, `"CameraLensProtectorProfile.ModelFits"`, `"CameraLensProtectorProfile.ModelFits.ModelNavigation"`.
      - `GetInventoryRowsAsync`: add `"cameralensprotector"` to `showAll`'s `is not (...)` check and add `if (showAll || normalizedType == "cameralensprotector")` block projecting `ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null)` ordered by `ProductId`.
-     - `GetDetailsAsync`: add `"cameralensprotector"` to the `NormalizeDetailsType` allowlist and add `else if (string.Equals(type, "cameralensprotector", StringComparison.OrdinalIgnoreCase))` calling `products.SelectAsync(product => product.Id == id && product.CameraLensProtectorProfile != null, ...)` returning `ProductDetailsViewModel("Camera Lens Protector", ..., CompatibleModels = product.CameraLensProtectorProfile!.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelNavigation.Name).ToList(), Notes = product.CameraLensProtectorProfile.Notes)`.
-     - Add `CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input)` and `ResolveCompatibleCameraLensProtectorModelsAsync(IReadOnlyCollection<int> requestedIds)` mirroring `CreateCasesAsync` + `CreateGlassesAsync`:
-       - Validate `Count >= 1`, `Price <= MoneyLimits.MaxRials`, `ProfitAmount <= MoneyLimits.MaxRials`, `TryComputeFinishedPrice`, `manufacturers.FindAsync(input.ManufacturerId)`, `ResolveCompatibleCameraLensProtectorModelsAsync` (distinct IDs, at least 1, every model exists and has `CategoryNavigation.Name == PhoneCategoryName`), `ResolvePurchasePartiesAsync(input.SellerId)`, `GetOrCreateCategoryAsync("CameraLensProtector")`.
-       - Compute model name via `GlassModelNaming.Build(compatibleModels.Select(m => m.Name).ToList(), " Camera Lens Protector")` and find or create `Model` under `(input.ManufacturerId, category.Id, modelName)`.
-       - Build `input.Count` `Product` + `CameraLensProtector` (with `Notes = NormalizeNote(input.Notes)`) + `CameraLensProtectorModelFit` + `TransactionDirection.Buy` rows and commit together in one `AddRangeAsync` save.
+     - `GetDetailsAsync`: add `"cameralensprotector"` to the `if (type is not ("phone" or ... or "case")) return null;` check that follows `type = NormalizeDetailsType(type);` (`NormalizeDetailsType` only strips whitespace and `-` and lowercases, so `"Camera Lens Protector"` already becomes `"cameralensprotector"`; leave it alone). Then add `else if (string.Equals(type, "cameralensprotector", StringComparison.OrdinalIgnoreCase))` after the `case` branch, calling `products.SelectAsync(product => product.Id == id && product.CameraLensProtectorProfile != null, ...)` and returning `ProductDetailsViewModel("Camera Lens Protector", ..., CompatibleModels = product.CameraLensProtectorProfile!.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelNavigation.Name).ToList(), Notes = product.CameraLensProtectorProfile.Notes)`; mirror the `case` branch for every other constructor argument.
+     - Add `CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input)` as a copy of `CreateCasesAsync` with `Case` replaced by `CameraLensProtector` (`new CameraLensProtector { ProductNavigation = product, Notes = NormalizeNote(input.Notes) }`, `new CameraLensProtectorModelFit { CameraLensProtectorNavigation = profile, ModelId = ..., ModelNavigation = ... }`, `product.CameraLensProtectorProfile = profile`):
+       - Keep the same validation order and messages: `Count >= 1`, `Price` and `ProfitAmount <= MoneyLimits.MaxRials`, `TryComputeFinishedPrice`, `manufacturers.FindAsync(input.ManufacturerId)`, compatible phones, `ResolvePurchasePartiesAsync(input.SellerId)`, then `GetOrCreateCategoryAsync("CameraLensProtector")` (failure message `"The 'CameraLensProtector' category could not be saved."`).
+       - Resolve the compatible phones with the existing `ResolveCompatibleCaseModelsAsync(input.CompatibleModelIds)` as is: its phone-only rule (`CategoryNavigation.Name == "Phone"`), distinct-ID handling, at-least-one rule, messages, and `CompatibleModelIds` field key are exactly what this input model needs. Do not add a third copy and do not rename it (a rename is an unrelated refactor).
+       - Compute the model name with `GlassModelNaming.Build(compatibleModels.Select(model => model.Name).ToList(), " Camera Lens Protector")` and find or create the `Model` under `(input.ManufacturerId, category.Id, modelName)`.
+       - Build `input.Count` `Product` + profile + fits + `TransactionDirection.Buy` transactions and save them together in one `AddRangeAsync` call (failure message `"The camera lens protector products could not be saved. Check the details and try again."`).
      - Update `UpdateProductAsync`:
-       - Include `"Camera Lens Protector"` in `if (actualType is "Case" or "Glass" or "Camera Lens Protector")` and require `CompatibleModels.Count > 0` for `actualType is "Glass" or "Camera Lens Protector"`.
-       - Add `case "Camera Lens Protector":` updating `product.CameraLensProtectorProfile!.Notes = NormalizeNote(input.Notes);`, calling `SynchronizeCameraLensProtectorModelFits(product.CameraLensProtectorProfile, selectedCompatibleModels)` when `selectedCompatibleModels is not null`, checking non-empty fits, and rebuilding/reassigning the product's `Model` via `GlassModelNaming.Build(..., " Camera Lens Protector")` + `GetOrCreateCategoryAsync("CameraLensProtector")` without mutating any existing shared `Model`.
-     - Add `SynchronizeCameraLensProtectorModelFits(CameraLensProtector profile, IReadOnlyCollection<Model> selectedModels)`.
-     - Update `GetProductType(Product)` (`if (product.CameraLensProtectorProfile is not null) return "Camera Lens Protector";`) and `CaptureEditableState(Product, string)` (`"Camera Lens Protector" => new { product.CameraLensProtectorProfile!.Notes, ModelIds = product.CameraLensProtectorProfile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToArray() }`).
+       - In the compatible-model block (`List<Model>? selectedCompatibleModels = null; if (actualType is "Case" or "Glass")`) add `or "Camera Lens Protector"`, and extend the `actualType == "Glass"` empty-list rejection to `actualType is "Glass" or "Camera Lens Protector"` (message `"Add at least one compatible phone."` and field `nameof(input.CompatibleModels)` unchanged).
+       - In the type `switch` add `case "Camera Lens Protector":` as a copy of `case "Glass":` using `product.CameraLensProtectorProfile!`: set `Notes = NormalizeNote(input.Notes)`; call `SynchronizeCameraLensProtectorModelFits(product.CameraLensProtectorProfile, selectedCompatibleModels)` when `selectedCompatibleModels is not null`; fall back to the profile's live fits when it is null; reject an empty list; build the name with `GlassModelNaming.Build(..., " Camera Lens Protector")`; when it differs from `product.ModelNavigation.Name`, find or create the `Model` under `(product.ModelNavigation.ManufacturerId, category.Id, name)` with `GetOrCreateCategoryAsync("CameraLensProtector")` and reassign `product.ModelId` / `product.ModelNavigation`. Never rename an existing shared `Model`. All `case` arms of this `switch` share one scope, so give the copied locals new names (for example `compatibleProtectorModels`, `protectorModelName`, `protectorCategory`, `protectorModel`); reusing the Glass names does not compile (CS0128).
+     - Add `SynchronizeCameraLensProtectorModelFits(CameraLensProtector profile, IReadOnlyCollection<Model> selectedModels)` as a copy of `SynchronizeGlassModelFits` (new fits are `new CameraLensProtectorModelFit { CameraLensProtectorNavigation = profile, ModelId = model.Id, ModelNavigation = model }`).
+     - Update `GetProductType(Product)` (`if (product.CameraLensProtectorProfile is not null) return "Camera Lens Protector";`) and `CaptureEditableState(Product, string)` (add the arm `"Camera Lens Protector" => new { product.CameraLensProtectorProfile!.Notes, ModelIds = product.CameraLensProtectorProfile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToArray() }` next to the `"Glass"` arm).
 - Depends on: Stage 1 complete
 - Edge cases / error handling:
   - Reject non-phone compatible model IDs (e.g., Cable/Glass/Case models), missing manufacturer/seller, duplicate compatible model IDs on edit (`CompatibleModels`), empty compatible model list, or zero/negative count with field-level `ServiceResult`.
   - Editing compatible phones on one unit of a multi-unit batch moves only that `Product` to the new matching `Model` (find-or-create), leaving sibling products unchanged.
 - Tests:
-  - `ProductsDataServiceTests.cs`: batch create (including `Buy` transactions + category auto-creation when missing), failure paths (count, price overflow, invalid/non-phone compatible model, missing manufacturer/seller), `GetInventoryRowsAsync("cameralensprotector")` & `"all"`, `GetDetailsAsync(..., "cameralensprotector")` & `"Camera Lens Protector"` (excludes soft-deleted fits), `UpdateProductAsync` (fit add/remove/re-add, notes, model rename isolation, and unchanged returns `Changed == false`).
+  - `ProductsDataServiceTests.cs` (mirror the existing `CreateGlassesAsync_*` tests, `GetInventoryRowsAsync_includes_glass_products_and_supports_glass_filter`, and `UpdateProductAsync_case_uses_phone_model_ids_and_rejects_ineligible_models`): batch create (including `Buy` transactions + category auto-creation when missing), failure paths (count, price overflow, invalid/non-phone compatible model, missing manufacturer/seller), `GetInventoryRowsAsync("cameralensprotector")` & `"all"`, `GetDetailsAsync(..., "cameralensprotector")` & `"Camera Lens Protector"` (excludes soft-deleted fits), `UpdateProductAsync` (fit add/remove/re-add, notes, model rename isolation, and unchanged returns `Changed == false`).
   - `ProductsDataServiceEditIncludesTests.cs`: add `GetProductForEditAsync_loads_camera_lens_protector_compatible_model_navigation()`.
 - Verify: CI green (`Action: #<run> — Success`).
 - Done when: All `ProductsDataService` create/read/edit paths and tests pass in CI.
@@ -237,6 +258,7 @@
 - Verify:
   - CI green (`Action: #<run> — Success`).
   - Stage 2 validation: All Models, Dal, and Services tests pass; `ApiProductsDataService` has only the single stub addition.
+  - Stage 2 graph refresh per *How to read this plan* (separate `chore(graph)` commit; skipped by chatbot Actors).
 - Done when: Spec grouping, sell selection, invoice factor generation, and Stage 2 tests pass in CI.
 - Risk: LOW
 - Confidence: HIGH
@@ -257,16 +279,15 @@
   - Currently users can create Cases and Glasses via dedicated Razor Pages with the compatible-phones modal + chip list, and filter Products by type tabs.
   - Provide the same polished create workflow, navigation link, and Products list tab/filter support for Camera Lens Protectors.
 - Change:
-  1. Create `Web/Pages/Products/CreateCameraLensProtector.cshtml.cs` (`CreateCameraLensProtectorModel(IProductsDataService dataService)`):
+  1. Create `Web/Pages/Products/CreateCameraLensProtector.cshtml.cs` as a copy of `CreateCase.cshtml.cs` (`CreateCaseModel` becomes `CreateCameraLensProtectorModel(IProductsDataService dataService)`, `CreateCaseInputModel` becomes `CreateCameraLensProtectorInputModel`, `CreateCasesAsync` becomes `CreateCameraLensProtectorsAsync`):
      - `[BindProperty] public CreateCameraLensProtectorInputModel Input { get; set; } = new();`
      - `Message`, `[TempData] SuccessMessage`, `Manufacturers`, `SelectedFits`, `FitTemplate`
-     - `OnGetAsync`, `OnGetModelsAsync(int manufacturerId)` (filters `"Phone"`), `OnPostCreateManufacturerAsync`, `OnPostCreateModelAsync`
+     - `OnGetAsync`, `OnGetModelsAsync(int manufacturerId)` (lists `"Phone"` models), `OnPostCreateManufacturerAsync`, `OnPostCreateModelAsync`
      - `OnPostAsync`: validates `ModelState`, calls `dataService.CreateCameraLensProtectorsAsync(Input)`, surfaces field/general errors while repopulating `Manufacturers` and `SelectedFits`, sets `SuccessMessage = Input.Count == 1 ? "Camera lens protector created successfully." : $"Created {Input.Count} camera lens protector(s) successfully."`, redirects to self.
-  2. Create `Web/Pages/Products/CreateCameraLensProtector.cshtml`:
-     - Reuses `#productCreateForm`, `_ProductSellerPicker`, compatible-phones modal chip list (`#glassFitList`, `_GlassFitListItem`, `#glassFitTemplate`, `#glassFitEmpty`, `#glassFitValidation`, `#glassFitLive`, `#addCompatiblePhoneModal`), manufacturer selector `#cameraLensProtectorManufacturerSelect` + modal `#addCameraLensProtectorManufacturerModal` + `#saveCameraLensProtectorManufacturerBtn`, pricing section (`create-product-pricing.js`), `Notes` textarea, `Count` input, action bar (`Save camera lens protector`), `_ProductCreateSuccess`, `Model.Message` alert, and `@section Scripts` loading `_ValidationScriptsPartial`, `create-product-pricing.js`, and `create-glass-fits.js` (with `asp-append-version="true"`).
-  3. In `Web/wwwroot/js/create-glass-fits.js` (lines 20-21): extend `productManufacturer` and `saveProductManufacturerButton` fallbacks to also match `cameraLensProtectorManufacturerSelect` and `saveCameraLensProtectorManufacturerBtn`.
+  2. Create `Web/Pages/Products/CreateCameraLensProtector.cshtml` as a copy of `CreateCase.cshtml` (`@model` becomes `MobileShop.Web.Pages.Products.CreateCameraLensProtectorModel`; every user-visible `case` string is reworded for camera lens protectors: page title and heading, the `Case manufacturer` label and its placeholder option, the add-manufacturer button label and modal title, the `Case details` section title, and the `Save case` button) with these id renames: `#caseManufacturerSelect` to `#cameraLensProtectorManufacturerSelect`, `#addCaseManufacturerModal` (and its `-title`) to `#addCameraLensProtectorManufacturerModal`, `#newCaseManufacturerName` to `#newCameraLensProtectorManufacturerName`, `#saveCaseManufacturerBtn` to `#saveCameraLensProtectorManufacturerBtn`. Keep every other id and the `@section Scripts` block exactly as in `CreateCase.cshtml`: `create-glass-fits.js` looks up `#productCreateForm`, `#glassFitList`, `#glassFitTemplate`, `#glassFitEmpty`, `#glassFitValidation`, `#glassFitLive`, `#openCompatiblePhoneModal`, `#addCompatiblePhoneModal`, and the other compatible-phone modal ids by name.
+  3. In `Web/wwwroot/js/create-glass-fits.js` (lines 20-21): extend the `||` chains of `productManufacturer` and `saveProductManufacturerButton` with `|| document.getElementById('cameraLensProtectorManufacturerSelect')` and `|| document.getElementById('saveCameraLensProtectorManufacturerBtn')`. The script finds the manufacturer modal's input with `modal.querySelector('input')`, so the input id is free.
   4. In `Web/Pages/Products/Index.cshtml`: add `("cameralensprotector", "Camera Lens Protectors", "/Products/CreateCameraLensProtector", "Create camera lens protector")` to `tabs`.
-  5. In `Web/Pages/Products/Index.cshtml.cs`: add `"cameralensprotector" => "CameraLensProtector",` to `GetCategoryName()`.
+  5. In `Web/Pages/Products/Index.cshtml.cs`: add `"cameralensprotector" => "CameraLensProtector",` to `GetCategoryName()` (Case-style on purpose, Assumption A3).
   6. In `Web/ViewComponents/NavigationMenuViewComponent.cs`: add `Link("Add camera lens protector", "Register a new camera lens protector.", "/Products/CreateCameraLensProtector", "nav-subicon-plus")` to the `"products"` sub-items.
 - Depends on: Step 2.1
 - Edge cases / error handling:
@@ -274,7 +295,7 @@
   - Inline manufacturer creation from `#addCameraLensProtectorManufacturerModal` appends to both `#cameraLensProtectorManufacturerSelect` and `#compatiblePhoneManufacturer` without reloading the page.
   - Selecting a manufacturer on the `Camera Lens Protectors` tab in `Products/Index` queries `GetModelsAsync(id, "CameraLensProtector")` so the `ModelId` filter shows Camera Lens Protector models.
 - Tests:
-  - `CreateAccessoryModelTests.cs`: add `CameraLensProtector_Create_Works()`, `CameraLensProtector_InvalidModelState_RepopulatesDropdownsAndFits()`, and `CameraLensProtector_GetModels_ReturnsPhoneModelsOnly()`.
+  - `CreateAccessoryModelTests.cs` (mirror `Case_Create_Works`, `Headphone_InvalidModelState_RepopulatesDropdowns`, and `CreateGlassModelTests.OnPostAsync_redisplay_labels_each_selected_phone_with_its_manufacturer_in_added_order`): add `CameraLensProtector_Create_Works()`, `CameraLensProtector_InvalidModelState_RepopulatesDropdownsAndFits()`, and `CameraLensProtector_GetModels_ReturnsPhoneModelsOnly()`.
 - Verify: CI green (`Action: #<run> — Success`).
 - Done when: Create page, JS wiring, nav item, Index tab/filter, and PageModel tests pass in CI.
 - Risk: LOW
@@ -285,10 +306,11 @@
 ## [ ] Step 3.2 — Details, Edit UI, documentation (`docs/erd.mermaid`, `README.md`), and Stage 3 validation
 
 - Files:
-  - inspect: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Web/Pages/Products/IndexModelTests.cs`
-  - modify: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Web/Pages/Products/IndexModelTests.cs`
+  - inspect: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Web/Pages/Products/IndexModelTests.cs` (the Moq pattern for a mocked `IProductsDataService`)
+  - create: `Tests/Web/Pages/Products/DetailsModelTests.cs`
+  - modify: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`
   - do not touch: `src/MobileShop.Api/*`, `Dal/Migrations/*`
-- Symbols: `Details.cshtml` `indexType`, `DetailsModel.OnPostDeleteAsync`, `EditModel.PopulateDropdownsAsync`, `EditModel.MapToEditModel`, `EditModel.GetProductType`, `EditModel.GetProfileNotes`, `_ProductEditForm.cshtml`, `Edit.cshtml` `@section Scripts`, `docs/erd.mermaid`, `README.md`
+- Symbols: `Details.cshtml` `indexType`, `DetailsModel.OnPostDeleteAsync`, `EditModel.PopulateDropdownsAsync`, `EditModel.MapToEditModel`, `EditModel.GetProductType`, `EditModel.GetProfileNotes`, `_ProductEditForm.cshtml`, `Edit.cshtml` `@section Scripts`, `docs/erd.mermaid`, `README.md`, `DetailsModelTests`
 - Current -> Desired:
   - Currently `Details` and `Edit` render compatible models and notes for `Glass`/`Case`, and `Details.cshtml(.cs)` map multi-word product types to their lowercase tab keys.
   - Render full Details + Edit (using the `Glass` modal chip-list UI + notes) for `"Camera Lens Protector"`, fix multi-word `indexType` redirects, and update `docs/erd.mermaid` and `README.md`.
@@ -313,10 +335,11 @@
   - Validation failure on `Edit` repopulates `SelectedGlassFits` so previously picked compatible phones remain visible.
 - Tests:
   - `EditModelTests.cs`: add Camera Lens Protector edit-get (`SelectedGlassFits`, `Notes`, `CompatibleModels`), edit-post success (updates fits, notes, model name), and invalid edit-post (empty `CompatibleModels` repopulates `SelectedGlassFits`).
-  - `IndexModelTests.cs` (or a new `DetailsModelTests` block alongside existing tests): assert `DetailsModel.OnPostDeleteAsync(..., "Camera Lens Protector")` redirects to `/Products/Index` with `type = "cameralensprotector"`.
+  - `DetailsModelTests.cs` (new; no `DetailsModel` test exists today): with a mocked `IProductsDataService` whose `SoftDeleteProductAsync` succeeds, `OnPostDeleteAsync(id, "Camera Lens Protector")` redirects to `/Products/Index` with `type = "cameralensprotector"`.
 - Verify:
   - CI green (`Action: #<run> — Success`).
   - Stage 3 validation: Create, Index tab, Details, Edit, Sell/Factor, and docs all match cleanly.
+  - Stage 3 graph refresh per *How to read this plan* (separate `chore(graph)` commit; skipped by chatbot Actors).
 - Done when: Details, Edit, docs, and Stage 3 tests pass in CI.
 - Risk: MEDIUM
 - Confidence: HIGH
@@ -334,7 +357,7 @@
 - Symbols: `IProductsDataService.SoftDeleteProductsAsync`, `ProductsDataService.SoftDeleteProductsAsync`, `ApiProductsDataService.SoftDeleteProductsAsync`, `IBaseRepo<Product>.CountAsync`, `IBaseRepo<Product>.DeleteRangeAsync`
 - Current -> Desired:
   - Currently `IProductsDataService` only exposes `SoftDeleteProductAsync(int productId)` for single-item deletion from `Details`.
-  - Add atomic batch soft-delete `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)` that preserves all historical transactions/reports and guarantees zero partial deletions on bad input.
+  - Add atomic batch soft-delete `SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)` that deletes no `Transactions` rows, keeps parity with the single delete (no sold-product guard; Assumption A2), and guarantees zero partial deletions on bad input.
 - Change:
   1. In `IProductsDataService.cs`: add `Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds);`.
   2. In `ApiProductsDataService.cs`: add `public Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds) => throw new NotImplementedException();`.
@@ -351,7 +374,7 @@
 - Edge cases / error handling:
   - Duplicate IDs in `productIds` deduplicate cleanly and succeed as long as all distinct IDs are valid and live.
   - If any ID in the batch is missing or already soft-deleted (`IsDeleted = true`), `liveCount != distinctIds.Count` aborts before `DeleteRangeAsync` runs — zero partial deletes.
-  - Soft-delete sets `Product.IsDeleted = true` only, leaving `Transactions` intact for historical reports and freeing filtered unique `Barcode` values (`IsDeleted = 0`).
+  - Soft-delete sets `Product.IsDeleted = true` only: no `Transactions` row changes, and filtered unique `Barcode` values (`IsDeleted = 0`) are freed. Reports read through the soft-delete-filtered `Product`, so a deleted product's transactions most likely leave the reports, exactly as with today's single delete (Assumption A2).
 - Tests:
   - `ProductsDataServiceTests.cs`:
     - `SoftDeleteProductsAsync_soft_deletes_multiple_products_and_preserves_transactions()` (tests mixed product types including Camera Lens Protector, verifies hidden from `GetInventoryRowsAsync` & `GetDetailsAsync`, `IgnoreQueryFilters()` `IsDeleted == true`, and `Transactions` still present).
@@ -386,8 +409,8 @@
        - On success: set `SuccessMessage = distinctIds.Count == 1 ? "1 product removed." : $"{distinctIds.Count} products removed.";` and `return RedirectToPage(routeValues);`.
   2. Update `Web/Pages/Products/Index.cshtml`:
      - Below `.page-head`, render `<partial name="_ProductCreateSuccess" model="Model.SuccessMessage" />` and `@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div> }`.
-     - Keep `<div class="filter-bar"><form method="get">...</form></div>` untouched (no nested forms!).
-     - When `Model.Products.Count > 0`, wrap the bulk action bar and `.table-responsive` table inside `<form method="post" asp-page-handler="DeleteSelected" id="bulkDeleteProductsForm">` with `@Html.AntiForgeryToken()` and hidden inputs for active filter/sort values (`type`, `partNumberId`, `availability` using `Model.AvailabilityRoute`, `manufacturerId`, `modelId`, `sortBy`, `sortDirection`).
+     - Keep `<div class="toolbar"><form method="get">...</form></div>` untouched (no nested forms).
+     - When `Model.Products.Count > 0`, wrap the bulk action bar and the `.table-responsive` table inside `<form method="post" asp-page-handler="DeleteSelected" id="bulkDeleteProductsForm">` (the Form Tag Helper emits the antiforgery token for it; add no explicit `@Html.AntiForgeryToken()`) with hidden inputs for the active filter/sort values (`type`, `partNumberId`, `availability` using `Model.AvailabilityRoute`, `manufacturerId`, `modelId`, `sortBy`, `sortDirection`). The hidden inputs, not the form `action`, carry the filters.
      - Render `.bulk-actions-bar` above `.table-responsive` with `<span id="selectedProductsCount" class="text-muted">0 selected</span>` and `<button type="submit" id="bulkDeleteProductsBtn" class="btn btn-outline-danger btn-sm" disabled>Remove selected</button>`.
      - Prepend `<th scope="col" class="table-select-col"><input type="checkbox" id="selectAllProducts" class="form-check-input" aria-label="Select all visible products" /></th>` to `<thead><tr>` and `<td class="table-select-col"><input type="checkbox" class="form-check-input js-product-select" name="SelectedProductIds" value="@p.ProductId" aria-label="Select @p.Name (@p.Identifier)" /></td>` to each `<tbody><tr>`.
      - Add `@section Scripts { <script src="~/js/products-bulk-select.js" asp-append-version="true"></script> }`.
@@ -396,9 +419,10 @@
   4. Update `Web/wwwroot/css/surfaces.css`: add compact `.bulk-actions-bar` (flex layout, gap, margin-bottom) and `.table-select-col` (fixed narrow column width, centered alignment).
 - Depends on: Step 4.1
 - Edge cases / error handling:
-  - Keeping `#bulkDeleteProductsForm` as a sibling *after* `<div class="filter-bar"><form method="get">...</form></div>` guarantees valid HTML and ensures filter dropdown auto-submits (`onchange="this.form.submit()"`) never trigger POST deletion.
+  - Keeping `#bulkDeleteProductsForm` as a sibling *after* `<div class="toolbar"><form method="get">...</form></div>` guarantees valid HTML and ensures filter dropdown auto-submits (`onchange="this.form.submit()"`) never trigger POST deletion.
   - With JS disabled, individual row checkboxes still post `SelectedProductIds` cleanly, and server-side validation handles zero selections with an error banner.
   - All existing `IndexModelTests` `OnGetAsync` tests keep passing without breaking constructor signature (`IndexModel(IProductsDataService dataService)` unchanged).
+  - Side effect (intended): `DetailsModel.OnPostDeleteAsync` already stores `[TempData] SuccessMessage = "Product removed."` and redirects to `/Products/Index`, where nothing reads it today; the new `IndexModel.SuccessMessage` will show it after single deletes too. Mention this in `act.md`.
 - Tests:
   - `IndexModelTests.cs`:
     - `OnPostDeleteSelectedAsync_CallsServiceSetsSuccessMessageAndPreservesFilters()`
@@ -411,7 +435,7 @@
     - `git diff --name-only --diff-filter=A 94225f2..HEAD -- src/MobileShop.Dal/Migrations` contains only `20261130100000_AddCameraLensProtectors.cs` and `20261130100000_AddCameraLensProtectors.Designer.cs`.
     - `git diff --name-only 94225f2..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` is empty.
     - `MigrationChainTests`, `DatabaseMigratorTests`, `SampleDataSeedTests`, `ProductsDataServiceTests`, `ProductsDataServiceEditIncludesTests`, `ProductSpecExtensionsTests`, `TransactionsDataServiceTests`, `CreateAccessoryModelTests`, `EditModelTests`, and `IndexModelTests` all pass in CI.
-    - `graphify update .` executed after code changes; updated `graphify-out/graph.json` committed by name if changed.
+    - Stage 4 graph refresh per *How to read this plan* (separate `chore(graph)` commit; skipped by chatbot Actors).
 - Done when: All 4 stages are implemented, all checks in Global Definition of Done pass in CI, and no unresolved defects remain.
 - Risk: MEDIUM
 - Confidence: HIGH
@@ -420,7 +444,8 @@
 
 ## Global Definition of Done
 
-- `CameraLensProtector` & `CameraLensProtectorModelFit` entities, EF configurations, `AppDbContext`, snapshot, Designer (`IDENTICAL` to snapshot), additive migration `20261130100000_AddCameraLensProtectors`, and sample-data wiring exist and preserve all pre-existing data across `mobileshop update` (`DatabaseMigrator.Migrate(...)` + `MigrationChainTests`).
+- `CameraLensProtector` & `CameraLensProtectorModelFit` entities, EF configurations, `AppDbContext`, snapshot, Designer (`IDENTICAL` to snapshot), additive migration `20261130100000_AddCameraLensProtectors`, and sample-data wiring exist. A database at the last release (`20261121100000_AddHeadphones`) upgrades through all three unreleased migrations with every other table unchanged (`MigrationChainTests.Update_from_the_last_release_keeps_every_connector`), and `DatabaseMigrator.Migrate(...)` takes its verified backup first (`DatabaseMigratorTests.Legacy_migration_database_is_backed_up_before_upgrade`).
 - `ProductsDataService`, `TransactionsDataService`, `ProductSpecExtensions`, `InvoiceProfileExtensions`, and `ApiProductsDataService` (stub only) support `CameraLensProtector` end-to-end and batch `SoftDeleteProductsAsync` atomically.
 - Web UI supports creating, listing, filtering, inspecting (`Details`), editing (`Edit`), selling, invoicing, and bulk soft-deleting (`Products/Index`) products, with `docs/erd.mermaid` and `README.md` updated.
-- No unrelated refactors (`ProductCreateRegistry`, `_ProductCreate*Form`, `product-create-modal.js`, `src/MobileShop.Api`, `GlobalUsings.cs` violations); CI green (`Action: #<run_number> — Success`); `graphify update .` refreshed.
+- No unrelated refactors (`ProductCreateRegistry`, `_ProductCreate*Form`, `product-create-modal.js`, `src/MobileShop.Api`, `GlobalUsings.cs` violations); CI green (`Action: #<run_number> — Success`); the knowledge graph refreshed once per stage (Assumption A4).
+- Open decision A2 (bulk delete of sold products) is reported to the user in the final summary.
