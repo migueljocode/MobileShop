@@ -142,7 +142,7 @@ public class EditModel(
             Corporations = await dataService.GetGuaranteeCorporationsAsync();
         }
 
-        if (type is "Case" or "Glass")
+        if (type is "Case" or "Glass" or "Camera Lens Protector")
         {
             Manufacturers = await dataService.GetManufacturersAsync();
             var modelOptions = new List<DropdownOptionViewModel>();
@@ -155,7 +155,7 @@ public class EditModel(
                     glassFitLabels[model.Id] = $"{manufacturer.Name} {model.Name}";
             }
             CompatibleModelOptions = modelOptions.OrderBy(option => option.Name).ToList().AsReadOnly();
-            if (type == "Glass")
+            if (type is "Glass" or "Camera Lens Protector")
             {
                 SelectedGlassFits = Product.CompatibleModels
                     .Distinct()
@@ -239,7 +239,8 @@ public class EditModel(
             HeadphoneHasMicrophone = product.HeadphoneProfile?.HasMicrophone,
             // Case/Glass-specific
             CompatibleModels = product.CaseProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList() ??
-                               product.GlassProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList() ?? [],
+                               product.GlassProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList() ??
+                               product.CameraLensProtectorProfile?.ModelFits?.Where(f => !f.IsDeleted).Select(f => f.ModelId).ToList() ?? [],
             TestPeriodDays = product.SecondHandProfile?.TestPeriodDays,
             UsedDurationDays = product.SecondHandProfile?.UsedDurationDays,
             SecondHandNotes = product.SecondHandProfile?.Notes
@@ -260,6 +261,7 @@ public class EditModel(
         if (product.HeadphoneProfile != null) return "Headphone";
         if (product.CaseProfile != null) return "Case";
         if (product.GlassProfile != null) return "Glass";
+        if (product.CameraLensProtectorProfile != null) return "Camera Lens Protector";
         return "Unknown";
     }
 
@@ -279,6 +281,7 @@ public class EditModel(
             "Headphone" => product.HeadphoneProfile?.Notes,
             "Case" => product.CaseProfile?.Notes,
             "Glass" => product.GlassProfile?.Notes,
+            "Camera Lens Protector" => product.CameraLensProtectorProfile?.Notes,
             _ => null
         };
     }

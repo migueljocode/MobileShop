@@ -29,6 +29,7 @@ erDiagram
     PRODUCT ||--o| PORTABLE_STORAGE : "profile"
     PRODUCT ||--o| CASE : "profile"
     PRODUCT ||--o| GLASS : "profile"
+    PRODUCT ||--o| CAMERA_LENS_PROTECTOR : "profile"
 
     STORAGE_CAPACITY ||--o{ DEVICE_SPEC : "capacity"
     STORAGE_CAPACITY ||--o{ PORTABLE_STORAGE : "capacity"
@@ -45,6 +46,8 @@ erDiagram
     MODEL ||--o{ CASE_MODEL_FIT : "case compatibility"
     GLASS ||--o{ GLASS_MODEL_FIT : "compatible models"
     MODEL ||--o{ GLASS_MODEL_FIT : "glass compatibility"
+    CAMERA_LENS_PROTECTOR ||--o{ CAMERA_LENS_PROTECTOR_MODEL_FIT : "compatible models"
+    MODEL ||--o{ CAMERA_LENS_PROTECTOR_MODEL_FIT : "camera lens protector compatibility"
 
     PERSON {
         int Id PK
@@ -270,6 +273,16 @@ erDiagram
     GLASS_MODEL_FIT {
         int Id PK
         int GlassId FK
+        int ModelId FK
+    }
+    CAMERA_LENS_PROTECTOR {
+        int Id PK
+        int ProductId FK
+        string Notes
+    }
+    CAMERA_LENS_PROTECTOR_MODEL_FIT {
+        int Id PK
+        int CameraLensProtectorId FK
         int ModelId FK
     }
     SHOP_PROFILE {

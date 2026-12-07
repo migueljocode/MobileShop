@@ -467,9 +467,9 @@
         <div class="col-md-12"><label asp-for="Product.Notes" class="form-label">Notes</label><textarea asp-for="Product.Notes" class="form-control" rows="3"></textarea></div>
     </div></div>
 }
-@if (Model.Product.Type == "Glass")
+@if (Model.Product.Type is "Glass" or "Camera Lens Protector")
 {
-    <div class="form-section col-12"><h2 class="form-section__title">Glass details</h2><div class="row g-3">
+    <div class="form-section col-12"><h2 class="form-section__title">@(Model.Product.Type == "Glass" ? "Glass details" : "Camera Lens Protector details")</h2><div class="row g-3">
         <div class="col-md-12">
             <div class="glass-fit-header">
                 <span id="glassFitLabel" class="form-label mb-0">Compatible phones</span>

@@ -8,6 +8,7 @@
         "Smart Watch" => "smartwatch",
         "Power Bank" => "powerbank",
         "Portable Storage" => "portablestorage",
+        "Camera Lens Protector" => "cameralensprotector",
         _ => Model.Product?.Type?.ToLowerInvariant() ?? "all"
     };
 }
@@ -133,7 +134,7 @@
                 <dt class="col-sm-4 text-muted">Notes</dt>
                 <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Product.Notes) ? "N/A" : Model.Product.Notes)</dd>
             }
-            @if (Model.Product.Type is "Case" or "Glass")
+            @if (Model.Product.Type is "Case" or "Glass" or "Camera Lens Protector")
             {
                 <dt class="col-sm-4 text-muted">Compatible models</dt>
                 <dd class="col-sm-8">
@@ -151,7 +152,7 @@
                         </ul>
                     }
                 </dd>
-                @if (Model.Product.Type == "Glass")
+                @if (Model.Product.Type is "Glass" or "Camera Lens Protector")
                 {
                     <dt class="col-sm-4 text-muted">Notes</dt>
                     <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Product.Notes) ? "N/A" : Model.Product.Notes)</dd>

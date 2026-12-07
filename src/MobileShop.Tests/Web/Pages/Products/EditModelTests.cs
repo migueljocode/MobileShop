@@ -627,4 +627,173 @@ public class EditModelTests : RepoTestBase
         Assert.Equal("Shop Warranty", updated.GuaranteeProfile!.Corporation);
         Assert.Equal(new DateTime(2028, 3, 15), updated.GuaranteeProfile.ExpirationDate);
     }
+
+    [Fact]
+    public async Task CameraLensProtector_edit_get_maps_fits_and_notes()
+    {
+        var phoneCategory = new Category { Name = "Phone" };
+        var protectorCategory = new Category { Name = "CameraLensProtector" };
+        var manufacturer = new Manufacturer { Name = $"Lens Maker {Guid.NewGuid():N}" };
+        Context.Categories.AddRange(phoneCategory, protectorCategory);
+        Context.Manufacturers.Add(manufacturer);
+        await Context.SaveChangesAsync();
+
+        var phoneModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16" };
+        var protectorModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = protectorCategory.Id, Name = "iPhone 16 Camera Lens Protector" };
+        Context.Models.AddRange(phoneModel, protectorModel);
+        await Context.SaveChangesAsync();
+
+        var product = new Product
+        {
+            ModelId = protectorModel.Id,
+            Barcode = Guid.NewGuid().ToString("N")[..12],
+            Price = 500_000,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "Sapphire lens",
+                ModelFits = [new CameraLensProtectorModelFit { ModelId = phoneModel.Id, ModelNavigation = phoneModel }]
+            }
+        };
+        Context.Products.Add(product);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        var page = new EditModel(_service);
+        var result = await page.OnGetAsync(product.Id, "Camera Lens Protector");
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("Camera Lens Protector", page.Product.Type);
+        Assert.Equal("Sapphire lens", page.Product.Notes);
+        Assert.Equal([phoneModel.Id], page.Product.CompatibleModels);
+        Assert.Contains(page.SelectedGlassFits, fit => fit.Id == phoneModel.Id);
+    }
+
+    [Fact]
+    public async Task CameraLensProtector_edit_post_persists_fits_notes_and_model_name()
+    {
+        var phoneCategory = new Category { Name = "Phone" };
+        var protectorCategory = new Category { Name = "CameraLensProtector" };
+        var manufacturer = new Manufacturer { Name = $"Lens Maker {Guid.NewGuid():N}" };
+        Context.Categories.AddRange(phoneCategory, protectorCategory);
+        Context.Manufacturers.Add(manufacturer);
+        await Context.SaveChangesAsync();
+
+        var firstPhone = new Model { ManufacturerId = manufacturer.Id, CategoryId = phoneCategory.Id, Name = "iPhone 15" };
+        var secondPhone = new Model { ManufacturerId = manufacturer.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16" };
+        var protectorModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = protectorCategory.Id, Name = "iPhone 15 Camera Lens Protector" };
+        Context.Models.AddRange(firstPhone, secondPhone, protectorModel);
+        await Context.SaveChangesAsync();
+
+        var product = new Product
+        {
+            ModelId = protectorModel.Id,
+            Barcode = Guid.NewGuid().ToString("N")[..12],
+            Price = 500_000,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "Old note",
+                ModelFits = [new CameraLensProtectorModelFit { ModelId = firstPhone.Id, ModelNavigation = firstPhone }]
+            }
+        };
+        Context.Products.Add(product);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        var page = new EditModel(_service)
+        {
+            TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>()),
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Camera Lens Protector",
+                Identifier = product.Barcode,
+                Price = product.Price,
+                Notes = "New sapphire note",
+                CompatibleModels = [secondPhone.Id]
+            }
+        };
+
+        var result = Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
+        Assert.Equal("/Products/Details", result.PageName);
+        Assert.Equal("Camera Lens Protector", result.RouteValues?["type"]);
+
+        var updated = await Context.Products.AsNoTracking()
+            .Include(p => p.ModelNavigation)
+            .Include(p => p.CameraLensProtectorProfile!).ThenInclude(c => c.ModelFits)
+            .SingleAsync(p => p.Id == product.Id);
+
+        Assert.Equal("New sapphire note", updated.CameraLensProtectorProfile!.Notes);
+        Assert.Equal("iPhone 16 Camera Lens Protector", updated.ModelNavigation.Name);
+        var fit = Assert.Single(updated.CameraLensProtectorProfile.ModelFits);
+        Assert.Equal(secondPhone.Id, fit.ModelId);
+    }
+
+    [Fact]
+    public async Task CameraLensProtector_invalid_edit_post_rejects_empty_fits_and_repopulates_selected_fits()
+    {
+        var phoneCategory = new Category { Name = "Phone" };
+        var protectorCategory = new Category { Name = "CameraLensProtector" };
+        var manufacturer = new Manufacturer { Name = $"Lens Maker {Guid.NewGuid():N}" };
+        Context.Categories.AddRange(phoneCategory, protectorCategory);
+        Context.Manufacturers.Add(manufacturer);
+        await Context.SaveChangesAsync();
+
+        var phoneModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16" };
+        var protectorModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = protectorCategory.Id, Name = "iPhone 16 Camera Lens Protector" };
+        Context.Models.AddRange(phoneModel, protectorModel);
+        await Context.SaveChangesAsync();
+
+        var product = new Product
+        {
+            ModelId = protectorModel.Id,
+            Barcode = Guid.NewGuid().ToString("N")[..12],
+            Price = 500_000,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "Original note",
+                ModelFits = [new CameraLensProtectorModelFit { ModelId = phoneModel.Id, ModelNavigation = phoneModel }]
+            }
+        };
+        Context.Products.Add(product);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        var emptyFitsPage = new EditModel(_service)
+        {
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Camera Lens Protector",
+                Identifier = product.Barcode,
+                Price = product.Price,
+                Notes = "Should not save",
+                CompatibleModels = []
+            }
+        };
+
+        Assert.IsType<PageResult>(await emptyFitsPage.OnPostAsync());
+        Assert.True(emptyFitsPage.ModelState.ContainsKey(nameof(EditProductInputModel.CompatibleModels)));
+
+        var stillStored = await Context.CameraLensProtectors.AsNoTracking()
+            .Include(c => c.ModelFits)
+            .SingleAsync(c => c.ProductId == product.Id);
+        Assert.Equal("Original note", stillStored.Notes);
+        Assert.Single(stillStored.ModelFits);
+
+        var invalidOtherFieldPage = new EditModel(_service)
+        {
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Camera Lens Protector",
+                Identifier = string.Empty,
+                Price = product.Price,
+                CompatibleModels = [phoneModel.Id]
+            }
+        };
+        invalidOtherFieldPage.ModelState.AddModelError("Product.Identifier", "Required");
+
+        Assert.IsType<PageResult>(await invalidOtherFieldPage.OnPostAsync());
+        Assert.Contains(invalidOtherFieldPage.SelectedGlassFits, fit => fit.Id == phoneModel.Id);
+    }
 }

@@ -34,6 +34,7 @@ public class DetailsModel(
             "Smart Watch" => "smartwatch",
             "Power Bank" => "powerbank",
             "Portable Storage" => "portablestorage",
+            "Camera Lens Protector" => "cameralensprotector",
             _ => type?.ToLowerInvariant() ?? "all"
         };
         return RedirectToPage("/Products/Index", new { type = indexType });

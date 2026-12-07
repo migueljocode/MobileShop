@@ -316,7 +316,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 ---
 
-## [ ] Step 3.2 — Details, Edit UI, documentation (`docs/erd.mermaid`, `README.md`), and Stage 3 validation
+## ~~[x] Step 3.2 — Details, Edit UI, documentation (`docs/erd.mermaid`, `README.md`), and Stage 3 validation~~
 
 - Files:
   - inspect: `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Products/Edit.cshtml`, `Web/Pages/Products/Edit.cshtml.cs`, `Web/Pages/Shared/_ProductEditForm.cshtml`, `docs/erd.mermaid`, `README.md`, `Tests/Web/Pages/Products/EditModelTests.cs`, `Tests/Web/Pages/Products/IndexModelTests.cs` (the Moq pattern for a mocked `IProductsDataService`)
