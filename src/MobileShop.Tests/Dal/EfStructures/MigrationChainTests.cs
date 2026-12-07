@@ -1024,6 +1024,39 @@ public class MigrationChainTests : IDisposable
         Assert.Equal(c2Id, _context.Database.SqlQueryRaw<int>("SELECT Connector2Id AS Value FROM \"Cables\" WHERE Id = 1").Single());
     }
 
+    [Fact]
+    public void AddCameraLensProtectors_enforces_the_filtered_unique_index_and_down_drops_both_tables()
+    {
+        _context.GetService<IMigrator>().Migrate("20261130100000_AddCameraLensProtectors");
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'LensMaker', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Phone', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Phone 16', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 2500000, 1, 'lp-1', 0);
+            INSERT INTO CameraLensProtectors (Id, ProductId, Notes, IsDeleted) VALUES (1, 1, 'Sapphire ring', 0);
+            INSERT INTO CameraLensProtectorModelFits (Id, CameraLensProtectorId, ModelId, IsDeleted) VALUES (1, 1, 1, 0);
+            """);
+
+        Assert.ThrowsAny<Exception>(() => _context.Database.ExecuteSqlRaw(
+            "INSERT INTO CameraLensProtectorModelFits (Id, CameraLensProtectorId, ModelId, IsDeleted) VALUES (2, 1, 1, 0);"));
+
+        _context.Database.ExecuteSqlRaw(
+            "UPDATE CameraLensProtectorModelFits SET IsDeleted = 1 WHERE Id = 1;");
+        _context.Database.ExecuteSqlRaw(
+            "INSERT INTO CameraLensProtectorModelFits (Id, CameraLensProtectorId, ModelId, IsDeleted) VALUES (2, 1, 1, 0);");
+
+        _context.GetService<IMigrator>().Migrate("20261123100000_MoveConnectorsToLookupTable");
+
+        var remainingTables = _context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table' AND name IN ('CameraLensProtectors', 'CameraLensProtectorModelFits')")
+            .ToList();
+        Assert.Empty(remainingTables);
+        Assert.Equal("1", ExecuteScalarString("SELECT COUNT(*) FROM Products WHERE Id = 1;"));
+        Assert.Equal("1", ExecuteScalarString("SELECT COUNT(*) FROM Models WHERE Id = 1;"));
+        Assert.Equal("ok", ExecuteScalarString("PRAGMA integrity_check;"));
+        Assert.False(HasForeignKeyViolations());
+    }
+
     private sealed class ForeignKeyRow
     {
         public string TargetTable { get; set; } = string.Empty;

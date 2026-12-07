@@ -131,7 +131,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 ---
 
-## [ ] Step 1.2 — Filtered unique index and `Down` test for the new tables
+## ~~[x] Step 1.2 — Filtered unique index and `Down` test for the new tables~~
 
 - Files:
   - inspect: `Tests/Dal/EfStructures/MigrationChainTests.cs` (helpers `ExecuteScalarString` and `HasForeignKeyViolations`; the raw-SQL inserts in `Update_from_the_last_release_keeps_every_connector`)
