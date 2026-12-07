@@ -998,6 +998,8 @@
       "modelId": 2
     }
   ],
+  "cameraLensProtectors": [],
+  "cameraLensProtectorModelFits": [],
   "employees": [
     {
       "id": 1,

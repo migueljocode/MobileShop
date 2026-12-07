@@ -32,6 +32,8 @@ internal sealed class SampleDataSet
     public List<CaseModelFit> CaseModelFits { get; init; } = [];
     public List<Glass> Glasses { get; init; } = [];
     public List<GlassModelFit> GlassModelFits { get; init; } = [];
+    public List<CameraLensProtector> CameraLensProtectors { get; init; } = [];
+    public List<CameraLensProtectorModelFit> CameraLensProtectorModelFits { get; init; } = [];
     public List<Employee> Employees { get; init; } = [];
 }
 
@@ -82,6 +84,8 @@ internal static class SampleDataLoader
             CaseModelFits = Deserialize<CaseModelFit>(root, "caseModelFits"),
             Glasses = Deserialize<Glass>(root, "glasses"),
             GlassModelFits = Deserialize<GlassModelFit>(root, "glassModelFits"),
+            CameraLensProtectors = Deserialize<CameraLensProtector>(root, "cameraLensProtectors"),
+            CameraLensProtectorModelFits = Deserialize<CameraLensProtectorModelFit>(root, "cameraLensProtectorModelFits"),
             Employees = Deserialize<Employee>(root, "employees")
         };
     }

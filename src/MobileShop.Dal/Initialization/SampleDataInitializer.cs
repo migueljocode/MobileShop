@@ -27,6 +27,8 @@ public static class SampleDataInitializer
         ClearSet<Case>(context);
         ClearSet<GlassModelFit>(context);
         ClearSet<Glass>(context);
+        ClearSet<CameraLensProtectorModelFit>(context);
+        ClearSet<CameraLensProtector>(context);
         ClearSet<Phone>(context);
         ClearSet<PartNumber>(context);
         ClearSet<Transaction>(context);
@@ -83,6 +85,8 @@ public static class SampleDataInitializer
         ProcessInsert(context, context.CaseModelFits, data.CaseModelFits);
         ProcessInsert(context, context.Glasses, data.Glasses);
         ProcessInsert(context, context.GlassModelFits, data.GlassModelFits);
+        ProcessInsert(context, context.CameraLensProtectors, data.CameraLensProtectors);
+        ProcessInsert(context, context.CameraLensProtectorModelFits, data.CameraLensProtectorModelFits);
         ProcessInsert(context, context.Employees, data.Employees);
         
         static void ProcessInsert<TEntity>(

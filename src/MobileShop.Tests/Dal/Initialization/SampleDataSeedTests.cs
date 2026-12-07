@@ -97,6 +97,8 @@ public class SampleDataSeedTests : IDisposable
         Assert.Equal(0, context.SmartWatches.Count());
         Assert.Equal(0, context.Laptops.Count());
         Assert.Equal(0, context.PortableStorages.Count());
+        Assert.Equal(0, context.CameraLensProtectors.Count());
+        Assert.Equal(0, context.CameraLensProtectorModelFits.Count());
     }
 
     [Fact]

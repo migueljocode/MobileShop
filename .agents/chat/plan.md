@@ -160,7 +160,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 ---
 
-## [ ] Step 1.3 — Sample data wiring (non-breaking) and Stage 1 validation
+## ~~[x] Step 1.3 — Sample data wiring (non-breaking) and Stage 1 validation~~
 
 - Files:
   - inspect: `Dal/Initialization/SampleDataLoader.cs`, `Dal/Initialization/SampleDataInitializer.cs`, `Dal/Initialization/sample-data.json`, `Tests/Dal/Initialization/SampleDataSeedTests.cs`
