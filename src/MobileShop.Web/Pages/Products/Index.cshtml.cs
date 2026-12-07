@@ -160,6 +160,7 @@ public class IndexModel(
             "portablestorage" => "Portable Storage",
             "headphone" => "Headphone",
             "case" => "Case",
+            "cameralensprotector" => "CameraLensProtector",
             _ => "Phone",
         };
     }

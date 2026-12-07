@@ -189,4 +189,89 @@ public class CreateAccessoryModelTests : RepoTestBase
         Assert.Contains(page.Colors, x => x.Name == "White");
         Assert.Contains("AudioCare", page.Corporations);
     }
+
+    [Fact]
+    public async Task CameraLensProtector_Create_Works()
+    {
+        var (protectorManufacturer, _) = Seed("CameraLensProtector");
+        var phoneManufacturer = new Manufacturer { Name = "PhoneCo" };
+        var phoneCategory = new Category { Name = "Phone" };
+        Context.Manufacturers.Add(phoneManufacturer);
+        Context.Categories.Add(phoneCategory);
+        Context.SaveChanges();
+        var phoneModel = new Model { ManufacturerId = phoneManufacturer.Id, CategoryId = phoneCategory.Id, Name = "Phone X" };
+        Context.Models.Add(phoneModel);
+        Context.SaveChanges();
+
+        var page = new CreateCameraLensProtectorModel(Service())
+        {
+            Input = new CreateCameraLensProtectorInputModel
+            {
+                SellerId = 1,
+                ManufacturerId = protectorManufacturer.Id,
+                CompatibleModelIds = [phoneModel.Id],
+                Notes = "Sapphire",
+                Price = 100,
+                Count = 2
+            }
+        };
+
+        var result = Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
+        Assert.Null(result.PageName);
+        Assert.Equal("Created 2 camera lens protector(s) successfully.", page.SuccessMessage);
+        Assert.Equal(2, Context.CameraLensProtectors.Count());
+        Assert.All(Context.CameraLensProtectorModelFits, x => Assert.Equal(phoneModel.Id, x.ModelId));
+    }
+
+    [Fact]
+    public async Task CameraLensProtector_InvalidModelState_RepopulatesDropdownsAndFits()
+    {
+        var (protectorManufacturer, _) = Seed("CameraLensProtector");
+        var apple = new Manufacturer { Name = "Apple" };
+        var samsung = new Manufacturer { Name = "Samsung" };
+        var phoneCategory = new Category { Name = "Phone" };
+        Context.Manufacturers.AddRange(apple, samsung);
+        Context.Categories.Add(phoneCategory);
+        Context.SaveChanges();
+        var iphone = new Model { ManufacturerId = apple.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16" };
+        var galaxy = new Model { ManufacturerId = samsung.Id, CategoryId = phoneCategory.Id, Name = "Galaxy S24" };
+        Context.Models.AddRange(iphone, galaxy);
+        Context.SaveChanges();
+
+        var page = new CreateCameraLensProtectorModel(Service())
+        {
+            Input = new CreateCameraLensProtectorInputModel
+            {
+                SellerId = 1,
+                ManufacturerId = protectorManufacturer.Id,
+                CompatibleModelIds = [galaxy.Id, iphone.Id],
+                Price = 100,
+                Count = 1
+            }
+        };
+        page.ModelState.AddModelError("Input.SellerId", "Select a seller.");
+
+        var result = Assert.IsType<PageResult>(await page.OnPostAsync());
+        Assert.NotNull(result);
+        Assert.Contains(page.Manufacturers, x => x.Id == protectorManufacturer.Id);
+        Assert.Equal(new[] { "Samsung Galaxy S24", "Apple iPhone 16" }, page.SelectedFits.Select(fit => fit.Name));
+    }
+
+    [Fact]
+    public async Task CameraLensProtector_GetModels_ReturnsPhoneModelsOnly()
+    {
+        var (protectorManufacturer, protectorModel) = Seed("CameraLensProtector");
+        var phoneCategory = new Category { Name = "Phone" };
+        Context.Categories.Add(phoneCategory);
+        Context.SaveChanges();
+        var phoneModel = new Model { ManufacturerId = protectorManufacturer.Id, CategoryId = phoneCategory.Id, Name = "Phone 16" };
+        Context.Models.Add(phoneModel);
+        Context.SaveChanges();
+
+        var page = new CreateCameraLensProtectorModel(Service());
+        var result = Assert.IsType<JsonResult>(await page.OnGetModelsAsync(protectorManufacturer.Id));
+        var json = System.Text.Json.JsonSerializer.Serialize(result.Value);
+        Assert.Contains("Phone 16", json);
+        Assert.DoesNotContain(protectorModel.Name, json);
+    }
 }

@@ -280,7 +280,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 # Stage 3 — Add CameraLensProtector web pages, navigation, edit/details UI, and docs
 
-## [ ] Step 3.1 — `CreateCameraLensProtector` page, JS wiring, Navigation menu, `Products/Index` tab, and tests
+## ~~[x] Step 3.1 — `CreateCameraLensProtector` page, JS wiring, Navigation menu, `Products/Index` tab, and tests~~
 
 - Files:
   - inspect: `Web/Pages/Products/CreateCase.cshtml`, `Web/Pages/Products/CreateCase.cshtml.cs`, `Web/Pages/Products/CreateGlass.cshtml`, `Web/Pages/Products/CreateGlass.cshtml.cs`, `Web/wwwroot/js/create-glass-fits.js`, `Web/Pages/Products/Index.cshtml`, `Web/Pages/Products/Index.cshtml.cs`, `Web/ViewComponents/NavigationMenuViewComponent.cs`, `Tests/Web/Pages/Products/CreateAccessoryModelTests.cs`

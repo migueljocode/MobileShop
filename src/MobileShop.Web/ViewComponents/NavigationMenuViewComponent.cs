@@ -20,6 +20,7 @@ public sealed class NavigationMenuViewComponent : ViewComponent
                     Link("Add an Apple ID", "Register a new Apple ID in stock.", "/Products/CreateAppleId", "nav-subicon-plus"),
                     Link("Add a glass", "Register a new glass accessory.", "/Products/CreateGlass", "nav-subicon-plus"),
                     Link("Add a case", "Register a new phone case.", "/Products/CreateCase", "nav-subicon-plus"),
+                    Link("Add camera lens protector", "Register a new camera lens protector.", "/Products/CreateCameraLensProtector", "nav-subicon-plus"),
                     Link("Add a tablet", "Register a new tablet.", "/Products/CreateTablet", "nav-subicon-plus"),
                     Link("Add a smart watch", "Register a new smart watch.", "/Products/CreateSmartWatch", "nav-subicon-plus"),
                     Link("Add a laptop", "Register a new laptop.", "/Products/CreateLaptop", "nav-subicon-plus"),

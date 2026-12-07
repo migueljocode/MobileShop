@@ -17,8 +17,8 @@
         var addButton = document.getElementById('addCompatiblePhoneBtn');
         var newManufacturerRow = document.getElementById('newPhoneManufacturerRow');
         var newModelRow = document.getElementById('newPhoneModelRow');
-        var productManufacturer = document.getElementById('glassManufacturerSelect') || document.getElementById('caseManufacturerSelect');
-        var saveProductManufacturerButton = document.getElementById('saveGlassManufacturerBtn') || document.getElementById('saveCaseManufacturerBtn');
+        var productManufacturer = document.getElementById('glassManufacturerSelect') || document.getElementById('caseManufacturerSelect') || document.getElementById('cameraLensProtectorManufacturerSelect');
+        var saveProductManufacturerButton = document.getElementById('saveGlassManufacturerBtn') || document.getElementById('saveCaseManufacturerBtn') || document.getElementById('saveCameraLensProtectorManufacturerBtn');
         var antiforgery = document.querySelector('input[name="__RequestVerificationToken"]');
 
         if (!form || !list || !template || !emptyText || !liveRegion || !validation || !openButton ||
