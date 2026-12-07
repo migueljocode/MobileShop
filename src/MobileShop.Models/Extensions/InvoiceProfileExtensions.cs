@@ -94,6 +94,12 @@ public static class InvoiceProfileExtensions
             yield return ("Notes", glass.Notes);
     }
 
+    public static IEnumerable<(string Label, string Value)> GetInvoiceExtras(this CameraLensProtector protector)
+    {
+        if (!string.IsNullOrWhiteSpace(protector.Notes))
+            yield return ("Notes", protector.Notes);
+    }
+
     public static IEnumerable<(string Label, string Value)> GetInvoiceExtras(this Tablet tablet)
     {
         if (!string.IsNullOrWhiteSpace(tablet.Notes))

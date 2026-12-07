@@ -232,6 +232,7 @@ public class TransactionsDataService(
         var portableStorageRows = await products.SelectAllAsync(product => product.PortableStorageProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Portable Storage", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
         var headphoneRows = await products.SelectAllAsync(product => product.HeadphoneProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Headphone", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
         var caseRows = await products.SelectAllAsync(product => product.CaseProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Case", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var cameraLensProtectorRows = await products.SelectAllAsync(product => product.CameraLensProtectorProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
 
         var appleIdRows = await appleIds.SelectAllAsync(
             appleId => appleId.ProductNavigation.Transactions.All(transaction => transaction.Direction != direction),
@@ -264,6 +265,7 @@ public class TransactionsDataService(
             .Concat(portableStorageRows)
             .Concat(headphoneRows)
             .Concat(caseRows)
+            .Concat(cameraLensProtectorRows)
             .OrderBy(row => row.Name)
             .ToList();
     }
@@ -523,6 +525,7 @@ public class TransactionsDataService(
         .Include(t => t.ProductNavigation).ThenInclude(p => p.HeadphoneProfile).ThenInclude(headphone => headphone!.ConnectorNavigation)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.CaseProfile).ThenInclude(c => c!.ModelFits)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.GlassProfile).ThenInclude(g => g!.ModelFits)
+        .Include(t => t.ProductNavigation).ThenInclude(p => p.CameraLensProtectorProfile).ThenInclude(p => p!.ModelFits)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.TabletProfile)
         .Include(t => t.ProductNavigation).ThenInclude(p => p.SmartWatchProfile)
         .AsSplitQuery();
@@ -573,6 +576,8 @@ public class TransactionsDataService(
             return product.CaseProfile.GetInvoiceExtras();
         if (product.GlassProfile is not null)
             return product.GlassProfile.GetInvoiceExtras();
+        if (product.CameraLensProtectorProfile is not null)
+            return product.CameraLensProtectorProfile.GetInvoiceExtras();
         if (product.TabletProfile is not null)
             return product.TabletProfile.GetInvoiceExtras();
         if (product.SmartWatchProfile is not null)

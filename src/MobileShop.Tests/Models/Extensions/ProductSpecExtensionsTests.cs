@@ -178,4 +178,53 @@ public class ProductSpecExtensionsTests
         Assert.NotEqual(baseHeadphone.ToSpecKey(), differentColor.ToSpecKey());
         Assert.NotEqual(baseHeadphone.ToSpecKey(), differentKind.ToSpecKey());
     }
+
+    [Fact]
+    public void Camera_lens_protector_spec_key_distinguishes_fits_ignores_order_notes_and_deleted_fits()
+    {
+        var baseProtector = new Product
+        {
+            ModelId = 15,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "Note A",
+                ModelFits =
+                [
+                    new CameraLensProtectorModelFit { ModelId = 10 },
+                    new CameraLensProtectorModelFit { ModelId = 11 },
+                    new CameraLensProtectorModelFit { ModelId = 99, IsDeleted = true },
+                ],
+            },
+        };
+
+        var reorderedWithDifferentNotes = new Product
+        {
+            ModelId = 15,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "Note B",
+                ModelFits =
+                [
+                    new CameraLensProtectorModelFit { ModelId = 11 },
+                    new CameraLensProtectorModelFit { ModelId = 10 },
+                ],
+            },
+        };
+
+        var differentFit = new Product
+        {
+            ModelId = 15,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                ModelFits =
+                [
+                    new CameraLensProtectorModelFit { ModelId = 10 },
+                    new CameraLensProtectorModelFit { ModelId = 12 },
+                ],
+            },
+        };
+
+        Assert.Equal(baseProtector.ToSpecKey(), reorderedWithDifferentNotes.ToSpecKey());
+        Assert.NotEqual(baseProtector.ToSpecKey(), differentFit.ToSpecKey());
+    }
 }

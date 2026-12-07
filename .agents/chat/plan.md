@@ -244,7 +244,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 ---
 
-## [ ] Step 2.2 — Spec keys, invoice extras, `TransactionsDataService` integration, and Stage 2 validation
+## ~~[x] Step 2.2 — Spec keys, invoice extras, `TransactionsDataService` integration, and Stage 2 validation~~
 
 - Files:
   - inspect: `Models/Extensions/ProductSpecExtensions.cs`, `Models/Extensions/InvoiceProfileExtensions.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Tests/Models/Extensions/ProductSpecExtensionsTests.cs`, `Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`

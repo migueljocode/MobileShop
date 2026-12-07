@@ -930,4 +930,80 @@ public class TransactionsDataServiceTests : RepoTestBase
         Assert.DoesNotContain(minimalInvoice.ProductExtras, pair => pair.Label == "Microphone");
         Assert.DoesNotContain(minimalInvoice.ProductExtras, pair => pair.Label == "Notes");
     }
+
+    [Fact]
+    public async Task GetSelectableProductsAsync_RecordSellAsync_and_GetInvoiceAsync_support_camera_lens_protector()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var manufacturer = new Manufacturer { Name = "Spigen" };
+        var category = new Category { Name = "CameraLensProtector" };
+        var phoneCategory = new Category { Name = "Phone" };
+        Context.Manufacturers.Add(manufacturer);
+        Context.Categories.AddRange(category, phoneCategory);
+        Context.SaveChanges();
+
+        var phoneModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16" };
+        var protectorModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = category.Id, Name = "iPhone 16 Camera Lens Protector" };
+        Context.Models.AddRange(phoneModel, protectorModel);
+        Context.SaveChanges();
+
+        var withNotes = new Product
+        {
+            ModelId = protectorModel.Id,
+            Barcode = "CLP-001",
+            Price = 750_000,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "Titanium ring",
+                ModelFits = [new CameraLensProtectorModelFit { ModelId = phoneModel.Id }],
+            },
+        };
+        var withoutNotes = new Product
+        {
+            ModelId = protectorModel.Id,
+            Barcode = "CLP-002",
+            Price = 750_000,
+            CameraLensProtectorProfile = new CameraLensProtector
+            {
+                Notes = "   ",
+                ModelFits = [new CameraLensProtectorModelFit { ModelId = phoneModel.Id }],
+            },
+        };
+        Context.Products.AddRange(withNotes, withoutNotes);
+        Context.SaveChanges();
+
+        var selectable = await _service.GetSelectableProductsAsync(TransactionDirection.Sell);
+        Assert.Contains(selectable, r => r.ProductId == withNotes.Id && r.Type == "Camera Lens Protector");
+        Assert.Contains(selectable, r => r.ProductId == withoutNotes.Id && r.Type == "Camera Lens Protector");
+
+        var customer = AddCustomer("Reza", "Karimi");
+        var sellResult = await _service.RecordSellAsync(new SellInputModel
+        {
+            ProductId = withNotes.Id,
+            CustomerId = customer.Id,
+            Price = 750_000,
+        });
+        Assert.True(sellResult.Succeeded);
+
+        var afterSell = await _service.GetSelectableProductsAsync(TransactionDirection.Sell);
+        Assert.DoesNotContain(afterSell, r => r.ProductId == withNotes.Id);
+        Assert.Contains(afterSell, r => r.ProductId == withoutNotes.Id);
+
+        Context.ChangeTracker.Clear();
+        var pdf = await _service.GetTransactionFactorPdfAsync(sellResult.EntityId!.Value);
+        Assert.NotNull(pdf);
+        var factorRow = Assert.Single(_pdfGenerator.LastFactor!.Rows);
+        Assert.Equal(withNotes.ToSpecKey(), factorRow.SpecKey);
+
+        var invoiceWithNotes = await _service.GetInvoiceAsync(sellResult.EntityId.Value);
+        Assert.NotNull(invoiceWithNotes);
+        Assert.Contains(("Notes", "Titanium ring"), invoiceWithNotes!.ProductExtras);
+
+        var seller = AddSeller("Ali", "Zed");
+        var txMinimal = AddTransaction(withoutNotes, seller.Id, customer.Id, TransactionDirection.Sell, DateTime.Today, 750_000);
+        Context.ChangeTracker.Clear();
+        var invoiceWithoutNotes = await _service.GetInvoiceAsync(txMinimal.Id);
+        Assert.NotNull(invoiceWithoutNotes);
+        Assert.DoesNotContain(invoiceWithoutNotes!.ProductExtras, pair => pair.Label == "Notes");
+    }
 }

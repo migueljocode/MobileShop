@@ -29,6 +29,7 @@ public static class ProductSpecExtensions
         segments.AddRange(HeadphoneSegments(product.HeadphoneProfile));
         segments.Add(FitSegment(product.GlassProfile?.ModelFits.Select(fit => fit.ModelId)));
         segments.Add(FitSegment(product.CaseProfile?.ModelFits.Select(fit => fit.ModelId)));
+        segments.Add(FitSegment(product.CameraLensProtectorProfile?.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId)));
         segments.Add(product.SecondHandProfile is null ? string.Empty : "second-hand");
 
         return string.Join(KeySeparator, segments);
