@@ -9,7 +9,7 @@ public class DetailsModelTests
         service.Setup(s => s.SoftDeleteProductAsync(42))
             .ReturnsAsync(new ServiceResult(true, null, null, 42));
 
-        var page = new DetailsModel(service.Object)
+        var page = new MobileShop.Web.Pages.Products.DetailsModel(service.Object)
         {
             TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>())
         };
