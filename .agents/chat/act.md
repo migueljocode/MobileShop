@@ -1,9 +1,9 @@
-# Act — Step 2.1 — Input model, service contract, `ProductsDataService` CRUD, `ApiProductsDataService` stub, and tests
+# Act — Step 2.2 — Spec keys, invoice extras, `TransactionsDataService` integration, and Stage 2 validation
 
-- Commit: `e08d5e2` — `feat(services): add CameraLensProtector CRUD and edit support` (follow-up test overflow fix: `14afde0` — `test(dal): fix MoneyLimits.MaxRials overflow expression in Step 2.1 test`)
+- Commit: `f22848f` — `feat(services): wire CameraLensProtector into spec keys, invoices, and transactions`
 - Verification:
-  - `Action: #817 — Success` (`Build and test`, `Log utility (ubuntu-24.04)`, `Log utility (windows-2025)`, `Log utility (macos-latest)`: all `Success`)
+  - `Action: #818 — Pending` (overall run queued on `Log utility (macos-latest)`; `Build and test` (`dotnet restore`, `dotnet build`, `dotnet test`): `Success`; `Log utility (ubuntu-24.04)`: `Success`; `Log utility (windows-2025)`: `Success`)
 - Limitations: None
-- Friction noted: `MoneyLimits.MaxRials + 1` in the initial test commit triggered CS0220 checked-mode compile-time overflow in #816; resolved in `14afde0` using `Price = MoneyLimits.MaxRials, ProfitPercent = 1m`.
+- Friction noted: `Log utility (macos-latest)` remained queued on GitHub hosted runners after `Build and test` succeeded.
 - Problems: None
 - Status: COMPLETE
