@@ -1,4 +1,4 @@
 - [x] ~~Stage 1 — Add CameraLensProtector entity, additive migration, and sample-data wiring~~
-- [ ] Stage 2 — Wire CameraLensProtector into services, spec keys, invoices, and API stub
+- [x] ~~Stage 2 — Wire CameraLensProtector into services, spec keys, invoices, and API stub~~
 - [ ] Stage 3 — Add CameraLensProtector web pages, navigation, edit/details UI, and docs
 - [ ] Stage 4 — Add multiple select and bulk soft-delete to the Products list page
