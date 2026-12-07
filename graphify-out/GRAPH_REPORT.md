@@ -1,17 +1,17 @@
 # Graph Report - MobileShop  (2026-12-07)
 
 ## Corpus Check
-- 448 files · ~190,992 words
+- 449 files · ~193,176 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 25 file(s) not represented in the graph (top: .css 8, (none) 5, .ttf 4)
 
 ## Summary
-- 4945 nodes · 12575 edges · 264 communities (152 shown, 112 thin omitted)
-- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 1487 edges (avg confidence: 0.85)
+- 4968 nodes · 12497 edges · 275 communities (153 shown, 122 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1341 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1805da9a`
+- Built from commit: `4c27bd14`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,13 +20,13 @@
 - chart.umd.min.js
 - Person
 - MigrationChainTests
-- EditModelTests.CreateProductForTypeAsync
+- CaseModelFit
 - CameraLensProtector
 - js
 - IReadOnlyList
 - wa
 - CreateAppleIdModelTests
-- AppDbContext
+- SampleDataLoader.Load
 - EditProductInputModel
 - MobileShop.Web.Extensions
 - ProfileModelTests
@@ -45,19 +45,20 @@
 - TransactionsDataServiceTests
 - IEnumerable
 - NavItem
-- MobileShop.Models.Entities
+- GlassModelFit
 - InvoicePresentation
-- .register
-- IndexModel
+- Ho
+- Task
 - jalali-datepicker.js
 - RepoTestBase
 - SampleDataSet
 - SellModel
 - PersianInvoicePresentation
 - BaseRepoTests
-- a
+- o
 - DateTime
 - BaseRepo
+- ServiceCollectionExtensions.AddMobileShopDataServices
 - ProductListItemViewModel
 - oo
 - test-install.sh
@@ -66,13 +67,13 @@
 - IndexModel
 - ProfitLossTests.CreateModel
 - ProfitLossModel
-- PowerBankPort
+- MobileShop.Models.Entities.Configuration
 - ProductCreateDefinition
 - TransactionFactorViewModel
 - Product
 - CreatePhoneInputModel
 - MobileShop.Tests/GlobalUsings.cs
-- MobileShop.Models.ViewModels.Web
+- ProductTransactionViewModel
 - ProductsDataService
 - installer-smoke.sh
 - AccountDataServiceTests
@@ -85,7 +86,7 @@
 - CreateHeadphoneInputModel
 - Model
 - MobileShop.Models.Extensions
-- MobileShop.Services.DataServices.Interfaces
+- ShopProfileDataService
 - TransactionFactorViewModel
 - PageModel
 - CreateTabletInputModel
@@ -98,19 +99,17 @@
 - QuestPdfGeneratorTests
 - s
 - SellModel.OnPostCreateCustomerAsync
-- LoginModel
+- Ro
 - PeopleIndexModel
-- Task
+- ServiceResult
 - http
 - CreateSmartWatchInputModel
-- CreateChargerModel
 - http
 - QuestPdfGenerator
-- Category
-- CreateCaseModel
+- CreateAppleIdInputModel
+- ProductsDataService.CreateGlassesAsync
 - IPasswordHasher.Hash
-- Product
-- Ss
+- AppDbContext
 - MobileShop.Models.ViewModels.Web.BindModels
 - draft
 - InvoiceViewModel
@@ -124,9 +123,9 @@
 - env
 - CreateCableInputModel
 - ProfitPercentRangeTests
-- Tablet
+- MobileShop.Tests.Dal.BaseClass
 - PageResult
-- MobileShop.Models.Entities.Configuration
+- AppleId
 - navigation-menu.js
 - DatabaseMigrator
 - TransactionFactorViewModelTests
@@ -159,7 +158,7 @@
 - CreatePortableStorageInputModel
 - MobileShop.Web.Pages.People.EditCustomerModel
 - AutomaticPreset
-- MobileShop.Models.Settings
+- MobileShop.Dal/GlobalUsings.cs
 - log.ps1
 - create-product-pricing.js
 - _GlassEditFitListItem.cshtml
@@ -171,7 +170,7 @@
 - Charger
 - CreateSeller.cshtml
 - AppleInfo
-- MobileShop.Tests.Web.Pages.Products
+- CreateLaptopInputModel
 - _GlassFitListItem.cshtml
 - ErrorModel
 - LoginModel
@@ -228,49 +227,60 @@
 - release
 - move-all-usings-to-GlobalUsings.sh
 - with
-- User
+- DetailsModelTests
 - TransactionsDataService
 - CreateSmartWatchModel
 - PortableStorage
-- CreateSellerInputModel
+- IndexModelTests
 - DatabaseMigrationStatus
 - publish-smoke.sh
-- Employee
-- IBaseRepo
+- ModelBuilder
 - HomeDataServiceTests.GetStockAsync_excludes_sold_second_hand_phone_from_available_count
-- IndexModelTests.CreateModel
+- List
 - CableMigratedRow
 - AddEmployeeEntity
-- TransactionDetailsViewModel
+- TransactionDirection
 - HeadphoneLegacyRow
 - ShopProfileModel
 - validate
 - DatabaseInitializer.EnsureDevelopmentIsSafe
-- ServiceCollectionExtensions.AddMobileShop
+- CreateCameraLensProtectorInputModel
+- IndexModel
 - ShopProfile.cshtml
 - dry_run
+- ErrorModel
 - kilo.json
-- SecondHand
+- ProfitLossRowViewModel
+- DistributionRow
+- As
+- ProductsDataServiceEditIncludesTests.CreateService
+- AddPhoneColor
 - MobileShop.Dal.Migrations
-- EmployeeSharesResult
+- ProfitLossModel.OnPostSaveSharesAsync
 - HostUrlExtensions.UseDefaultUrlWhenUnset
+- NormalizeCatalog
+- AddPartNumber
 - CableLegacyFullRow
 - PowerBankPortMigratedRow
-- Theory
+- UseIntegerRialMoney
 - MobileShop.Web.Pages.Products.CreateHeadphoneModel
-- TransactionListItemViewModel
+- AddCpuGpuLookups
 - PowerBankPortLegacyRow
-- LoggingsConfigurationTests
+- ProductTransactionProjection
+- Charger
+- EmployeeShareViewModel
+- DistributionCalculatorTests.cs
+- ProfitLossTests.cs
 - ForeignKeyRow
 - ConnectorRow
 - IndexRow
 - LegacyCableRow
 
 ## God Nodes (most connected - your core abstractions)
-1. `ProductsDataServiceTests` - 150 edges
+1. `ProductsDataServiceTests` - 154 edges
 2. `tn` - 131 edges
 3. `AppDbContext` - 85 edges
-4. `ProductsDataService` - 82 edges
+4. `ProductsDataService` - 84 edges
 5. `EditProductInputModel` - 78 edges
 6. `BaseRepo` - 71 edges
 7. `SampleDataSet` - 69 edges
@@ -299,21 +309,21 @@
 - **Stage 6 nav-dock mechanisms working together** — _agents_chat_plan_frosted_glass_dock, _agents_chat_plan_compact_pop_dock, _agents_chat_plan_settle_gate, _agents_chat_plan_hover_footprint [EXTRACTED 1.00]
 - **Bundled third-party components with their licence/attribution files** — src_mobileshop_services_pdf_fonts_license_vazirmatn_ofl_1_1, src_mobileshop_web_wwwroot_lib_chart_js_license_mit_license, src_mobileshop_web_wwwroot_lib_jquery_license_mit_license, src_mobileshop_web_wwwroot_lib_jquery_validation_license_mit_license, src_mobileshop_web_wwwroot_lib_jquery_validation_unobtrusive_license_mit_license [INFERRED 0.75]
 
-## Communities (264 total, 112 thin omitted)
+## Communities (275 total, 122 thin omitted)
 
 ### Community 0 - "tn"
 Cohesion: 0.04
-Nodes (11): d(), dt(), f(), Js(), ke(), Pn(), Qs(), Sn() (+3 more)
+Nodes (13): d(), dt(), f(), Ie(), Js(), ke(), Ni(), Pn() (+5 more)
 
 ### Community 1 - "chart.umd.min.js"
 Cohesion: 0.02
-Nodes (123): addElements(), ai(), ao(), as(), b(), beforeDatasetDraw(), beforeDatasetsDraw(), beforeDraw() (+115 more)
+Nodes (127): addElements(), ai(), ao(), as(), at(), b(), beforeDatasetDraw(), beforeDatasetsDraw() (+119 more)
 
 ### Community 2 - "Person"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (10): Person, CustomerProfile, EmployeeProfile, FirstName, LastName, Notes, PhoneNumber, SellerProfile (+2 more)
 
-### Community 4 - "EditModelTests.CreateProductForTypeAsync"
+### Community 4 - "CaseModelFit"
 Cohesion: 0.12
 Nodes (12): Case, ModelFits, Notes, ProductId, ProductNavigation, CaseModelFit, CaseId, CaseNavigation (+4 more)
 
@@ -323,15 +333,19 @@ Nodes (12): CameraLensProtector, ModelFits, Notes, ProductId, ProductNavigation,
 
 ### Community 6 - "js"
 Cohesion: 0.05
-Nodes (29): Bn(), _calculateBarIndexPixels(), _calculateBarValuePixels(), _getAxis(), _getAxisCount(), getFirstScaleIdForIndexAxis(), getLabelAndValue(), getMaxOverflow() (+21 more)
+Nodes (22): Bn(), _calculateBarIndexPixels(), _calculateBarValuePixels(), _getAxis(), _getAxisCount(), getFirstScaleIdForIndexAxis(), getLabelAndValue(), getMaxOverflow() (+14 more)
+
+### Community 7 - "IReadOnlyList"
+Cohesion: 0.07
+Nodes (9): ApiProductsDataService, IProductsDataService, CreateCableModel, Connectors, Input, Manufacturers, Message, Models (+1 more)
 
 ### Community 8 - "wa"
-Cohesion: 0.05
-Nodes (23): Ba(), Ca(), Ci(), De(), Ee(), Fs(), generateLabels(), initialize() (+15 more)
+Cohesion: 0.08
+Nodes (16): Ba(), Ca(), generateLabels(), ho(), ki(), lo(), Oi(), Si() (+8 more)
 
-### Community 10 - "AppDbContext"
-Cohesion: 0.04
-Nodes (36): AppDbContext, AppleIds, AppleInfos, Cables, CameraLensProtectorModelFits, CameraLensProtectors, CaseModelFits, Cases (+28 more)
+### Community 10 - "SampleDataLoader.Load"
+Cohesion: 0.07
+Nodes (13): AppleIds, CameraLensProtectors, Cases, DeviceSpecs, Glasses, Guarantees, Laptops, PortableStorages (+5 more)
 
 ### Community 11 - "EditProductInputModel"
 Cohesion: 0.04
@@ -350,8 +364,8 @@ Cohesion: 0.08
 Nodes (87): acquire_lock(), active_service_mode(), cleanup_all_runtime(), cleanup_lock(), cleanup_ui(), cmd_adopt(), cmd_backup(), cmd_doctor() (+79 more)
 
 ### Community 15 - "IActionResult"
-Cohesion: 0.07
-Nodes (14): CreateCableModel, Connectors, Input, Manufacturers, Message, Models, SuccessMessage, CreateGlassModel (+6 more)
+Cohesion: 0.06
+Nodes (14): CreateCaseModel, FitTemplate, Input, Manufacturers, Message, SelectedFits, SuccessMessage, CreatePowerBankModel (+6 more)
 
 ### Community 16 - "ProductDetailsViewModel"
 Cohesion: 0.04
@@ -362,100 +376,96 @@ Cohesion: 0.11
 Nodes (30): Actor report — Step 6.4 Stage 6 validation, Reviewer audit — Step 6.4 PASS and Stage 6 sign-off, Stage 6 plan — frosted-glass compact/pop-up navigation dock, Development-only destructive database initializer, Money as whole IRR long bounded by MoneyLimits.MaxRials, MobileShop project rules, QuestPDF community licence wiring, UseApi data-service switch (+22 more)
 
 ### Community 18 - "Jt"
-Cohesion: 0.11
-Nodes (8): It(), Jt, kt(), mt(), qt(), _t(), wt(), Xt()
+Cohesion: 0.09
+Nodes (14): Bt(), Ft(), Gt(), It(), jt(), Jt, kt(), mt() (+6 more)
 
 ### Community 19 - "_n"
-Cohesion: 0.11
-Nodes (4): fn(), gn(), _n, xn()
+Cohesion: 0.09
+Nodes (6): fn(), gn(), _n, xn(), Ye(), yn()
 
 ### Community 20 - "BaseEntity"
-Cohesion: 0.08
-Nodes (20): Color, Name, Products, ColorConfiguration, LaptopConfiguration, Cpu, Laptops, Name (+12 more)
+Cohesion: 0.05
+Nodes (34): MobileShop.Models.Entities, Color, Name, Products, ColorConfiguration, GlassConfiguration, LaptopConfiguration, Cpu (+26 more)
 
 ### Community 21 - "MobileShop.Tests"
 Cohesion: 0.08
 Nodes (35): coverlet.collector (10.0.1), Isopoh.Cryptography.Argon2 (2.0.0), Microsoft.AspNetCore.OpenApi (10.0.12), Microsoft.EntityFrameworkCore (10.0.12), Microsoft.EntityFrameworkCore.InMemory (10.0.12), Microsoft.NET.Test.Sdk (18.10.0), Moq (4.20.72), QuestPDF (2026.9.0) (+27 more)
 
 ### Community 23 - "sn"
-Cohesion: 0.10
-Nodes (6): an(), at(), on, rn(), sn, w()
+Cohesion: 0.09
+Nodes (6): ce(), de, en, he(), sn, te()
 
 ### Community 24 - "with"
 Cohesion: 0.05
 Nodes (45): concurrency, cancel-in-progress, group, env, DOTNET_CLI_TELEMETRY_OPTOUT, DOTNET_NOLOGO, FACTOR_PDF_INSPECTION_DIR, jobs (+37 more)
 
 ### Community 25 - "CreateHeadphoneModel"
-Cohesion: 0.07
-Nodes (24): CreateAccessoryModelTests, CreateHeadphoneModel, Colors, Connectors, Corporations, Input, Manufacturers, Message (+16 more)
+Cohesion: 0.08
+Nodes (17): CreateAccessoryModelTests, CreateHeadphoneModel, Colors, Connectors, Corporations, Input, Manufacturers, Message (+9 more)
 
-### Community 26 - "TransactionsDataServiceTests"
+### Community 27 - "IEnumerable"
 Cohesion: 0.15
-Nodes (4): Manufacturer, Models, Name, TransactionsDataServiceTests
+Nodes (5): Cables, Headphones, Phones, PowerBanks, ProductSpecExtensions
 
 ### Community 28 - "NavItem"
 Cohesion: 0.07
 Nodes (23): MobileShop.Web.ViewComponents, NavItem, ActionName, ControllerName, IconCssClass, Id, IsActive, PageName (+15 more)
 
-### Community 29 - "MobileShop.Models.Entities"
-Cohesion: 0.12
-Nodes (11): MobileShop.Models.Entities, Glass, ModelFits, Notes, ProductId, ProductNavigation, GlassModelFit, GlassId (+3 more)
+### Community 29 - "GlassModelFit"
+Cohesion: 0.25
+Nodes (6): GlassModelFitConfiguration, GlassModelFit, GlassId, GlassNavigation, ModelId, ModelNavigation
 
 ### Community 30 - "InvoicePresentation"
-Cohesion: 0.09
-Nodes (16): MobileShop.Services.PDF.Configuration, InvoicePresentation, BuyerNationalId, FinishedPrice, GuaranteeInformation, InvoiceKind, Notes, OwnershipStatus (+8 more)
+Cohesion: 0.11
+Nodes (15): InvoicePresentation, BuyerNationalId, FinishedPrice, GuaranteeInformation, InvoiceKind, Notes, OwnershipStatus, PartyLabel (+7 more)
 
-### Community 31 - ".register"
-Cohesion: 0.18
-Nodes (5): ce(), de, en, he(), te()
+### Community 31 - "Ho"
+Cohesion: 0.13
+Nodes (7): Bo(), configure(), _generate(), _getTimestampsForTable(), Ho, nt(), Vo()
 
-### Community 32 - "IndexModel"
-Cohesion: 0.05
-Nodes (16): MobileShop.Web.Pages.Transactions, ApiTransactionsDataService, ITransactionsDataService, DetailsModel, Id, Transaction, IndexModel, CustomerId (+8 more)
+### Community 32 - "Task"
+Cohesion: 0.04
+Nodes (8): ApiAccountDataService, ApiReportsDataService, ApiTransactionsDataService, IAccountDataService, ITransactionsDataService, DetailsModel, Id, Transaction
 
 ### Community 33 - "jalali-datepicker.js"
 Cohesion: 0.15
 Nodes (37): buildPanel(), onTimeChanged(), changeMonth(), close(), d2g(), d2j(), dayButtons(), dayIndex() (+29 more)
 
 ### Community 34 - "RepoTestBase"
-Cohesion: 0.05
-Nodes (13): CreateCustomerInputModel, FirstName, LastName, NationalId, Notes, PhoneNumber, CustomersModelTests, CreateCustomerModelTests (+5 more)
+Cohesion: 0.07
+Nodes (7): MobileShop.Tests.Web.Pages.People, CustomersModelTests, CreateCustomerModelTests, CreateSellerModelTests, CustomerDetailsModelTests, SellerDetailsModelTests, SellersModelTests
 
 ### Community 35 - "SampleDataSet"
 Cohesion: 0.06
 Nodes (34): SampleDataSet, AppleIds, Cables, CameraLensProtectorModelFits, CameraLensProtectors, CaseModelFits, Cases, Categories (+26 more)
 
 ### Community 36 - "SellModel"
-Cohesion: 0.14
-Nodes (13): MobileShop.Tests.Web.Pages.Transactions, SellInputModel, CustomerId, Date, Price, ProductId, RecordModelTests, SellModel (+5 more)
+Cohesion: 0.19
+Nodes (12): SellInputModel, CustomerId, Date, Price, ProductId, RecordModelTests, SellModel, Customers (+4 more)
 
 ### Community 37 - "PersianInvoicePresentation"
-Cohesion: 0.13
-Nodes (15): PersianInvoicePresentation, BuyerNationalId, FinishedPrice, GuaranteeInformation, InvoiceKind, Notes, OwnershipStatus, PartyLabel (+7 more)
+Cohesion: 0.09
+Nodes (16): MobileShop.Services.PDF.Configuration, PersianInvoicePresentation, BuyerNationalId, FinishedPrice, GuaranteeInformation, InvoiceKind, Notes, OwnershipStatus (+8 more)
 
 ### Community 38 - "BaseRepoTests"
 Cohesion: 0.09
-Nodes (8): MobileShop.Tests.Dal.BaseClass, BaseRepoTests, ConnectorTestData, RepoTestBase, Context, SqliteRepoTestBase, ConnectionString, Context
+Nodes (5): MobileShop.Tests.Logging, BaseRepoTests, LoggingsConfigurationTests, MoneyExtensionsTests, ProductSpecExtensionsTests
 
-### Community 39 - "a"
-Cohesion: 0.05
-Nodes (24): a(), aa(), Ae(), afterDatasetsUpdate(), Bo(), buildTicks(), configure(), determineDataLimits() (+16 more)
-
-### Community 40 - "DateTime"
-Cohesion: 0.11
-Nodes (3): Initial, JalaliDateExtensions, ProfitLossPeriodExtensions
+### Community 39 - "o"
+Cohesion: 0.07
+Nodes (21): a(), aa(), Ae(), afterDatasetsUpdate(), determineDataLimits(), Di(), g(), Gs() (+13 more)
 
 ### Community 41 - "BaseRepo"
-Cohesion: 0.13
+Cohesion: 0.10
 Nodes (5): BaseRepo, Context, Table, PeopleDataService, Logger
 
 ### Community 43 - "ProductListItemViewModel"
-Cohesion: 0.11
-Nodes (10): CustomerDetailsViewModel, ProductListItemViewModel, ManufacturerId, ManufacturerName, ModelId, ModelName, PartNumberLabel, SuggestedPrice (+2 more)
+Cohesion: 0.06
+Nodes (15): MobileShop.Models.ViewModels.Web, CustomerDetailsViewModel, DashboardStockSummary, FactorPdfResult, PartyOptionViewModel, ProductListItemViewModel, ManufacturerId, ManufacturerName (+7 more)
 
 ### Community 44 - "oo"
-Cohesion: 0.11
-Nodes (7): ca, da(), io(), na(), no(), oo, $s
+Cohesion: 0.16
+Nodes (4): io(), no(), oo, $s
 
 ### Community 45 - "test-install.sh"
 Cohesion: 0.26
@@ -470,44 +480,36 @@ Cohesion: 0.29
 Nodes (12): enhance(), build(), choose(), close(), fitLongestOption(), highlight(), move(), open() (+4 more)
 
 ### Community 48 - "IndexModel"
-Cohesion: 0.06
-Nodes (12): MobileShop.Web.Pages, MobileShop.Services.DataServices.Api, ApiAccountDataService, ApiHomeDataService, IHomeDataService, ErrorModel, RequestId, ShowRequestId (+4 more)
-
-### Community 49 - "ProfitLossTests.CreateModel"
-Cohesion: 0.13
-Nodes (6): MobileShop.Tests.Web.Pages.Reports, EmployeeShareInput, EmployeeId, SharePercent, EmployeeShareViewModel, ProfitLossTests
+Cohesion: 0.11
+Nodes (6): MobileShop.Services.DataServices.Api, ApiHomeDataService, IHomeDataService, IndexModel, RecentTransactions, Stock
 
 ### Community 50 - "ProfitLossModel"
-Cohesion: 0.06
-Nodes (21): ApiReportsDataService, IReportsDataService, ProfitLossModel, DistributionError, DistributionRows, EditableShares, EffectiveFrom, EffectiveTo (+13 more)
+Cohesion: 0.08
+Nodes (20): IReportsDataService, ProfitLossModel, DistributionError, DistributionRows, EditableShares, EffectiveFrom, EffectiveTo, EmptyDatabaseNote (+12 more)
 
-### Community 51 - "PowerBankPort"
-Cohesion: 0.14
-Nodes (10): ConnectorConfiguration, PowerBankPortConfiguration, Connector, Name, PowerBankPort, ConnectorId, ConnectorNavigation, PortNumber (+2 more)
+### Community 51 - "MobileShop.Models.Entities.Configuration"
+Cohesion: 0.06
+Nodes (28): MobileShop.Models.Entities.Configuration, ConnectorConfiguration, PowerBankPortConfiguration, ShopProfileConfiguration, SmartWatchConfiguration, TabletConfiguration, UserConfiguration, Connector (+20 more)
 
 ### Community 52 - "ProductCreateDefinition"
 Cohesion: 0.38
 Nodes (3): MobileShop.Web.Pages.Shared, ProductCreateDefinition, ProductCreateRegistry
 
 ### Community 53 - "TransactionFactorViewModel"
-Cohesion: 0.27
-Nodes (7): TransactionFactorLineViewModel, PaidAmount, TransactionFactorRowViewModel, TransactionFactorViewModel, Lines, TotalPrice, TransactionFactorExtensionsTests
+Cohesion: 0.16
+Nodes (10): TransactionFactorLineViewModel, PaidAmount, TransactionFactorRowViewModel, TransactionFactorViewModel, Lines, TotalPrice, TransactionListItemViewModel, CustomerId (+2 more)
 
 ### Community 54 - "Product"
-Cohesion: 0.08
-Nodes (25): Product, AppleIdProfile, AppleInfoProfile, Barcode, CableProfile, CameraLensProtectorProfile, CaseProfile, ChargerProfile (+17 more)
+Cohesion: 0.07
+Nodes (26): ProductConfiguration, Product, AppleIdProfile, AppleInfoProfile, Barcode, CableProfile, CameraLensProtectorProfile, CaseProfile (+18 more)
 
 ### Community 55 - "CreatePhoneInputModel"
 Cohesion: 0.10
 Nodes (20): CreatePhoneInputModel, ColorId, GuaranteeCorporation, GuaranteeExpiry, GuaranteeNotes, HasGuarantee, IMEI1, IMEI2 (+12 more)
 
 ### Community 56 - "MobileShop.Tests/GlobalUsings.cs"
-Cohesion: 0.07
-Nodes (3): MobileShop.Services.PDF.Settings, MobileShop.Dal.Initialization, MobileShop.Services.PDF
-
-### Community 57 - "MobileShop.Models.ViewModels.Web"
-Cohesion: 0.08
-Nodes (7): MobileShop.Models.ViewModels.Web, DashboardStockSummary, FactorPdfResult, PartyOptionViewModel, ProductTransactionViewModel, ShopProfileView, TransactionCardViewModel
+Cohesion: 0.06
+Nodes (4): MobileShop.Web.Pages.Account, MobileShop.Services.PDF, MobileShop.Services.Security, MobileShop.Services.DataServices.Interfaces
 
 ### Community 58 - "ProductsDataService"
 Cohesion: 0.09
@@ -518,44 +520,44 @@ Cohesion: 0.24
 Nodes (14): abs_path(), check_db_sentinel(), detect_host_rid(), fail(), free_port(), login_and_save_cookies(), pass(), poll_url_200() (+6 more)
 
 ### Community 60 - "AccountDataServiceTests"
-Cohesion: 0.19
+Cohesion: 0.21
 Nodes (3): AccountDataService, Logger, AccountDataServiceTests
 
 ### Community 61 - "MobileShop.Models.Enums"
 Cohesion: 0.07
 Nodes (24): MobileShop.Models.Enums, HeadphoneConnection, Wired, WiredAndWireless, Wireless, HeadphoneKind, Earbuds, Headset (+16 more)
 
+### Community 62 - "AppDbContext"
+Cohesion: 0.18
+Nodes (3): SampleDataInitializer, SampleDataSeedTests, ConnectionString
+
 ### Community 63 - "ReportsDataServiceTests"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (3): ReportsDataService, Logger, ReportsDataServiceTests
 
-### Community 64 - "DistributionCalculator.Calculate"
-Cohesion: 0.11
-Nodes (18): MobileShop.Tests.Services.Logging, CreateCaseInputModel, CompatibleModelIds, Count, ManufacturerId, Notes, Price, ProfitAmount (+10 more)
-
 ### Community 65 - "MobileShop.Tests.Models.Extensions"
-Cohesion: 0.17
-Nodes (3): MobileShop.Tests.Models.Extensions, JalaliDateExtensionsTests, SecondHandExtensionsTests
+Cohesion: 0.10
+Nodes (10): MobileShop.Tests.Models.Extensions, SecondHandConfiguration, SecondHand, Notes, ProductId, ProductNavigation, TestPeriodDays, UsedDurationDays (+2 more)
 
 ### Community 67 - "CreateHeadphoneInputModel"
 Cohesion: 0.11
 Nodes (18): CreateHeadphoneInputModel, ColorId, Connection, ConnectorId, Count, GuaranteeCorporation, GuaranteeExpiry, GuaranteeNotes (+10 more)
 
 ### Community 68 - "Model"
-Cohesion: 0.13
-Nodes (13): ModelConfiguration, Model, CameraLensProtectorFits, CaseFits, CategoryId, CategoryNavigation, GlassFits, ManufacturerId (+5 more)
+Cohesion: 0.06
+Nodes (30): Category, Models, Name, CategoryConfiguration, ManufacturerConfiguration, ModelConfiguration, PartNumberConfiguration, Manufacturer (+22 more)
 
 ### Community 69 - "MobileShop.Models.Extensions"
 Cohesion: 0.09
 Nodes (4): MobileShop.Models.Extensions, MoneyExtensions, PhoneNumberExtensions, SecondHandExtensions
 
-### Community 70 - "MobileShop.Services.DataServices.Interfaces"
-Cohesion: 0.15
-Nodes (3): MobileShop.Services.DataServices.Interfaces, IAccountDataService, IShopPartyDataService
+### Community 70 - "ShopProfileDataService"
+Cohesion: 0.09
+Nodes (7): MobileShop.Services.DataServices.Dal, ShopProfiles, HomeDataService, Logger, ShopPartyDataService, ShopProfileDataService, IShopPartyDataService
 
 ### Community 71 - "TransactionFactorViewModel"
-Cohesion: 0.10
-Nodes (10): FakePdfGenerator, LastAppleIdFactor, LastFactor, FakePdfGenerator, LastAppleIdFactor, LastFactor, FakePdfGenerator, LastAppleIdFactor (+2 more)
+Cohesion: 0.09
+Nodes (11): IPdfGenerator, FakePdfGenerator, LastAppleIdFactor, LastFactor, FakePdfGenerator, LastAppleIdFactor, LastFactor, FakePdfGenerator (+3 more)
 
 ### Community 72 - "PageModel"
 Cohesion: 0.04
@@ -566,11 +568,11 @@ Cohesion: 0.13
 Nodes (15): CreateTabletInputModel, GuaranteeCorporation, GuaranteeExpiry, GuaranteeNotes, HasGuarantee, IsSecondHand, ManufacturerId, ModelId (+7 more)
 
 ### Community 74 - "Headphone"
-Cohesion: 0.15
-Nodes (10): Headphone, Connection, ConnectorId, ConnectorNavigation, HasMicrophone, Kind, NoiseCancelling, Notes (+2 more)
+Cohesion: 0.13
+Nodes (11): HeadphoneConfiguration, Headphone, Connection, ConnectorId, ConnectorNavigation, HasMicrophone, Kind, NoiseCancelling (+3 more)
 
 ### Community 76 - "CreatePowerBankInputModel"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (13): CreatePowerBankInputModel, CapacityMah, Count, ManufacturerId, MaxWattage, ModelId, Pd, PortCount (+5 more)
 
 ### Community 77 - "AppLoggingSettings"
@@ -578,32 +580,32 @@ Cohesion: 0.09
 Nodes (11): MobileShop.Services.Logging.Configuration, MobileShop.Services.Logging.Settings, MobileShop.Api.Extensions, MobileShop.Services, ApiApplicationBuilderExtensions, LoggingsConfiguration, LogFilePath, AppLoggingSettings (+3 more)
 
 ### Community 78 - "MobileShop.Services/GlobalUsings.cs"
-Cohesion: 0.06
-Nodes (8): MobileShop.Models.ViewModels, MobileShop.Models.Entities.Base, MobileShop.Dal.Repo, MobileShop.Services.Security, BaseEntity, Id, IsDeleted, TimeStamp
+Cohesion: 0.08
+Nodes (6): MobileShop.Services.PDF.Settings, MobileShop.Models.ViewModels, MobileShop.Dal.Repo, MobileShop.Models.Settings, MoneyLimits, ShopLabels
 
 ### Community 79 - "CreateLaptopModel"
-Cohesion: 0.06
-Nodes (35): CreateLaptopInputModel, CpuId, DisplaySize, GpuId, GuaranteeCorporation, GuaranteeExpiry, GuaranteeNotes, HasGuarantee (+27 more)
+Cohesion: 0.09
+Nodes (17): CreateDeviceModelTests, CreateLaptopModel, Corporations, Cpus, Gpus, Input, Manufacturers, Message (+9 more)
 
 ### Community 80 - "QuestPdfGeneratorTests"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (3): MobileShop.Tests.Services.PDF, AppleIdFactorViewModel, QuestPdfGeneratorTests
 
 ### Community 81 - "s"
-Cohesion: 0.10
-Nodes (13): Be(), bo, H(), _i(), ii(), ji(), label(), ne() (+5 more)
+Cohesion: 0.07
+Nodes (18): an(), Be(), bo, De(), H(), _i(), ii(), ji() (+10 more)
 
-### Community 83 - "LoginModel"
-Cohesion: 0.18
-Nodes (6): MobileShop.Web.Pages.Account, LoginModel, Message, Password, ReturnUrl, Username
+### Community 83 - "Ro"
+Cohesion: 0.13
+Nodes (5): buildTicks(), Ci(), init(), mo(), Ro
 
 ### Community 84 - "PeopleIndexModel"
-Cohesion: 0.10
-Nodes (13): MobileShop.Tests.Web.Pages.People, CustomerListItemViewModel, SellerListItemViewModel, PeopleIndexModelTests, PeopleIndexModel, ActivityColumnLabel, Ascending, People (+5 more)
+Cohesion: 0.12
+Nodes (12): CustomerListItemViewModel, SellerListItemViewModel, PeopleIndexModelTests, PeopleIndexModel, ActivityColumnLabel, Ascending, People, PersonRow (+4 more)
 
-### Community 85 - "Task"
-Cohesion: 0.03
-Nodes (6): ApiPeopleDataService, IPeopleDataService, SellersModelTests, PersonCreateHandlerTests, StubPeopleDataService, CreateCustomerResult
+### Community 85 - "ServiceResult"
+Cohesion: 0.04
+Nodes (17): CreateCustomerInputModel, FirstName, LastName, NationalId, Notes, PhoneNumber, CreateSellerInputModel, EntityType (+9 more)
 
 ### Community 86 - "http"
 Cohesion: 0.13
@@ -613,29 +615,25 @@ Nodes (15): ASPNETCORE_ENVIRONMENT, applicationUrl, commandName, dotnetRunMessag
 Cohesion: 0.13
 Nodes (15): CreateSmartWatchInputModel, GuaranteeCorporation, GuaranteeExpiry, GuaranteeNotes, HasGuarantee, IsSecondHand, ManufacturerId, ModelId (+7 more)
 
-### Community 88 - "CreateChargerModel"
-Cohesion: 0.18
-Nodes (6): CreateChargerModel, Input, Manufacturers, Message, Models, SuccessMessage
-
 ### Community 89 - "http"
 Cohesion: 0.13
 Nodes (15): ASPNETCORE_ENVIRONMENT, applicationUrl, commandName, dotnetRunMessages, environmentVariables, launchBrowser, applicationUrl, commandName (+7 more)
 
-### Community 91 - "Category"
-Cohesion: 0.15
-Nodes (4): Category, Models, Name, PartNumberEfTests
+### Community 91 - "CreateAppleIdInputModel"
+Cohesion: 0.10
+Nodes (11): CreateAppleIdInputModel, Email, Notes, Password, Price, ProfitAmount, ProfitPercent, SecurityAnswer1 (+3 more)
 
-### Community 92 - "CreateCaseModel"
-Cohesion: 0.18
-Nodes (7): CreateCaseModel, FitTemplate, Input, Manufacturers, Message, SelectedFits, SuccessMessage
+### Community 92 - "ProductsDataService.CreateGlassesAsync"
+Cohesion: 0.14
+Nodes (8): CreateGlassInputModel, CompatibleModelIds, Count, GlassManufacturerId, Price, ProfitAmount, ProfitPercent, SellerId
 
 ### Community 93 - "IPasswordHasher.Hash"
-Cohesion: 0.23
+Cohesion: 0.21
 Nodes (4): MobileShop.Tests.Services.Security, ArgonPasswordHasher, IPasswordHasher, ArgonPasswordHasherTests
 
-### Community 95 - "Ss"
-Cohesion: 0.21
-Nodes (6): bs(), ge(), ms(), Ss, ws(), xs()
+### Community 94 - "AppDbContext"
+Cohesion: 0.07
+Nodes (18): AppDbContext, AppleInfos, CameraLensProtectorModelFits, CaseModelFits, Categories, Colors, Connectors, Cpus (+10 more)
 
 ### Community 97 - "draft"
 Cohesion: 0.12
@@ -657,10 +655,6 @@ Nodes (7): MobileShop.Dal.EfStructures, ModelBuilderExtensions, SolutionPaths, D
 Cohesion: 0.27
 Nodes (15): clearSearchLoading(), clearSelection(), clearSuggestedPrice(), closeResults(), filteredCatalog(), openResults(), populateManufacturers(), populateModels() (+7 more)
 
-### Community 103 - "xt"
-Cohesion: 0.12
-Nodes (3): As, Ts, xt
-
 ### Community 104 - "StorageCapacity"
 Cohesion: 0.12
 Nodes (13): DeviceSpecConfiguration, StorageCapacityConfiguration, DeviceSpec, ChargeSpeed, ProductId, ProductNavigation, Ram, StorageCapacityId (+5 more)
@@ -677,53 +671,53 @@ Nodes (16): GH_TOKEN, IS_DRAFT, IS_PRERELEASE, RAW_VERSION, RID, TAG, steps, ste
 Cohesion: 0.17
 Nodes (11): CreateCableInputModel, Connector1Id, Connector2Id, Count, Length, ManufacturerId, ModelId, Price (+3 more)
 
-### Community 109 - "Tablet"
-Cohesion: 0.29
-Nodes (5): TabletConfiguration, Tablet, Notes, ProductId, ProductNavigation
+### Community 108 - "ProfitPercentRangeTests"
+Cohesion: 0.21
+Nodes (3): MobileShop.Tests.Models.ViewModels, ProfitPercentRangeTests, InputModelTypes
 
-### Community 111 - "MobileShop.Models.Entities.Configuration"
+### Community 109 - "MobileShop.Tests.Dal.BaseClass"
+Cohesion: 0.12
+Nodes (7): MobileShop.Tests.Dal.BaseClass, ConnectorTestData, RepoTestBase, Context, SqliteRepoTestBase, ConnectionString, Context
+
+### Community 110 - "PageResult"
 Cohesion: 0.07
-Nodes (16): MobileShop.Models.Entities.Configuration, AppleIdConfiguration, CaseConfiguration, CaseModelFitConfiguration, CategoryConfiguration, GlassConfiguration, GlassModelFitConfiguration, HeadphoneConfiguration (+8 more)
+Nodes (10): CreatePhoneModelTests, CreatePhoneModel, Colors, Corporations, Input, Manufacturers, Message, Models (+2 more)
+
+### Community 111 - "AppleId"
+Cohesion: 0.15
+Nodes (10): AppleId, Email, Notes, Password, ProductId, ProductNavigation, SecurityAnswer1, SecurityAnswer2 (+2 more)
 
 ### Community 112 - "navigation-menu.js"
 Cohesion: 0.35
 Nodes (11): applyCompact(), clearPanelCloseState(), close(), finishClose(), isWithinNavigation(), open(), scheduleClose(), scheduleCompact() (+3 more)
 
 ### Community 113 - "DatabaseMigrator"
-Cohesion: 0.11
+Cohesion: 0.13
 Nodes (6): DatabaseMigrator, SchemaColumn, DeclaredType, Name, NotNullFlag, PrimaryKey
 
-### Community 114 - "TransactionFactorViewModelTests"
-Cohesion: 0.12
-Nodes (7): MobileShop.Tests.Models.ViewModels, TransactionFactorExtensions, ProfitLossRowViewModel, Profit, ProfitPercent, ProfitLossRowViewModelTests, TransactionFactorViewModelTests
-
 ### Community 116 - "Cable"
-Cohesion: 0.10
-Nodes (11): Cable, Connector1Id, Connector1Navigation, Connector2Id, Connector2Navigation, Length, Notes, ProductId (+3 more)
+Cohesion: 0.17
+Nodes (10): Cable, Connector1Id, Connector1Navigation, Connector2Id, Connector2Navigation, Length, Notes, ProductId (+2 more)
 
 ### Community 118 - "IndexModel"
-Cohesion: 0.11
-Nodes (16): IndexModel, Availability, AvailabilityRoute, ManufacturerId, ManufacturerOptions, ModelId, ModelOptions, NameColumnLabel (+8 more)
+Cohesion: 0.09
+Nodes (17): IndexModelTests, IndexModel, Availability, AvailabilityRoute, ManufacturerId, ManufacturerOptions, ModelId, ModelOptions (+9 more)
 
 ### Community 119 - "CreatePhoneModel"
 Cohesion: 0.05
-Nodes (20): MobileShop.Web.Pages.Products, CreateAppleIdModel, Input, Message, SuccessMessage, CreatePhoneModel, Colors, Corporations (+12 more)
+Nodes (17): MobileShop.Web.Pages.Products, CreateAppleIdModel, Input, Message, SuccessMessage, CreateChargerModel, Input, Manufacturers (+9 more)
 
 ### Community 120 - "EditModel"
-Cohesion: 0.15
-Nodes (9): EditModel, Colors, CompatibleModelOptions, Connectors, Corporations, Manufacturers, PartNumbers, Product (+1 more)
+Cohesion: 0.12
+Nodes (11): PhoneNumberExtensionsTests, EditModelTests, EditModel, Colors, CompatibleModelOptions, Connectors, Corporations, Manufacturers (+3 more)
 
 ### Community 121 - "check.sh"
 Cohesion: 0.29
 Nodes (12): check_dotnet(), check_graphify(), commit_graphify(), DOTNET_CLI_TELEMETRY_OPTOUT, DOTNET_NOLOGO, main(), print_errors(), print_summary() (+4 more)
 
-### Community 122 - "Fact"
-Cohesion: 0.04
-Nodes (31): AppleId, Email, Notes, Password, ProductId, ProductNavigation, SecurityAnswer1, SecurityAnswer2 (+23 more)
-
 ### Community 123 - "Phone"
-Cohesion: 0.08
-Nodes (20): PartNumberConfiguration, PhoneConfiguration, PartNumber, Code, ModelId, ModelNavigation, Phones, SupportsDualSim (+12 more)
+Cohesion: 0.14
+Nodes (12): PhoneConfiguration, Phone, IMEI1, IMEI2, Notes, OwnershipTransferred, PartNumberId, PartNumberNavigation (+4 more)
 
 ### Community 124 - "distribution-shares.js"
 Cohesion: 0.47
@@ -738,8 +732,8 @@ Cohesion: 0.18
 Nodes (11): HeadphoneMigratedRow, Connection, ConnectorId, ConnectorName, HasMicrophone, Id, IsDeleted, Kind (+3 more)
 
 ### Community 128 - "ShopPartyResolver.ResolveAsync"
-Cohesion: 0.11
-Nodes (10): Customers, People, Sellers, ShopProfiles, ShopPartyDataService, ShopProfileDataService, ShopParty, ShopPartyResolver (+2 more)
+Cohesion: 0.12
+Nodes (10): MobileShop.Services.DataServices.Shared, MobileShop.Tests.Services.DataServices.Shared, Customers, People, Sellers, GlassModelNaming, ShopParty, ShopPartyResolver (+2 more)
 
 ### Community 130 - "Transaction"
 Cohesion: 0.06
@@ -749,9 +743,13 @@ Nodes (25): CustomerConfiguration, SellerConfiguration, TransactionConfiguration
 Cohesion: 0.17
 Nodes (12): os, platform, rid, publish, include, name, needs, runs-on (+4 more)
 
-### Community 132 - "GlassModelNaming.Build"
-Cohesion: 0.19
-Nodes (4): MobileShop.Services.DataServices.Shared, MobileShop.Tests.Services.DataServices.Shared, GlassModelNaming, GlassModelNamingTests
+### Community 133 - "CreateGlassModelTests"
+Cohesion: 0.13
+Nodes (8): CreateGlassModelTests, CreateGlassModel, FitTemplate, Input, Manufacturers, Message, SelectedFits, SuccessMessage
+
+### Community 135 - "WebApplicationBuilderExtensions.ConfigureApp"
+Cohesion: 0.15
+Nodes (7): RunningAddressExtensions, WebApplicationBuilderExtensions, LoginModel, Message, Password, ReturnUrl, Username
 
 ### Community 136 - "ProfitLossInterval"
 Cohesion: 0.22
@@ -777,9 +775,9 @@ Nodes (11): CreatePortableStorageInputModel, Count, ManufacturerId, ModelId, Pri
 Cohesion: 0.18
 Nodes (10): MobileShop.Web.Pages.Reports, AutomaticPreset, All, Month, Today, Week, Year, DateRangeMode (+2 more)
 
-### Community 144 - "MobileShop.Models.Settings"
-Cohesion: 0.40
-Nodes (3): MobileShop.Models.Settings, MoneyLimits, ShopLabels
+### Community 144 - "MobileShop.Dal/GlobalUsings.cs"
+Cohesion: 0.11
+Nodes (6): MobileShop.Models.Entities.Base, MobileShop.Dal.Initialization, BaseEntity, Id, IsDeleted, TimeStamp
 
 ### Community 145 - "log.ps1"
 Cohesion: 0.47
@@ -805,6 +803,10 @@ Nodes (8): Charger, Notes, Pd, PortCount, ProductId, ProductNavigation, Wattage,
 Cohesion: 0.22
 Nodes (7): AppleInfo, BatteryHealth, ChargeCycle, Notes, ProductId, ProductNavigation, AppleInfoConfiguration
 
+### Community 157 - "CreateLaptopInputModel"
+Cohesion: 0.11
+Nodes (18): CreateLaptopInputModel, CpuId, DisplaySize, GpuId, GuaranteeCorporation, GuaranteeExpiry, GuaranteeNotes, HasGuarantee (+10 more)
+
 ### Community 217 - "release.yml"
 Cohesion: 0.22
 Nodes (8): concurrency, cancel-in-progress, group, env, DOTNET_CLI_TELEMETRY_OPTOUT, DOTNET_NOLOGO, jobs, name
@@ -817,44 +819,40 @@ Nodes (9): release, permissions, contents, if, name, needs, permissions, runs-on
 Cohesion: 0.22
 Nodes (9): with, dotnet-version, if-no-files-found, key, merge-multiple, name, path, pattern (+1 more)
 
-### Community 221 - "User"
-Cohesion: 0.25
-Nodes (6): UserConfiguration, User, PasswordHash, PersonId, PersonNavigation, Username
-
 ### Community 222 - "TransactionsDataService"
-Cohesion: 0.08
-Nodes (7): MobileShop.Services.DataServices.Dal, Phones, Transactions, HomeDataService, Logger, TransactionsDataService, Logger
+Cohesion: 0.13
+Nodes (3): Transactions, TransactionsDataService, Logger
 
 ### Community 223 - "CreateSmartWatchModel"
-Cohesion: 0.21
+Cohesion: 0.17
 Nodes (7): CreateSmartWatchModel, Corporations, Input, Manufacturers, Message, Models, SuccessMessage
 
 ### Community 224 - "PortableStorage"
 Cohesion: 0.17
 Nodes (9): PortableStorageConfiguration, PortableStorage, Kind, Notes, ProductId, ProductNavigation, Speed, StorageCapacityId (+1 more)
 
-### Community 226 - "CreateSellerInputModel"
-Cohesion: 0.25
-Nodes (6): CreateSellerInputModel, EntityType, FirstName, LastName, Notes, PhoneNumber
-
 ### Community 227 - "DatabaseMigrationStatus"
 Cohesion: 0.29
 Nodes (6): DatabaseMigrationResult, DatabaseMigrationStatus, Baselined, Created, Upgraded, UpToDate
 
-### Community 229 - "Employee"
-Cohesion: 0.25
-Nodes (7): Employee, HireDate, IsActive, Notes, PersonId, PersonNavigation, SharePercent
+### Community 232 - "List"
+Cohesion: 0.18
+Nodes (9): CreateCaseInputModel, CompatibleModelIds, Count, ManufacturerId, Notes, Price, ProfitAmount, ProfitPercent (+1 more)
 
 ### Community 233 - "CableMigratedRow"
 Cohesion: 0.20
 Nodes (10): CableMigratedRow, Connector1Id, Connector1Name, Connector2Id, Connector2Name, Id, IsDeleted, Length (+2 more)
+
+### Community 237 - "TransactionDirection"
+Cohesion: 0.21
+Nodes (3): TransactionFactorExtensions, TransactionCardViewModel, TransactionDetailsViewModel
 
 ### Community 238 - "HeadphoneLegacyRow"
 Cohesion: 0.20
 Nodes (10): HeadphoneLegacyRow, Connection, Connector, HasMicrophone, Id, IsDeleted, Kind, NoiseCancelling (+2 more)
 
 ### Community 239 - "ShopProfileModel"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (5): IShopProfileDataService, ShopProfileModelTests, ShopProfileModel, Input, Message
 
 ### Community 240 - "validate"
@@ -865,17 +863,37 @@ Nodes (8): validate, semver, tag, if, name, outputs, runs-on, timeout-minutes
 Cohesion: 0.22
 Nodes (3): MobileShop.Tests.Dal.Initialization, DatabaseInitializer, DatabaseInitializerTests
 
+### Community 242 - "CreateCameraLensProtectorInputModel"
+Cohesion: 0.18
+Nodes (9): CreateCameraLensProtectorInputModel, CompatibleModelIds, Count, ManufacturerId, Notes, Price, ProfitAmount, ProfitPercent (+1 more)
+
+### Community 243 - "IndexModel"
+Cohesion: 0.11
+Nodes (11): MobileShop.Web.Pages.Transactions, IndexModel, CustomerId, Customers, DateRange, Direction, Order, SelectedIds (+3 more)
+
 ### Community 246 - "dry_run"
 Cohesion: 0.40
 Nodes (5): default, description, required, type, dry_run
 
-### Community 253 - "SecondHand"
+### Community 247 - "ErrorModel"
 Cohesion: 0.20
-Nodes (7): SecondHandConfiguration, SecondHand, Notes, ProductId, ProductNavigation, TestPeriodDays, UsedDurationDays
+Nodes (5): MobileShop.Web.Pages, ErrorModel, RequestId, ShowRequestId, PrivacyModel
+
+### Community 249 - "ProfitLossRowViewModel"
+Cohesion: 0.36
+Nodes (4): ProfitLossRowViewModel, Profit, ProfitPercent, ProfitLossRowViewModelTests
+
+### Community 250 - "DistributionRow"
+Cohesion: 0.20
+Nodes (7): DistributionCalculator, DistributionRow, CalculatedAmount, EmployeeId, EmployeeName, IsLossPeriod, SharePercent
 
 ### Community 254 - "MobileShop.Dal.Migrations"
-Cohesion: 0.04
-Nodes (15): MobileShop.Dal.Migrations, AddPhoneColor, NormalizeCatalog, AddPartNumber, UseIntegerRialMoney, WidenMoneyToLong, AddPowerBankPortsAndPhoneSimSupport, AddCpuGpuLookups (+7 more)
+Cohesion: 0.06
+Nodes (10): MobileShop.Dal.Migrations, Initial, WidenMoneyToLong, AddAppleIdSecurityAnswers, SeedZoneMobileShopParty, AddShopProfile, AddHeadphones, CreateConnectorsTable (+2 more)
+
+### Community 255 - "ProfitLossModel.OnPostSaveSharesAsync"
+Cohesion: 0.21
+Nodes (5): EmployeeShareInput, EmployeeId, SharePercent, EmployeeSharesResult, Ok
 
 ### Community 259 - "CableLegacyFullRow"
 Cohesion: 0.25
@@ -884,10 +902,6 @@ Nodes (8): CableLegacyFullRow, Connector1, Connector2, Id, IsDeleted, Length, No
 ### Community 260 - "PowerBankPortMigratedRow"
 Cohesion: 0.25
 Nodes (8): PowerBankPortMigratedRow, ConnectorId, ConnectorName, Id, IsDeleted, PortNumber, PowerBankId, TimeStamp
-
-### Community 263 - "TransactionListItemViewModel"
-Cohesion: 0.38
-Nodes (3): TransactionListItemViewModel, CustomerId, HasAppleIdFactor
 
 ### Community 264 - "PowerBankPortLegacyRow"
 Cohesion: 0.29
@@ -910,24 +924,24 @@ Cohesion: 0.67
 Nodes (3): LegacyCableRow, Connector1, Connector2
 
 ## Knowledge Gaps
-- **1000 isolated node(s):** `net10.0`, `Microsoft.AspNetCore.OpenApi (10.0.12)`, `Microsoft.NET.Sdk.Web`, `Root`, `IsPublishedLayout` (+995 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1482 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **112 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1008 isolated node(s):** `SellerId`, `ManufacturerId`, `CompatibleModelIds`, `Notes`, `Price` (+1003 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1490 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **122 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `MigrationChainTests` connect `MigrationChainTests` to `CableLegacyFullRow`, `PowerBankPortMigratedRow`, `Theory`, `BaseRepoTests`, `PowerBankPortLegacyRow`, `CableMigratedRow`, `LegacyMoneyUpgradeTests.Legacy_money_upgrade_preserves_rows_and_rounds_fractions`, `MigrationChainTests.Snapshot_matches_the_current_model`, `HeadphoneLegacyRow`, `ForeignKeyRow`, `ConnectorRow`, `IndexRow`, `LegacyCableRow`, `AppDbContext`, `HeadphoneMigratedRow`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
-- **What connects `net10.0`, `Microsoft.AspNetCore.OpenApi (10.0.12)`, `Microsoft.NET.Sdk.Web` to the rest of the system?**
-  _1000 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `EditProductInputModel` connect `EditProductInputModel` to `MobileShop.Models.ViewModels.Web.BindModels`, `PortableStorage`, `ProductsDataService`, `Model`, `List`, `DateTime`, `Headphone`, `EditModel`, `Fact`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+- **What connects `SellerId`, `ManufacturerId`, `CompatibleModelIds` to the rest of the system?**
+  _1008 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `tn` be split into smaller, more focused modules?**
-  _Cohesion score 0.039619047619047616 - nodes in this community are weakly interconnected._
-- **Why does `AppDbContext` connect `AppDbContext` to `ShopPartyResolver.ResolveAsync`, `DistributionCalculator.Calculate`, `MobileShop.Dal.EfStructures`, `MobileShop.Dal.Migrations`, `Product`, `ProductsDataService`, `AccountDataServiceTests`, `TransactionsDataService`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+  _Cohesion score 0.03758963682627805 - nodes in this community are weakly interconnected._
+- **Why does `CreateAppleIdInputModel` connect `CreateAppleIdInputModel` to `MobileShop.Models.ViewModels.Web.BindModels`, `Fact`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `chart.umd.min.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.022583680602231482 - nodes in this community are weakly interconnected._
-- **Why does `EditProductInputModel` connect `EditProductInputModel` to `MobileShop.Models.ViewModels.Web.BindModels`, `PortableStorage`, `DistributionCalculator.Calculate`, `EditModelTests.CreateProductForTypeAsync`, `Theory`, `DateTime`, `Headphone`, `Task`, `Fact`, `Category`?**
+  _Cohesion score 0.021202310670983306 - nodes in this community are weakly interconnected._
+- **Why does `MobileShop.Models.Enums` connect `MobileShop.Models.Enums` to `MobileShop.Dal/GlobalUsings.cs`, `MobileShop.Tests/GlobalUsings.cs`, `MobileShop.Services/GlobalUsings.cs`?**
   _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Should `Person` be split into smaller, more focused modules?**
-  _Cohesion score 0.11561561561561562 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1073170731707317 - nodes in this community are weakly interconnected._
