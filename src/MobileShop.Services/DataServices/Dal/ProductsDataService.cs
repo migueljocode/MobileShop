@@ -56,7 +56,10 @@ public class ProductsDataService(
         "CaseProfile.ModelFits.ModelNavigation",
         "GlassProfile",
         "GlassProfile.ModelFits",
-        "GlassProfile.ModelFits.ModelNavigation"
+        "GlassProfile.ModelFits.ModelNavigation",
+        "CameraLensProtectorProfile",
+        "CameraLensProtectorProfile.ModelFits",
+        "CameraLensProtectorProfile.ModelFits.ModelNavigation"
     ];
 
     /// <summary>Gets the structured logger for this products service.</summary>
@@ -67,7 +70,7 @@ public class ProductsDataService(
     {
         var rows = new List<ProductListItemViewModel>();
         var normalizedType = type?.Trim().ToLowerInvariant();
-        var showAll = string.IsNullOrEmpty(normalizedType) || normalizedType == "all" || normalizedType is not ("phone" or "appleid" or "glass" or "tablet" or "smartwatch" or "laptop" or "cable" or "charger" or "powerbank" or "portablestorage" or "headphone" or "case");
+        var showAll = string.IsNullOrEmpty(normalizedType) || normalizedType == "all" || normalizedType is not ("phone" or "appleid" or "glass" or "tablet" or "smartwatch" or "laptop" or "cable" or "charger" or "powerbank" or "portablestorage" or "headphone" or "case" or "cameralensprotector");
         var hasPartNumberFilter = partNumberId is > 0;
         if (showAll || normalizedType == "phone")
         {
@@ -146,6 +149,8 @@ public class ProductsDataService(
             rows.AddRange((await products.SelectAllAsync(product => product.HeadphoneProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Headphone", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "case")
             rows.AddRange((await products.SelectAllAsync(product => product.CaseProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Case", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+        if (showAll || normalizedType == "cameralensprotector")
+            rows.AddRange((await products.SelectAllAsync(product => product.CameraLensProtectorProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
 
         var filteredRows = availability switch
         {
@@ -222,7 +227,7 @@ public class ProductsDataService(
     public async Task<ProductDetailsViewModel?> GetDetailsAsync(int id, string type)
     {
         type = NormalizeDetailsType(type);
-        if (type is not ("phone" or "appleid" or "glass" or "tablet" or "smartwatch" or "laptop" or "cable" or "charger" or "powerbank" or "portablestorage" or "headphone" or "case"))
+        if (type is not ("phone" or "appleid" or "glass" or "tablet" or "smartwatch" or "laptop" or "cable" or "charger" or "powerbank" or "portablestorage" or "headphone" or "case" or "cameralensprotector"))
             return null;
 
         ProductDetailsViewModel? details;
@@ -339,6 +344,28 @@ public class ProductsDataService(
         else if (string.Equals(type, "case", StringComparison.OrdinalIgnoreCase))
         {
             details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Case", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { CompatibleModels = product.CaseProfile!.ModelFits.Select(fit => fit.ModelNavigation.Name).ToList(), Notes = product.CaseProfile.Notes });
+        }
+        else if (string.Equals(type, "cameralensprotector", StringComparison.OrdinalIgnoreCase))
+        {
+            details = await products.SelectAsync(
+                product => product.Id == id && product.CameraLensProtectorProfile != null,
+                product => new ProductDetailsViewModel(
+                    "Camera Lens Protector",
+                    product.Id,
+                    product.ModelNavigation.ManufacturerNavigation.Name,
+                    product.ModelNavigation.Name,
+                    "Barcode: " + product.Barcode,
+                    null,
+                    product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold",
+                    product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"),
+                    product.SecondHandProfile != null)
+                {
+                    CompatibleModels = product.CameraLensProtectorProfile!.ModelFits
+                        .Where(fit => !fit.IsDeleted)
+                        .Select(fit => fit.ModelNavigation.Name)
+                        .ToList(),
+                    Notes = product.CameraLensProtectorProfile.Notes,
+                });
         }
         else if (string.Equals(type, "phone", StringComparison.Ordinal))
         {
@@ -1137,6 +1164,51 @@ public class ProductsDataService(
         return new ServiceResult(true, null, null, batch[0].Id);
     }
 
+    public async Task<ServiceResult> CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input)
+    {
+        if (input.Count < 1)
+            return new ServiceResult(false, "Count must be at least 1.", nameof(CreateCameraLensProtectorInputModel.Count), null);
+        if (input.Price > MoneyLimits.MaxRials || input.ProfitAmount > MoneyLimits.MaxRials || !TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
+            return new ServiceResult(false, "The price is too large.", nameof(CreateCameraLensProtectorInputModel.Price), null);
+        if (await manufacturers.FindAsync(input.ManufacturerId) is null)
+            return new ServiceResult(false, "Selected manufacturer not found.", nameof(CreateCameraLensProtectorInputModel.ManufacturerId), null);
+        var (compatibleModels, failure) = await ResolveCompatibleCaseModelsAsync(input.CompatibleModelIds);
+        if (failure is not null)
+            return failure;
+
+        var purchaseParties = await ResolvePurchasePartiesAsync(input.SellerId);
+        if (purchaseParties.Failure is not null)
+            return purchaseParties.Failure;
+
+        var protectorCategory = await GetOrCreateCategoryAsync("CameraLensProtector");
+        if (protectorCategory is null)
+            return new ServiceResult(false, "The 'CameraLensProtector' category could not be saved.", null, null);
+        var protectorModelName = GlassModelNaming.Build(compatibleModels.Select(model => model.Name).ToList(), " Camera Lens Protector");
+        var protectorModel = await models.FindAsync(m => m.ManufacturerId == input.ManufacturerId && m.CategoryId == protectorCategory.Id && m.Name == protectorModelName);
+        if (protectorModel is null)
+        {
+            protectorModel = new Model { ManufacturerId = input.ManufacturerId, CategoryId = protectorCategory.Id, Name = protectorModelName };
+            await models.AddAsync(protectorModel, persist: false);
+        }
+
+        var batch = new List<Product>(input.Count);
+        var purchaseTransactions = new List<Transaction>(input.Count);
+        for (var i = 0; i < input.Count; i++)
+        {
+            var product = new Product { ModelId = protectorModel.Id, ModelNavigation = protectorModel, Barcode = Guid.NewGuid().ToString("N")[..12], Price = finishedPrice };
+            var profile = new CameraLensProtector { ProductNavigation = product, Notes = NormalizeNote(input.Notes) };
+            foreach (var compatibleModel in compatibleModels)
+                profile.ModelFits.Add(new CameraLensProtectorModelFit { CameraLensProtectorNavigation = profile, ModelId = compatibleModel.Id, ModelNavigation = compatibleModel });
+            product.CameraLensProtectorProfile = profile;
+            batch.Add(product);
+            purchaseTransactions.Add(new Transaction { ProductNavigation = product, SellerId = purchaseParties.SellerId, CustomerId = purchaseParties.CustomerId, FinishedPrice = input.Price, Date = DateTime.Now, Direction = TransactionDirection.Buy });
+        }
+        await transactions.AddRangeAsync(purchaseTransactions, persist: false);
+        if (await products.AddRangeAsync(batch) <= 0)
+            return new ServiceResult(false, "The camera lens protector products could not be saved. Check the details and try again.", null, null);
+        return new ServiceResult(true, null, null, batch[0].Id);
+    }
+
     private async Task<(List<Model> Models, ServiceResult? Failure)> ResolveCompatibleCaseModelsAsync(IReadOnlyCollection<int> requestedIds)
     {
         var ids = requestedIds.Distinct().ToList();
@@ -1272,10 +1344,10 @@ public class ProductsDataService(
         }
 
         List<Model>? selectedCompatibleModels = null;
-        if (actualType is "Case" or "Glass")
+        if (actualType is "Case" or "Glass" or "Camera Lens Protector")
         {
             selectedCompatibleModels = [];
-            if (actualType == "Glass" && (input.CompatibleModels is null || input.CompatibleModels.Count == 0))
+            if (actualType is "Glass" or "Camera Lens Protector" && (input.CompatibleModels is null || input.CompatibleModels.Count == 0))
                 return new ServiceResult(false, "Add at least one compatible phone.", nameof(input.CompatibleModels), null);
 
             var selectedIds = new HashSet<int>();
@@ -1458,6 +1530,49 @@ public class ProductsDataService(
                     product.ModelNavigation = glassModel;
                 }
                 break;
+
+            case "Camera Lens Protector":
+                product.CameraLensProtectorProfile!.Notes = NormalizeNote(input.Notes);
+                if (selectedCompatibleModels is not null)
+                {
+                    SynchronizeCameraLensProtectorModelFits(product.CameraLensProtectorProfile, selectedCompatibleModels);
+                }
+
+                var compatibleProtectorModels = selectedCompatibleModels ??
+                    product.CameraLensProtectorProfile.ModelFits
+                        .Where(fit => !fit.IsDeleted)
+                        .Select(fit => fit.ModelNavigation)
+                        .ToList();
+                if (compatibleProtectorModels.Count == 0)
+                    return new ServiceResult(false, "Add at least one compatible phone.", nameof(input.CompatibleModels), null);
+
+                var protectorModelName = GlassModelNaming.Build(compatibleProtectorModels.Select(model => model.Name).ToList(), " Camera Lens Protector");
+                if (!string.Equals(product.ModelNavigation.Name, protectorModelName, StringComparison.Ordinal))
+                {
+                    var protectorCategory = await GetOrCreateCategoryAsync("CameraLensProtector");
+                    if (protectorCategory is null)
+                        return new ServiceResult(false, "The 'CameraLensProtector' category could not be saved.", nameof(input.CompatibleModels), null);
+
+                    var protectorModel = await models.FindAsync(model =>
+                        model.ManufacturerId == product.ModelNavigation.ManufacturerId &&
+                        model.CategoryId == protectorCategory.Id &&
+                        model.Name == protectorModelName);
+
+                    if (protectorModel is null)
+                    {
+                        protectorModel = new Model
+                        {
+                            ManufacturerId = product.ModelNavigation.ManufacturerId,
+                            CategoryId = protectorCategory.Id,
+                            Name = protectorModelName,
+                        };
+                        await models.AddAsync(protectorModel, persist: false);
+                    }
+
+                    product.ModelId = protectorModel.Id;
+                    product.ModelNavigation = protectorModel;
+                }
+                break;
         }
 
         var after = CaptureEditableState(product, actualType);
@@ -1491,6 +1606,17 @@ public class ProductsDataService(
             profile.ModelFits.Add(new GlassModelFit { GlassNavigation = profile, ModelId = model.Id, ModelNavigation = model });
     }
 
+    private static void SynchronizeCameraLensProtectorModelFits(CameraLensProtector profile, IReadOnlyCollection<Model> selectedModels)
+    {
+        var selectedIds = selectedModels.Select(model => model.Id).ToHashSet();
+        foreach (var fit in profile.ModelFits.Where(fit => !fit.IsDeleted && !selectedIds.Contains(fit.ModelId)))
+            fit.IsDeleted = true;
+
+        var existingIds = profile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).ToHashSet();
+        foreach (var model in selectedModels.Where(model => !existingIds.Contains(model.Id)))
+            profile.ModelFits.Add(new CameraLensProtectorModelFit { CameraLensProtectorNavigation = profile, ModelId = model.Id, ModelNavigation = model });
+    }
+
     private static string? GetProductType(Product product)
     {
         if (product.PhoneProfile is not null) return "Phone";
@@ -1505,6 +1631,7 @@ public class ProductsDataService(
         if (product.HeadphoneProfile is not null) return "Headphone";
         if (product.CaseProfile is not null) return "Case";
         if (product.GlassProfile is not null) return "Glass";
+        if (product.CameraLensProtectorProfile is not null) return "Camera Lens Protector";
         return null;
     }
 
@@ -1557,6 +1684,7 @@ public class ProductsDataService(
             },
             "Case" => new { product.CaseProfile!.Notes, ModelIds = product.CaseProfile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToArray() },
             "Glass" => new { product.GlassProfile!.Notes, ModelIds = product.GlassProfile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToArray() },
+            "Camera Lens Protector" => new { product.CameraLensProtectorProfile!.Notes, ModelIds = product.CameraLensProtectorProfile.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToArray() },
             _ => null
         };
 

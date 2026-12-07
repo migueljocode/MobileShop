@@ -101,6 +101,7 @@ public interface IProductsDataService
     Task<ServiceResult> CreatePortableStoragesAsync(CreatePortableStorageInputModel input);
     Task<ServiceResult> CreateHeadphonesAsync(CreateHeadphoneInputModel input);
     Task<ServiceResult> CreateCasesAsync(CreateCaseInputModel input);
+    Task<ServiceResult> CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input);
 
     /// <summary>Updates an existing product.</summary>
     /// <param name="input">The product input.</param>

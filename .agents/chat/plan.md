@@ -194,7 +194,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 # Stage 2 — Wire CameraLensProtector into services, spec keys, invoices, and API stub
 
-## [ ] Step 2.1 — Input model, service contract, `ProductsDataService` CRUD, `ApiProductsDataService` stub, and tests
+## ~~[x] Step 2.1 — Input model, service contract, `ProductsDataService` CRUD, `ApiProductsDataService` stub, and tests~~
 
 - Files:
   - inspect: `Models/ViewModels/Web/BindModels/CreateCaseInputModel.cs`, `Models/ViewModels/Web/BindModels/EditProductInputModel.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Shared/GlassModelNaming.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceEditIncludesTests.cs`

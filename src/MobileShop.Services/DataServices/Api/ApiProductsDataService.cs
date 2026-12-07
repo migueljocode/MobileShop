@@ -98,6 +98,7 @@ public class ApiProductsDataService : IProductsDataService
     public Task<ServiceResult> CreatePortableStoragesAsync(CreatePortableStorageInputModel input) => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
     public Task<ServiceResult> CreateHeadphonesAsync(CreateHeadphoneInputModel input) => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
     public Task<ServiceResult> CreateCasesAsync(CreateCaseInputModel input) => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
+    public Task<ServiceResult> CreateCameraLensProtectorsAsync(CreateCameraLensProtectorInputModel input) => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
 
     /// <inheritdoc />
     public Task<ServiceResult> UpdateProductAsync(EditProductInputModel input)

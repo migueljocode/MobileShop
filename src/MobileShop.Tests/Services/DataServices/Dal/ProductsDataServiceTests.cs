@@ -3499,5 +3499,274 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.NotNull(saved.GuaranteeProfile);
         Assert.Equal("AppleCare", saved.GuaranteeProfile!.Corporation);
     }
-}
 
+    // ── CameraLensProtector ─────────────────────────────
+
+    [Fact]
+    public async Task CreateCameraLensProtectorsAsync_creates_batch_auto_creates_category_and_buy_transactions()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var protectorManufacturer = new Manufacturer { Name = "Spigen" };
+        Context.Manufacturers.Add(protectorManufacturer);
+        Context.SaveChanges();
+
+        var supplierPerson = new Person { FirstName = "Lens", LastName = "Supplier", PhoneNumber = "09120000099" };
+        Context.People.Add(supplierPerson);
+        Context.SaveChanges();
+        var supplier = new Seller { PersonId = supplierPerson.Id, EntityType = SellerEntityType.Real };
+        Context.Sellers.Add(supplier);
+        Context.SaveChanges();
+
+        Assert.Null(Context.Categories.FirstOrDefault(c => c.Name == "CameraLensProtector"));
+
+        var result = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = supplier.Id,
+            ManufacturerId = protectorManufacturer.Id,
+            CompatibleModelIds = [phoneModel.Id, phoneModel.Id],
+            Notes = "  Sapphire ring  ",
+            Price = 100,
+            ProfitPercent = 25,
+            Count = 3,
+        });
+
+        Assert.True(result.Succeeded);
+        var category = Assert.Single(Context.Categories.Where(c => c.Name == "CameraLensProtector"));
+        var protectorModel = Assert.Single(Context.Models.Where(m =>
+            m.ManufacturerId == protectorManufacturer.Id &&
+            m.CategoryId == category.Id &&
+            m.Name == "iPhone 16 Camera Lens Protector"));
+
+        var products = await Context.Products
+            .Include(p => p.CameraLensProtectorProfile)
+            .ThenInclude(c => c!.ModelFits)
+            .Where(p => p.CameraLensProtectorProfile != null)
+            .OrderBy(p => p.Id)
+            .ToListAsync();
+
+        Assert.Equal(3, products.Count);
+        Assert.All(products, p =>
+        {
+            Assert.Equal(125, p.Price);
+            Assert.Equal(protectorModel.Id, p.ModelId);
+            Assert.Equal(12, p.Barcode.Length);
+            Assert.Equal("Sapphire ring", p.CameraLensProtectorProfile!.Notes);
+            var fit = Assert.Single(p.CameraLensProtectorProfile.ModelFits);
+            Assert.Equal(phoneModel.Id, fit.ModelId);
+        });
+        Assert.Equal(3, products.Select(p => p.Barcode).Distinct().Count());
+
+        var purchases = await Context.Transactions.Where(t => t.Direction == TransactionDirection.Buy).ToListAsync();
+        Assert.Equal(3, purchases.Count);
+        var shopCustomerId = ZoneMobileCustomerId();
+        Assert.All(purchases, t =>
+        {
+            Assert.Equal(100, t.FinishedPrice);
+            Assert.Equal(supplier.Id, t.SellerId);
+            Assert.Equal(shopCustomerId, t.CustomerId);
+        });
+    }
+
+    [Fact]
+    public async Task CreateCameraLensProtectorsAsync_rejects_invalid_inputs_without_writing_rows()
+    {
+        SeedCatalog(out var phoneModel, out var appleIdModel);
+
+        var badCount = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1, ManufacturerId = 1, CompatibleModelIds = [phoneModel.Id], Price = 100, Count = 0
+        });
+        Assert.False(badCount.Succeeded);
+        Assert.Equal(nameof(CreateCameraLensProtectorInputModel.Count), badCount.ErrorField);
+
+        var badPrice = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1, ManufacturerId = 1, CompatibleModelIds = [phoneModel.Id], Price = MoneyLimits.MaxRials + 1, Count = 1
+        });
+        Assert.False(badPrice.Succeeded);
+        Assert.Equal(nameof(CreateCameraLensProtectorInputModel.Price), badPrice.ErrorField);
+
+        var badManufacturer = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1, ManufacturerId = 999, CompatibleModelIds = [phoneModel.Id], Price = 100, Count = 1
+        });
+        Assert.False(badManufacturer.Succeeded);
+        Assert.Equal(nameof(CreateCameraLensProtectorInputModel.ManufacturerId), badManufacturer.ErrorField);
+
+        var emptyFits = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1, ManufacturerId = 1, CompatibleModelIds = [], Price = 100, Count = 1
+        });
+        Assert.False(emptyFits.Succeeded);
+        Assert.Equal(nameof(CreateCameraLensProtectorInputModel.CompatibleModelIds), emptyFits.ErrorField);
+
+        var nonPhone = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1, ManufacturerId = 1, CompatibleModelIds = [phoneModel.Id, appleIdModel.Id], Price = 100, Count = 1
+        });
+        Assert.False(nonPhone.Succeeded);
+        Assert.Equal(nameof(CreateCameraLensProtectorInputModel.CompatibleModelIds), nonPhone.ErrorField);
+
+        var badSeller = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 999, ManufacturerId = 1, CompatibleModelIds = [phoneModel.Id], Price = 100, Count = 1
+        });
+        Assert.False(badSeller.Succeeded);
+        Assert.Equal(nameof(CreateCameraLensProtectorInputModel.SellerId), badSeller.ErrorField);
+
+        Assert.Empty(await Context.Products.ToListAsync());
+    }
+
+    [Fact]
+    public async Task GetInventoryRowsAsync_and_GetDetailsAsync_support_camera_lens_protector_and_exclude_deleted_fits()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var phoneCategory = Context.Categories.First(c => c.Name == "Phone");
+        var secondPhone = new Model { ManufacturerId = 1, CategoryId = phoneCategory.Id, Name = "iPhone 16 Pro" };
+        Context.Models.Add(secondPhone);
+        Context.SaveChanges();
+
+        var created = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = 1,
+            CompatibleModelIds = [phoneModel.Id, secondPhone.Id],
+            Notes = "Anti-reflective",
+            Price = 500_000,
+            Count = 1,
+        });
+        Assert.True(created.Succeeded);
+        var productId = created.EntityId!.Value;
+
+        var filtered = await _service.GetInventoryRowsAsync("cameralensprotector");
+        var row = Assert.Single(filtered);
+        Assert.Equal("Camera Lens Protector", row.Type);
+        Assert.Equal(productId, row.ProductId);
+
+        var all = await _service.GetInventoryRowsAsync("all");
+        Assert.Contains(all, r => r.ProductId == productId && r.Type == "Camera Lens Protector");
+
+        var fitToDelete = await Context.CameraLensProtectorModelFits.FirstAsync(f => f.ModelId == secondPhone.Id);
+        fitToDelete.IsDeleted = true;
+        await Context.SaveChangesAsync();
+
+        var byKey = await _service.GetDetailsAsync(productId, "cameralensprotector");
+        var byDisplay = await _service.GetDetailsAsync(productId, "Camera Lens Protector");
+        Assert.NotNull(byKey);
+        Assert.NotNull(byDisplay);
+        Assert.Equal("Camera Lens Protector", byDisplay!.Type);
+        Assert.Equal("Anti-reflective", byDisplay.Notes);
+        Assert.Equal(["iPhone 16"], byDisplay.CompatibleModels);
+    }
+
+    [Fact]
+    public async Task UpdateProductAsync_camera_lens_protector_synchronizes_fits_isolates_shared_model_and_rejects_invalid()
+    {
+        SeedCatalog(out var phone1, out var appleIdModel);
+        var phoneCategory = Context.Categories.First(c => c.Name == "Phone");
+        var phone2 = new Model { ManufacturerId = 1, CategoryId = phoneCategory.Id, Name = "iPhone 16 Pro" };
+        Context.Models.Add(phone2);
+        Context.SaveChanges();
+
+        var created = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = 1,
+            CompatibleModelIds = [phone1.Id],
+            Notes = "Initial",
+            Price = 1_000_000,
+            Count = 2,
+        });
+        Assert.True(created.Succeeded);
+
+        var units = await Context.Products
+            .AsNoTracking()
+            .OrderBy(p => p.Id)
+            .ToListAsync();
+        var unit1 = units[0];
+        var unit2 = units[1];
+
+        var noChange = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unit1.Id,
+            Type = "Camera Lens Protector",
+            Identifier = unit1.Barcode,
+            Price = unit1.Price,
+            Notes = "Initial",
+            CompatibleModels = [phone1.Id],
+        });
+        Assert.True(noChange.Succeeded);
+        Assert.False(noChange.Changed);
+
+        var emptyReject = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unit1.Id,
+            Type = "Camera Lens Protector",
+            Identifier = unit1.Barcode,
+            Price = unit1.Price,
+            CompatibleModels = [],
+        });
+        Assert.False(emptyReject.Succeeded);
+        Assert.Equal(nameof(EditProductInputModel.CompatibleModels), emptyReject.ErrorField);
+
+        var nonPhoneReject = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unit1.Id,
+            Type = "Camera Lens Protector",
+            Identifier = unit1.Barcode,
+            Price = unit1.Price,
+            CompatibleModels = [appleIdModel.Id],
+        });
+        Assert.False(nonPhoneReject.Succeeded);
+        Assert.Equal(nameof(EditProductInputModel.CompatibleModels), nonPhoneReject.ErrorField);
+
+        // Update unit1 to phone2 only -> unit1 moves to a new Model, unit2 stays on original Model.
+        var updateToPhone2 = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unit1.Id,
+            Type = "Camera Lens Protector",
+            Identifier = unit1.Barcode,
+            Price = unit1.Price,
+            Notes = "  Updated  ",
+            CompatibleModels = [phone2.Id],
+        });
+        Assert.True(updateToPhone2.Succeeded);
+        Assert.True(updateToPhone2.Changed);
+
+        var reloaded1 = await Context.Products.AsNoTracking()
+            .Include(p => p.ModelNavigation)
+            .Include(p => p.CameraLensProtectorProfile!).ThenInclude(c => c.ModelFits)
+            .SingleAsync(p => p.Id == unit1.Id);
+        var reloaded2 = await Context.Products.AsNoTracking()
+            .Include(p => p.ModelNavigation)
+            .SingleAsync(p => p.Id == unit2.Id);
+
+        Assert.Equal("Updated", reloaded1.CameraLensProtectorProfile!.Notes);
+        Assert.Equal("iPhone 16 Pro Camera Lens Protector", reloaded1.ModelNavigation.Name);
+        Assert.Equal(unit2.ModelId, reloaded2.ModelId);
+        Assert.Equal("iPhone 16 Camera Lens Protector", reloaded2.ModelNavigation.Name);
+        Assert.Single(reloaded1.CameraLensProtectorProfile.ModelFits);
+        Assert.Equal(phone2.Id, reloaded1.CameraLensProtectorProfile.ModelFits.Single().ModelId);
+
+        // Re-adding phone1 revives/adds fit without error and updates fits.
+        var reAddPhone1 = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unit1.Id,
+            Type = "Camera Lens Protector",
+            Identifier = unit1.Barcode,
+            Price = unit1.Price,
+            Notes = "Updated",
+            CompatibleModels = [phone1.Id, phone2.Id],
+        });
+        Assert.True(reAddPhone1.Succeeded);
+        Assert.True(reAddPhone1.Changed);
+
+        var fitModelIds = await Context.CameraLensProtectorModelFits
+            .Where(f => f.CameraLensProtectorId == reloaded1.CameraLensProtectorProfile.Id)
+            .Select(f => f.ModelId)
+            .ToListAsync();
+        Assert.Equal(2, fitModelIds.Count);
+        Assert.Contains(phone1.Id, fitModelIds);
+        Assert.Contains(phone2.Id, fitModelIds);
+    }
+}
