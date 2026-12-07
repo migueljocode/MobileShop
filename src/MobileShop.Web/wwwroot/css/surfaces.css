@@ -252,6 +252,20 @@ th.num {
   color: var(--text-2);
 }
 
+.bulk-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.data-table th.table-select-col,
+.data-table td.table-select-col,
+.table-select-col {
+  width: 2.5rem;
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .data-table tbody tr {
     transition: none;
@@ -310,6 +324,10 @@ th.num {
 
 .alert-danger {
   border-color: var(--danger);
+}
+
+.alert-warning {
+  border-color: var(--warn);
 }
 
 .text-danger,

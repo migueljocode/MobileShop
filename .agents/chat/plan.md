@@ -408,7 +408,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 ---
 
-## [ ] Step 4.2 — `Products/Index` multi-select UI, bulk delete handler, sold-product warning, JS/CSS, PageModel tests, and final validation
+## ~~[x] Step 4.2 — `Products/Index` multi-select UI, bulk delete handler, sold-product warning, JS/CSS, PageModel tests, and final validation~~
 
 - Files:
   - inspect: `Web/Pages/Products/Index.cshtml`, `Web/Pages/Products/Index.cshtml.cs`, `Web/Pages/Products/Details.cshtml`, `Web/Pages/Products/Details.cshtml.cs`, `Web/Pages/Transactions/Index.cshtml`, `Web/Pages/Shared/_ProductCreateSuccess.cshtml`, `Web/wwwroot/css/surfaces.css`, `Tests/Web/Pages/Products/IndexModelTests.cs`

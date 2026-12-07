@@ -33,6 +33,11 @@
         }
     </div>
 </div>
+<partial name="_ProductCreateSuccess" model="Model.SuccessMessage" />
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
 <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Product type">
     @foreach (var (key, label, _, _) in tabs)
     {
@@ -117,43 +122,66 @@
 }
 else
 {
-    <div class="table-responsive">
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th scope="col">Type</th>
-                <th scope="col">@Model.NameColumnLabel</th>
-                <th scope="col">Identifier</th>
-                <th scope="col">Part number</th>
-                <th scope="col">Color</th>
-                <th scope="col">Status</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var p in Model.Products)
-            {
+    <form method="post"
+          asp-page-handler="DeleteSelected"
+          id="bulkDeleteProductsForm"
+          data-sold-warning="@ProductRemovalMessages.SoldWarning">
+        <input type="hidden" name="type" value="@Model.Type" />
+        <input type="hidden" name="partNumberId" value="@Model.PartNumberId" />
+        <input type="hidden" name="availability" value="@Model.AvailabilityRoute" />
+        <input type="hidden" name="manufacturerId" value="@Model.ManufacturerId" />
+        <input type="hidden" name="modelId" value="@Model.ModelId" />
+        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+        <input type="hidden" name="sortDirection" value="@Model.SortDirection" />
+        <div class="bulk-actions-bar">
+            <span id="selectedProductsCount" class="text-muted">0 selected</span>
+            <button type="submit" id="bulkDeleteProductsBtn" class="btn btn-outline-danger btn-sm" disabled>Remove selected</button>
+        </div>
+        <div id="soldProductsHint" class="alert alert-warning" role="alert" hidden><strong id="soldProductsHeadline"></strong> @ProductRemovalMessages.SoldWarning</div>
+        <div class="table-responsive">
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <td>@p.Type</td>
-                    <td dir="auto">@p.Name</td>
-                    <td dir="auto" class="@(!string.IsNullOrEmpty(p.Identifier) && p.Identifier.All(char.IsDigit) ? "num" : null)">@p.Identifier</td>
-                    <td>@p.PartNumberLabel</td>
-                    <td>@(string.IsNullOrWhiteSpace(p.Color) ? "N/A" : p.Color)</td>
-                    <td>
-                        <div class="status-chips">
-                            <span class="status-chip status-chip--@(p.IsSold ? "sold" : "available")">@(p.IsSold ? "Sold" : "Available")</span>
-                            @if (p.IsSecondHand)
-                            {
-                                <span class="status-chip status-chip--used">Second-hand</span>
-                            }
-                        </div>
-                    </td>
-                    <td>
-                        <a asp-page="/Products/Details" asp-route-id="@p.ProductId" asp-route-type="@p.Type.ToLowerInvariant().Replace(" ", "")">Details</a>
-                    </td>
+                    <th scope="col" class="table-select-col"><input type="checkbox" id="selectAllProducts" class="form-check-input" aria-label="Select all visible products" /></th>
+                    <th scope="col">Type</th>
+                    <th scope="col">@Model.NameColumnLabel</th>
+                    <th scope="col">Identifier</th>
+                    <th scope="col">Part number</th>
+                    <th scope="col">Color</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr>
-            }
-        </tbody>
-    </table>
-    </div>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Products)
+                {
+                    <tr>
+                        <td class="table-select-col"><input type="checkbox" class="form-check-input js-product-select" name="SelectedProductIds" value="@p.ProductId" data-sold="@(p.IsSold ? "true" : "false")" aria-label="Select @p.Name (@p.Identifier)" /></td>
+                        <td>@p.Type</td>
+                        <td dir="auto">@p.Name</td>
+                        <td dir="auto" class="@(!string.IsNullOrEmpty(p.Identifier) && p.Identifier.All(char.IsDigit) ? "num" : null)">@p.Identifier</td>
+                        <td>@p.PartNumberLabel</td>
+                        <td>@(string.IsNullOrWhiteSpace(p.Color) ? "N/A" : p.Color)</td>
+                        <td>
+                            <div class="status-chips">
+                                <span class="status-chip status-chip--@(p.IsSold ? "sold" : "available")">@(p.IsSold ? "Sold" : "Available")</span>
+                                @if (p.IsSecondHand)
+                                {
+                                    <span class="status-chip status-chip--used">Second-hand</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <a asp-page="/Products/Details" asp-route-id="@p.ProductId" asp-route-type="@p.Type.ToLowerInvariant().Replace(" ", "")">Details</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script src="~/js/products-bulk-select.js" asp-append-version="true"></script>
 }

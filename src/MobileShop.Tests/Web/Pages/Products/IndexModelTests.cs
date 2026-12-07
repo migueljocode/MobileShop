@@ -15,7 +15,11 @@ public class IndexModelTests
         service.Setup(s => s.GetModelsAsync(It.IsAny<int>(), It.IsAny<string>()))
             .ReturnsAsync(Array.Empty<DropdownOptionViewModel>());
 
-        return (service, new MobileShop.Web.Pages.Products.IndexModel(service.Object));
+        var model = new MobileShop.Web.Pages.Products.IndexModel(service.Object)
+        {
+            TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>())
+        };
+        return (service, model);
     }
 
     [Fact]
@@ -98,5 +102,92 @@ public class IndexModelTests
         await model.OnGetAsync(type: "appleid", sortBy: "name", sortDirection: "desc");
 
         Assert.Equal(["Zoe Customer", "Amy Customer"], model.Products.Select(product => product.Name));
+    }
+
+    [Fact]
+    public async Task OnPostDeleteSelectedAsync_CallsServiceSetsSuccessMessageAndPreservesFilters()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [10, 20];
+        service.Setup(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 10, 20 }))))
+            .ReturnsAsync(new ServiceResult(true, null));
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostDeleteSelectedAsync(
+            type: "Phone",
+            partNumberId: 42,
+            availability: " Sold ",
+            manufacturerId: 5,
+            modelId: 12,
+            sortBy: "Identifier",
+            sortDirection: "desc"));
+
+        Assert.Null(result.PageName);
+        Assert.Equal("phone", result.RouteValues?["type"]);
+        Assert.Equal(42, result.RouteValues?["partNumberId"]);
+        Assert.Equal("sold", result.RouteValues?["availability"]);
+        Assert.Equal(5, result.RouteValues?["manufacturerId"]);
+        Assert.Equal(12, result.RouteValues?["modelId"]);
+        Assert.Equal("identifier", result.RouteValues?["sortBy"]);
+        Assert.Equal("desc", result.RouteValues?["sortDirection"]);
+        Assert.Equal("2 products removed.", model.SuccessMessage);
+        Assert.Null(model.ErrorMessage);
+        service.Verify(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 10, 20 }))), Times.Once);
+    }
+
+    [Fact]
+    public async Task OnPostDeleteSelectedAsync_SingleProductUsesSingularMessage()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [10];
+        service.Setup(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 10 }))))
+            .ReturnsAsync(new ServiceResult(true, null));
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostDeleteSelectedAsync(type: "cameralensprotector"));
+
+        Assert.Equal("cameralensprotector", result.RouteValues?["type"]);
+        Assert.Equal("1 product removed.", model.SuccessMessage);
+        Assert.Null(model.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task OnPostDeleteSelectedAsync_FailureSetsErrorMessageAndPreservesFilters()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [10, 99];
+        service.Setup(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 10, 99 }))))
+            .ReturnsAsync(new ServiceResult(false, "One or more selected products could not be found."));
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostDeleteSelectedAsync(
+            type: "glass",
+            availability: "available",
+            manufacturerId: 3,
+            modelId: 7,
+            sortBy: "color",
+            sortDirection: "asc"));
+
+        Assert.Equal("glass", result.RouteValues?["type"]);
+        Assert.Equal("available", result.RouteValues?["availability"]);
+        Assert.Equal(3, result.RouteValues?["manufacturerId"]);
+        Assert.Equal(7, result.RouteValues?["modelId"]);
+        Assert.Equal("color", result.RouteValues?["sortBy"]);
+        Assert.Equal("asc", result.RouteValues?["sortDirection"]);
+        Assert.Equal("One or more selected products could not be found.", model.ErrorMessage);
+        Assert.Null(model.SuccessMessage);
+    }
+
+    [Fact]
+    public async Task OnPostDeleteSelectedAsync_EmptySelectionReturnsFailureWithoutSuccessMessage()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [];
+        service.Setup(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 0)))
+            .ReturnsAsync(new ServiceResult(false, "Select at least one product to remove."));
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostDeleteSelectedAsync(type: "all"));
+
+        Assert.Equal("all", result.RouteValues?["type"]);
+        Assert.Equal("Select at least one product to remove.", model.ErrorMessage);
+        Assert.Null(model.SuccessMessage);
+        service.Verify(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 0)), Times.Once);
     }
 }

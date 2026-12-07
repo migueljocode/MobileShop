@@ -11,6 +11,10 @@
         "Camera Lens Protector" => "cameralensprotector",
         _ => Model.Product?.Type?.ToLowerInvariant() ?? "all"
     };
+    var isSold = Model.Product is not null && Model.Product.OwnerLabel != "Not sold";
+    var removeConfirm = isSold
+        ? "This product is already sold.\n\n" + ProductRemovalMessages.SoldWarning + "\n\nRemove anyway?"
+        : "Remove this product?";
 }
 
 @if (Model.Product is not null)
@@ -24,7 +28,7 @@
         </div>
         <div class="page-head__actions">
             <a asp-page="/Products/Edit" asp-route-id="@Model.Product.ProductId" asp-route-type="@Model.Product.Type" class="btn btn-primary">Edit</a>
-            <form method="post" asp-page-handler="Delete" asp-route-id="@Model.Product.ProductId" asp-route-type="@Model.Product.Type" style="display:inline;" onsubmit="return confirm('Remove this product?');">
+            <form method="post" asp-page-handler="Delete" asp-route-id="@Model.Product.ProductId" asp-route-type="@Model.Product.Type" style="display:inline;" data-confirm="@removeConfirm" onsubmit="return confirm(this.dataset.confirm);">
                 <button type="submit" class="btn btn-outline-danger">Remove</button>
             </form>
             <a asp-page="/Products/Index" asp-route-type="@indexType" class="btn btn-outline-secondary">Back to products</a>
@@ -51,7 +55,7 @@
             <dt class="col-sm-4 text-muted">Color</dt>
             <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Product.Color) ? "N/A" : Model.Product.Color)</dd>
             <dt class="col-sm-4 text-muted">Owner</dt>
-            <dd class="col-sm-8"><span class="status-chip status-chip--@(Model.Product.OwnerLabel == "Not sold" ? "available" : "sold")">@Model.Product.OwnerLabel</span></dd>
+            <dd class="col-sm-8"><span class="status-chip status-chip--@(isSold ? "sold" : "available")">@Model.Product.OwnerLabel</span></dd>
             <dt class="col-sm-4 text-muted">Second-hand</dt>
             <dd class="col-sm-8">@(Model.Product.IsSecondHand ? "Yes" : "No")</dd>
             <dt class="col-sm-4 text-muted">Guarantee</dt>

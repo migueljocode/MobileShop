@@ -11,6 +11,15 @@ public class IndexModel(
     public string SortDirection { get; private set; } = "asc";
     public IReadOnlyList<ProductListItemViewModel> Products { get; private set; } = [];
 
+    [TempData]
+    public string? SuccessMessage { get; set; }
+
+    [TempData]
+    public string? ErrorMessage { get; set; }
+
+    [BindProperty]
+    public List<int> SelectedProductIds { get; set; } = [];
+
     /// <summary>The selected part-number filter, or null when no part number is selected.</summary>
     public int? PartNumberId { get; private set; }
 
@@ -129,6 +138,51 @@ public class IndexModel(
             filtered = filtered.Where(row => row.Name.Contains(modelName, StringComparison.OrdinalIgnoreCase));
 
         Products = ApplySorting(filtered).ToList().AsReadOnly();
+    }
+
+    public async Task<IActionResult> OnPostDeleteSelectedAsync(
+        string? type = null,
+        int? partNumberId = null,
+        string? availability = null,
+        int? manufacturerId = null,
+        int? modelId = null,
+        string? sortBy = null,
+        string? sortDirection = null)
+    {
+        var normalizedType = string.IsNullOrWhiteSpace(type) ? "all" : type.ToLowerInvariant();
+        var normalizedAvailability = availability?.Trim().ToLowerInvariant();
+        var routeAvailability = normalizedAvailability is "available" or "sold" ? normalizedAvailability : null;
+        var normalizedPartNumberId = partNumberId is > 0 ? partNumberId : null;
+        var normalizedManufacturerId = manufacturerId is > 0 ? manufacturerId : null;
+        var normalizedModelId = modelId is > 0 ? modelId : null;
+        var normalizedSortBy = NormalizeSortBy(sortBy);
+        var normalizedSortDirection = sortDirection?.Trim().Equals("desc", StringComparison.OrdinalIgnoreCase) == true
+            ? "desc"
+            : "asc";
+
+        var routeValues = new
+        {
+            type = normalizedType,
+            partNumberId = normalizedPartNumberId,
+            availability = routeAvailability,
+            manufacturerId = normalizedManufacturerId,
+            modelId = normalizedModelId,
+            sortBy = normalizedSortBy,
+            sortDirection = normalizedSortDirection,
+        };
+
+        var distinctIds = SelectedProductIds.Where(id => id > 0).Distinct().ToList();
+        var result = await dataService.SoftDeleteProductsAsync(SelectedProductIds);
+        if (!result.Succeeded)
+        {
+            ErrorMessage = result.Message ?? "The selected products could not be removed.";
+            return RedirectToPage(routeValues);
+        }
+
+        SuccessMessage = distinctIds.Count == 1
+            ? "1 product removed."
+            : $"{distinctIds.Count} products removed.";
+        return RedirectToPage(routeValues);
     }
 
     private string NormalizeSortBy(string? sortBy)
