@@ -3,7 +3,7 @@ name: .NET CI
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', '.agents/**', '.kilo/**', 'docs/**']
+    paths-ignore: ['**.md', '.agents/**', '.kilo/**', 'docs/**', 'graphify-out/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
