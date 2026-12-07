@@ -657,4 +657,27 @@ public class ReportsDataServiceTests : RepoTestBase
         Assert.Equal(300, rows.Single(row => row.EmployeeId == mikaeeil.Id).CalculatedAmount);
         Assert.Equal(20, rows.Single(row => row.EmployeeName == "Shop").SharePercent);
     }
+
+    [Fact]
+    public async Task GetProfitLossRowsAsync_and_total_leave_out_a_soft_deleted_product()
+    {
+        var seller = AddSeller();
+        var customer = AddCustomer();
+        var kept = TestDataHelpers.CreateProduct(Context);
+        var removed = TestDataHelpers.CreateProduct(Context);
+        AddTransaction(kept, seller.Id, customer.Id, TransactionDirection.Buy, new DateTime(2025, 2, 1), 100);
+        AddTransaction(kept, seller.Id, customer.Id, TransactionDirection.Sell, new DateTime(2025, 2, 2), 350);
+        AddTransaction(removed, seller.Id, customer.Id, TransactionDirection.Buy, new DateTime(2025, 2, 3), 200);
+        AddTransaction(removed, seller.Id, customer.Id, TransactionDirection.Sell, new DateTime(2025, 2, 4), 500);
+
+        Assert.Equal(2, (await _service.GetProfitLossRowsAsync(null, null)).Count);
+        Assert.Equal(550, await _service.GetProfitLossTotalAsync(null, null));
+
+        removed.IsDeleted = true;
+        Context.SaveChanges();
+
+        var remaining = Assert.Single(await _service.GetProfitLossRowsAsync(null, null));
+        Assert.Equal(kept.Id, remaining.ProductId);
+        Assert.Equal(250, await _service.GetProfitLossTotalAsync(null, null));
+    }
 }

@@ -449,4 +449,31 @@ public class PeopleDataServiceTests : RepoTestBase
 
         Assert.Equal(1, row.SoldCount);
     }
+
+    [Fact]
+    public async Task GetCustomerDetailsAsync_and_GetSellerDetailsAsync_omit_a_soft_deleted_product()
+    {
+        var seller = AddSeller("Ali", "Supplier", "09120000011");
+        var customer = AddCustomer("Sara", "Buyer", "09120000012", "1000000012");
+        var product = TestDataHelpers.CreateProduct(Context);
+        SeedTransaction(product.Id, seller.Id, customer.Id, TransactionDirection.Buy);
+        SeedTransaction(product.Id, seller.Id, customer.Id, TransactionDirection.Sell);
+
+        var customerBefore = await _service.GetCustomerDetailsAsync(customer.Id);
+        var sellerBefore = await _service.GetSellerDetailsAsync(seller.Id);
+        Assert.NotNull(customerBefore);
+        Assert.NotNull(sellerBefore);
+        Assert.Single(customerBefore!.Products, p => p.ProductId == product.Id);
+        Assert.Single(sellerBefore!.Products, p => p.ProductId == product.Id);
+
+        product.IsDeleted = true;
+        Context.SaveChanges();
+
+        var customerAfter = await _service.GetCustomerDetailsAsync(customer.Id);
+        var sellerAfter = await _service.GetSellerDetailsAsync(seller.Id);
+        Assert.NotNull(customerAfter);
+        Assert.NotNull(sellerAfter);
+        Assert.Empty(customerAfter!.Products);
+        Assert.Empty(sellerAfter!.Products);
+    }
 }

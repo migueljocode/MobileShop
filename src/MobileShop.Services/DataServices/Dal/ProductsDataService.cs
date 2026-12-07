@@ -224,6 +224,30 @@ public class ProductsDataService(
     }
 
     /// <inheritdoc />
+    public async Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)
+    {
+        if (productIds is null || productIds.Count == 0)
+            return new ServiceResult(false, "Select at least one product to remove.");
+        if (productIds.Any(id => id <= 0))
+            return new ServiceResult(false, "Select valid products to remove.");
+
+        var distinctIds = productIds.Distinct().ToList();
+        var liveCount = await products.CountAsync(product => distinctIds.Contains(product.Id));
+        if (liveCount != distinctIds.Count)
+            return new ServiceResult(false, "One or more selected products could not be found.");
+
+        var deleted = await products.DeleteRangeAsync(product => distinctIds.Contains(product.Id));
+        if (deleted <= 0)
+        {
+            Logger.LogWarning("Failed to soft delete Products Ids={Ids}", string.Join(",", distinctIds));
+            return new ServiceResult(false, "The selected products could not be removed.");
+        }
+
+        Logger.LogInformation("Soft deleted {Count} products: {Ids}", deleted, string.Join(",", distinctIds));
+        return new ServiceResult(true, null);
+    }
+
+    /// <inheritdoc />
     public async Task<ProductDetailsViewModel?> GetDetailsAsync(int id, string type)
     {
         type = NormalizeDetailsType(type);

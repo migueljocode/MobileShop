@@ -110,6 +110,9 @@ public interface IProductsDataService
     /// <summary>Soft-deletes a live product by ID.</summary>
     /// <param name="productId">The product identifier.</param>
     Task<ServiceResult> SoftDeleteProductAsync(int productId);
+    /// <summary>Soft-deletes multiple live products atomically by ID.</summary>
+    /// <param name="productIds">The product identifiers.</param>
+    Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds);
 
     /// <summary>Gets a product entity by ID with all navigation properties loaded for editing.</summary>
     /// <param name="id">The product identifier.</param>

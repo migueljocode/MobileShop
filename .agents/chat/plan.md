@@ -361,7 +361,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 # Stage 4 — Add multiple select and bulk soft-delete to the Products list page
 
-## [ ] Step 4.1 — Batch soft-delete service contract, implementation, API stub, and unit tests
+## ~~[x] Step 4.1 — Batch soft-delete service contract, implementation, API stub, and unit tests~~
 
 - Files:
   - inspect: `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Dal/Repo/IBaseRepo.cs`, `Dal/Repo/BaseRepo.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`, `Services/DataServices/Dal/ReportsDataService.cs`, `Services/DataServices/Dal/HomeDataService.cs`, `Services/DataServices/Dal/PeopleDataService.cs`, `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`

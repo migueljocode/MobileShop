@@ -179,4 +179,42 @@ public class HomeDataServiceTests : RepoTestBase
     [Fact]
     public async Task GetRecentTransactionsAsync_returns_empty_when_no_transactions_exist()
         => Assert.Empty(await _service.GetRecentTransactionsAsync());
+
+    [Fact]
+    public async Task GetRecentTransactionsAsync_omits_the_transactions_of_a_soft_deleted_product()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var product = TestDataHelpers.CreateProduct(Context);
+        var seller = Context.Sellers.First();
+        var customer = Context.Customers.First();
+
+        Context.Transactions.Add(new Transaction
+        {
+            ProductId = product.Id,
+            ProductNavigation = product,
+            SellerId = seller.Id,
+            CustomerId = customer.Id,
+            FinishedPrice = 100,
+            Date = new DateTime(2025, 1, 1),
+            Direction = TransactionDirection.Buy
+        });
+        Context.Transactions.Add(new Transaction
+        {
+            ProductId = product.Id,
+            ProductNavigation = product,
+            SellerId = seller.Id,
+            CustomerId = customer.Id,
+            FinishedPrice = 250,
+            Date = new DateTime(2025, 1, 2),
+            Direction = TransactionDirection.Sell
+        });
+        Context.SaveChanges();
+
+        Assert.Equal(2, (await _service.GetRecentTransactionsAsync()).Count);
+
+        product.IsDeleted = true;
+        Context.SaveChanges();
+
+        Assert.Empty(await _service.GetRecentTransactionsAsync());
+    }
 }

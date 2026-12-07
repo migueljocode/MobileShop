@@ -109,6 +109,10 @@ public class ApiProductsDataService : IProductsDataService
         => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
 
     /// <inheritdoc />
+    public Task<ServiceResult> SoftDeleteProductsAsync(IReadOnlyCollection<int> productIds)
+        => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
+
+    /// <inheritdoc />
     public Task<Product?> GetProductForEditAsync(int id)
         => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
 }

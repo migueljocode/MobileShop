@@ -1006,4 +1006,24 @@ public class TransactionsDataServiceTests : RepoTestBase
         Assert.NotNull(invoiceWithoutNotes);
         Assert.DoesNotContain(invoiceWithoutNotes!.ProductExtras, pair => pair.Label == "Notes");
     }
+
+    [Fact]
+    public async Task GetListAsync_and_GetDetailsAsync_omit_the_transactions_of_a_soft_deleted_product()
+    {
+        var product = TestDataHelpers.CreateProduct(Context);
+        var seller = AddSeller("Ali", "Zed");
+        var customer = AddCustomer("Sara", "Ahmadi");
+        AddTransaction(product, seller.Id, customer.Id, TransactionDirection.Buy, new DateTime(2025, 1, 1), 100);
+        var sell = AddTransaction(product, seller.Id, customer.Id, TransactionDirection.Sell, new DateTime(2025, 1, 2), 200);
+
+        Assert.Equal(2, (await _service.GetListAsync("all", 50, false)).Count);
+        Assert.NotNull(await _service.GetDetailsAsync(sell.Id));
+
+        product.IsDeleted = true;
+        Context.SaveChanges();
+
+        Assert.Empty(await _service.GetListAsync("all", 50, false));
+        Assert.Null(await _service.GetDetailsAsync(sell.Id));
+        Assert.Null(await _service.GetTransactionFactorPdfAsync(sell.Id));
+    }
 }

@@ -3769,4 +3769,105 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Contains(phone1.Id, fitModelIds);
         Assert.Contains(phone2.Id, fitModelIds);
     }
+
+    // ── SoftDeleteProductsAsync ──────────────────────────
+
+    [Fact]
+    public async Task SoftDeleteProductsAsync_soft_deletes_multiple_products_and_preserves_transactions()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var phoneProduct = TestDataHelpers.CreateProduct(Context);
+        Context.Phones.Add(new Phone { ProductId = phoneProduct.Id, IMEI1 = TestDataHelpers.GenerateImei() });
+        Context.SaveChanges();
+
+        var protectorResult = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = 1,
+            CompatibleModelIds = [phoneModel.Id],
+            Price = 500_000,
+            Count = 1,
+        });
+        Assert.True(protectorResult.Succeeded);
+        var protectorId = protectorResult.EntityId!.Value;
+
+        var customerPerson = new Person { FirstName = "Buyer", LastName = "One", PhoneNumber = "09120000088" };
+        Context.People.Add(customerPerson);
+        Context.SaveChanges();
+        var customer = new Customer { PersonId = customerPerson.Id, NationalId = "8888888888" };
+        Context.Customers.Add(customer);
+        Context.SaveChanges();
+        Context.Transactions.Add(new Transaction
+        {
+            ProductId = protectorId,
+            SellerId = 1,
+            CustomerId = customer.Id,
+            FinishedPrice = 600_000,
+            Date = DateTime.Today,
+            Direction = TransactionDirection.Sell,
+        });
+        Context.SaveChanges();
+
+        var result = await _service.SoftDeleteProductsAsync([phoneProduct.Id, protectorId]);
+
+        Assert.True(result.Succeeded);
+        Assert.Empty(await _service.GetInventoryRowsAsync("all"));
+        Assert.Null(await _service.GetDetailsAsync(phoneProduct.Id, "phone"));
+        Assert.Null(await _service.GetDetailsAsync(protectorId, "cameralensprotector"));
+        Assert.True(Context.Products.IgnoreQueryFilters().Single(p => p.Id == phoneProduct.Id).IsDeleted);
+        Assert.True(Context.Products.IgnoreQueryFilters().Single(p => p.Id == protectorId).IsDeleted);
+        Assert.Equal(2, Context.Transactions.IgnoreQueryFilters().Count(t => t.ProductId == protectorId));
+    }
+
+    [Fact]
+    public async Task SoftDeleteProductsAsync_deduplicates_duplicate_ids()
+    {
+        var p1 = TestDataHelpers.CreateProduct(Context);
+        var p2 = TestDataHelpers.CreateProduct(Context);
+
+        var result = await _service.SoftDeleteProductsAsync([p1.Id, p1.Id, p2.Id, p1.Id]);
+
+        Assert.True(result.Succeeded);
+        Assert.True(Context.Products.IgnoreQueryFilters().Single(p => p.Id == p1.Id).IsDeleted);
+        Assert.True(Context.Products.IgnoreQueryFilters().Single(p => p.Id == p2.Id).IsDeleted);
+    }
+
+    [Fact]
+    public async Task SoftDeleteProductsAsync_rejects_empty_and_non_positive_ids()
+    {
+        var p1 = TestDataHelpers.CreateProduct(Context);
+
+        var empty = await _service.SoftDeleteProductsAsync([]);
+        Assert.False(empty.Succeeded);
+        Assert.Equal("Select at least one product to remove.", empty.Message);
+
+        var nonPositive = await _service.SoftDeleteProductsAsync([p1.Id, 0]);
+        Assert.False(nonPositive.Succeeded);
+        Assert.Equal("Select valid products to remove.", nonPositive.Message);
+
+        var negative = await _service.SoftDeleteProductsAsync([-1]);
+        Assert.False(negative.Succeeded);
+        Assert.Equal("Select valid products to remove.", negative.Message);
+
+        Assert.False(Context.Products.IgnoreQueryFilters().Single(p => p.Id == p1.Id).IsDeleted);
+    }
+
+    [Fact]
+    public async Task SoftDeleteProductsAsync_is_atomic_when_any_id_is_missing_or_already_deleted()
+    {
+        var live = TestDataHelpers.CreateProduct(Context);
+        var alreadyDeleted = TestDataHelpers.CreateProduct(Context);
+        alreadyDeleted.IsDeleted = true;
+        Context.SaveChanges();
+
+        var withMissing = await _service.SoftDeleteProductsAsync([live.Id, 999999]);
+        Assert.False(withMissing.Succeeded);
+        Assert.Equal("One or more selected products could not be found.", withMissing.Message);
+        Assert.False(Context.Products.IgnoreQueryFilters().Single(p => p.Id == live.Id).IsDeleted);
+
+        var withAlreadyDeleted = await _service.SoftDeleteProductsAsync([live.Id, alreadyDeleted.Id]);
+        Assert.False(withAlreadyDeleted.Succeeded);
+        Assert.Equal("One or more selected products could not be found.", withAlreadyDeleted.Message);
+        Assert.False(Context.Products.IgnoreQueryFilters().Single(p => p.Id == live.Id).IsDeleted);
+    }
 }
