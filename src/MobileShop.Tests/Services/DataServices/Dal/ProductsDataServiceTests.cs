@@ -3581,7 +3581,7 @@ public class ProductsDataServiceTests : RepoTestBase
 
         var badPrice = await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
         {
-            SellerId = 1, ManufacturerId = 1, CompatibleModelIds = [phoneModel.Id], Price = MoneyLimits.MaxRials + 1, Count = 1
+            SellerId = 1, ManufacturerId = 1, CompatibleModelIds = [phoneModel.Id], Price = MoneyLimits.MaxRials, ProfitPercent = 1m, Count = 1
         });
         Assert.False(badPrice.Succeeded);
         Assert.Equal(nameof(CreateCameraLensProtectorInputModel.Price), badPrice.ErrorField);
