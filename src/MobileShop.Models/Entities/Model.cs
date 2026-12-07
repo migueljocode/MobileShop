@@ -22,6 +22,7 @@ public class Model : BaseEntity
     public string? ModelNumber { get; set; }
 
     public virtual ICollection<Product> Products { get; set; } = [];
+    public virtual ICollection<CameraLensProtectorModelFit> CameraLensProtectorFits { get; set; } = [];
     public virtual ICollection<CaseModelFit> CaseFits { get; set; } = [];
     public virtual ICollection<GlassModelFit> GlassFits { get; set; } = [];
 

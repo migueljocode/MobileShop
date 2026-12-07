@@ -72,7 +72,7 @@ Labeled so the Actor does not mistake them for settled requirements. None of the
 
 # Stage 1 — Add CameraLensProtector entity, additive migration, and sample-data wiring
 
-## [ ] Step 1.1 — CameraLensProtector entity, join entity, EF config, additive migration, snapshot, and chain test
+## ~~[x] Step 1.1 — CameraLensProtector entity, join entity, EF config, additive migration, snapshot, and chain test~~
 
 - Files:
   - inspect: `Models/Entities/Case.cs`, `Models/Entities/CaseModelFit.cs`, `Models/Entities/Configuration/CaseConfiguration.cs`, `Models/Entities/Configuration/CaseModelFitConfiguration.cs`, `Models/Entities/Product.cs`, `Models/Entities/Model.cs`, `Dal/EfStructures/AppDbContext.cs`, `Dal/Migrations/20260920163656_NormalizeCatalog.cs` (the `Cases` / `CaseModelFits` tables to copy), `Dal/Migrations/20261121100000_AddHeadphones.cs` (file header), `Dal/Migrations/AppDbContextModelSnapshot.cs`, `Tests/Dal/EfStructures/MigrationChainTests.cs`

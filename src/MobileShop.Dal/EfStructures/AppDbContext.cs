@@ -37,11 +37,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public virtual DbSet<PowerBankPort> PowerBankPorts => Set<PowerBankPort>();
     public virtual DbSet<PortableStorage> PortableStorages => Set<PortableStorage>();
     public virtual DbSet<Headphone> Headphones => Set<Headphone>();
+    public virtual DbSet<CameraLensProtector> CameraLensProtectors => Set<CameraLensProtector>();
     public virtual DbSet<Case> Cases => Set<Case>();
     public virtual DbSet<Glass> Glasses => Set<Glass>();
     public virtual DbSet<PartNumber> PartNumbers => Set<PartNumber>();
 
     // explicit many-to-many joins
+    public virtual DbSet<CameraLensProtectorModelFit> CameraLensProtectorModelFits => Set<CameraLensProtectorModelFit>();
     public virtual DbSet<CaseModelFit> CaseModelFits => Set<CaseModelFit>();
     public virtual DbSet<GlassModelFit> GlassModelFits => Set<GlassModelFit>();
 

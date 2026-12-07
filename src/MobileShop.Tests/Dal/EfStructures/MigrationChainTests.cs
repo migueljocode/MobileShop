@@ -39,7 +39,8 @@ public class MigrationChainTests : IDisposable
                 "20261119153500_AddShopProfile",
                 "20261121100000_AddHeadphones",
                 "20261122100000_CreateConnectorsTable",
-                "20261123100000_MoveConnectorsToLookupTable"
+                "20261123100000_MoveConnectorsToLookupTable",
+                "20261130100000_AddCameraLensProtectors"
             },
             migrations);
     }
@@ -154,6 +155,33 @@ public class MigrationChainTests : IDisposable
         Assert.Contains(cableIndexes, idx => idx.Name == "IX_Cables_Connector2Id");
         Assert.Contains(cableIndexes, idx => idx.Name == "IX_Cables_ProductId" && idx.IsUnique == 1);
         Assert.Contains("IsDeleted = 0", connectorIndexSql, StringComparison.Ordinal);
+
+        var protectorForeignKeys = _context.Database
+            .SqlQueryRaw<ForeignKeyRow>(
+                "SELECT \"table\" AS TargetTable, \"from\" AS FromColumn, \"to\" AS ToColumn, \"on_delete\" AS OnDelete FROM pragma_foreign_key_list('CameraLensProtectors')")
+            .ToList();
+        Assert.Contains(protectorForeignKeys, fk =>
+            fk.TargetTable == "Products" && fk.FromColumn == "ProductId" && fk.ToColumn == "Id" && fk.OnDelete == "NO ACTION");
+
+        var protectorIndexes = _context.Database
+            .SqlQueryRaw<IndexRow>("SELECT name AS Name, \"unique\" AS IsUnique FROM pragma_index_list('CameraLensProtectors')")
+            .ToList();
+        Assert.Contains(protectorIndexes, idx => idx.Name == "IX_CameraLensProtectors_ProductId" && idx.IsUnique == 1);
+
+        var protectorFitForeignKeys = _context.Database
+            .SqlQueryRaw<ForeignKeyRow>(
+                "SELECT \"table\" AS TargetTable, \"from\" AS FromColumn, \"to\" AS ToColumn, \"on_delete\" AS OnDelete FROM pragma_foreign_key_list('CameraLensProtectorModelFits')")
+            .ToList();
+        Assert.Contains(protectorFitForeignKeys, fk =>
+            fk.TargetTable == "CameraLensProtectors" && fk.FromColumn == "CameraLensProtectorId" && fk.ToColumn == "Id" && fk.OnDelete == "NO ACTION");
+        Assert.Contains(protectorFitForeignKeys, fk =>
+            fk.TargetTable == "Models" && fk.FromColumn == "ModelId" && fk.ToColumn == "Id" && fk.OnDelete == "NO ACTION");
+
+        var protectorFitIndexes = _context.Database
+            .SqlQueryRaw<IndexRow>("SELECT name AS Name, \"unique\" AS IsUnique FROM pragma_index_list('CameraLensProtectorModelFits')")
+            .ToList();
+        Assert.Contains(protectorFitIndexes, idx => idx.Name == "IX_CameraLensProtectorModelFits_ModelId");
+        Assert.Contains(protectorFitIndexes, idx => idx.Name == "IX_CameraLensProtectorModelFits_CameraLensProtectorId_ModelId" && idx.IsUnique == 1);
     }
 
     [Fact]
@@ -600,6 +628,8 @@ public class MigrationChainTests : IDisposable
             "Headphones",
             "PowerBankPorts",
             "Cables",
+            "CameraLensProtectors",
+            "CameraLensProtectorModelFits",
         };
         var beforeTables = CaptureAllTables(excluded);
         Assert.NotEmpty(beforeTables["Products"]);
@@ -618,10 +648,14 @@ public class MigrationChainTests : IDisposable
         AssertMigratedPowerBankPorts();
         AssertMigratedCables(startingProductId: 8);
 
+        Assert.Equal("0", ExecuteScalarString("SELECT COUNT(*) FROM CameraLensProtectors;"));
+        Assert.Equal("0", ExecuteScalarString("SELECT COUNT(*) FROM CameraLensProtectorModelFits;"));
+
         var applied = _context.Database.GetAppliedMigrations().ToList();
-        Assert.True(applied.Count >= 2);
-        Assert.Equal("20261122100000_CreateConnectorsTable", applied[^2]);
-        Assert.Equal("20261123100000_MoveConnectorsToLookupTable", applied[^1]);
+        Assert.True(applied.Count >= 3);
+        Assert.Equal("20261122100000_CreateConnectorsTable", applied[^3]);
+        Assert.Equal("20261123100000_MoveConnectorsToLookupTable", applied[^2]);
+        Assert.Equal("20261130100000_AddCameraLensProtectors", applied[^1]);
 
         Assert.Equal("ok", ExecuteScalarString("PRAGMA integrity_check;"));
         Assert.False(HasForeignKeyViolations());

@@ -140,6 +140,66 @@ namespace MobileShop.Dal.Migrations
                     b.ToTable("Cables");
                 });
 
+            modelBuilder.Entity("MobileShop.Models.Entities.CameraLensProtector", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("TimeStamp")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId")
+                        .IsUnique();
+
+                    b.ToTable("CameraLensProtectors");
+                });
+
+            modelBuilder.Entity("MobileShop.Models.Entities.CameraLensProtectorModelFit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CameraLensProtectorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ModelId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("TimeStamp")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModelId");
+
+                    b.HasIndex("CameraLensProtectorId", "ModelId")
+                        .IsUnique()
+                        .HasFilter("IsDeleted = 0");
+
+                    b.ToTable("CameraLensProtectorModelFits");
+                });
+
             modelBuilder.Entity("MobileShop.Models.Entities.Case", b =>
                 {
                     b.Property<int>("Id")
@@ -1329,6 +1389,36 @@ namespace MobileShop.Dal.Migrations
                     b.Navigation("ProductNavigation");
                 });
 
+            modelBuilder.Entity("MobileShop.Models.Entities.CameraLensProtector", b =>
+                {
+                    b.HasOne("MobileShop.Models.Entities.Product", "ProductNavigation")
+                        .WithOne("CameraLensProtectorProfile")
+                        .HasForeignKey("MobileShop.Models.Entities.CameraLensProtector", "ProductId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("ProductNavigation");
+                });
+
+            modelBuilder.Entity("MobileShop.Models.Entities.CameraLensProtectorModelFit", b =>
+                {
+                    b.HasOne("MobileShop.Models.Entities.CameraLensProtector", "CameraLensProtectorNavigation")
+                        .WithMany("ModelFits")
+                        .HasForeignKey("CameraLensProtectorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MobileShop.Models.Entities.Model", "ModelNavigation")
+                        .WithMany("CameraLensProtectorFits")
+                        .HasForeignKey("ModelId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("CameraLensProtectorNavigation");
+
+                    b.Navigation("ModelNavigation");
+                });
+
             modelBuilder.Entity("MobileShop.Models.Entities.Case", b =>
                 {
                     b.HasOne("MobileShop.Models.Entities.Product", "ProductNavigation")
@@ -1693,6 +1783,11 @@ namespace MobileShop.Dal.Migrations
                     b.Navigation("PersonNavigation");
                 });
 
+            modelBuilder.Entity("MobileShop.Models.Entities.CameraLensProtector", b =>
+                {
+                    b.Navigation("ModelFits");
+                });
+
             modelBuilder.Entity("MobileShop.Models.Entities.Case", b =>
                 {
                     b.Navigation("ModelFits");
@@ -1735,6 +1830,8 @@ namespace MobileShop.Dal.Migrations
 
             modelBuilder.Entity("MobileShop.Models.Entities.Model", b =>
                 {
+                    b.Navigation("CameraLensProtectorFits");
+
                     b.Navigation("CaseFits");
 
                     b.Navigation("GlassFits");
@@ -1772,6 +1869,8 @@ namespace MobileShop.Dal.Migrations
                     b.Navigation("AppleInfoProfile");
 
                     b.Navigation("CableProfile");
+
+                    b.Navigation("CameraLensProtectorProfile");
 
                     b.Navigation("CaseProfile");
 
