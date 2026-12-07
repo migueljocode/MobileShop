@@ -1,3 +1,3 @@
-# Audit — Job B — Step 1.2 — Filtered unique index and `Down` test for the new tables
+# Audit — Job B — Step 1.3 — Sample data wiring (non-breaking) and Stage 1 validation
 
-**PASS** — verified commit `fc72eef` against Step 1.2 of `plan.md`: `MigrationChainTests.AddCameraLensProtectors_enforces_the_filtered_unique_index_and_down_drops_both_tables` tests the `IsDeleted = 0` filtered unique index, soft-delete re-insert, `Down` rollback to `20261123100000_MoveConnectorsToLookupTable`, surviving `Products`/`Models` rows, `PRAGMA integrity_check == "ok"`, and clean FK check; `Build and test` + Linux/Windows `Log utility` jobs passed in `Action: #813` (`macos-latest` still queued); only `MigrationChainTests.cs` and `plan.md` heading were touched; Conventional Commit used.
+**PASS** — verified commit `e5e5361` against Step 1.3 of `plan.md`: `SampleDataLoader`, `SampleDataInitializer` (FK-safe clear and seed order), empty `"cameraLensProtectors"` / `"cameraLensProtectorModelFits"` arrays in `sample-data.json`, and `SampleDataSeedTests` assertions match the plan; `Action: #814 — Success` (all four jobs passed); no unrelated files modified; Conventional Commit used.

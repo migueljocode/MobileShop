@@ -1,9 +1,10 @@
-# Act — Step 1.2 — Filtered unique index and `Down` test for the new tables
+# Act — Step 1.3 — Sample data wiring (non-breaking) and Stage 1 validation
 
-- Commit: `fc72eef` — `test(dal): verify CameraLensProtector filtered unique index and down migration`
+- Commit: `e5e5361` — `feat(dal): wire CameraLensProtector into sample data initialization`
 - Verification:
-  - `Action: #813 — Pending` (overall run queued on `Log utility (macos-latest)`; `Build and test` (`dotnet restore`, `dotnet build`, `dotnet test`): `Success`; `Log utility (ubuntu-24.04)`: `Success`; `Log utility (windows-2025)`: `Success`)
+  - `Action: #814 — Success` (`Build and test`, `Log utility (ubuntu-24.04)`, `Log utility (windows-2025)`, `Log utility (macos-latest)`: all `Success`)
+  - Scope check (`git diff --name-only 94225f2..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github`): empty
 - Limitations: None
-- Friction noted: `Log utility (macos-latest)` remained queued on GitHub hosted runners after `Build and test` succeeded.
+- Friction noted: None
 - Problems: None
 - Status: COMPLETE
