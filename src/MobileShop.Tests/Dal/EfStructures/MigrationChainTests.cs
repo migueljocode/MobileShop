@@ -337,7 +337,7 @@ public class MigrationChainTests : IDisposable
 
         if (target == "Headphones")
         {
-            _context.Database.ExecuteSqlRaw(
+            _context.Database.ExecuteSql(
                 $"INSERT INTO Headphones (Id, ProductId, Kind, Connection, NoiseCancelling, Connector, IsDeleted) VALUES (1, 1, 0, 0, 0, {badLiteral}, 0);");
         }
         else if (target == "PowerBankPorts")
@@ -346,17 +346,17 @@ public class MigrationChainTests : IDisposable
                 INSERT INTO PowerBanks (Id, ProductId, CapacityMah, MaxWattage, PortCount, Pd, IsDeleted)
                 VALUES (1, 1, 10000, 20, 1, 1, 0);
                 """);
-            _context.Database.ExecuteSqlRaw(
+            _context.Database.ExecuteSql(
                 $"INSERT INTO PowerBankPorts (Id, PowerBankId, PortNumber, Connector, IsDeleted) VALUES (1, 1, 1, {badLiteral}, 0);");
         }
         else if (target == "Cables1")
         {
-            _context.Database.ExecuteSqlRaw(
+            _context.Database.ExecuteSql(
                 $"INSERT INTO Cables (Id, ProductId, Connector1, Connector2, Length, IsDeleted) VALUES (1, 1, {badLiteral}, 0, 1.0, 0);");
         }
         else if (target == "Cables2")
         {
-            _context.Database.ExecuteSqlRaw(
+            _context.Database.ExecuteSql(
                 $"INSERT INTO Cables (Id, ProductId, Connector1, Connector2, Length, IsDeleted) VALUES (1, 1, 0, {badLiteral}, 1.0, 0);");
         }
 
@@ -367,7 +367,7 @@ public class MigrationChainTests : IDisposable
         foreach (var checkTable in new[] { "Headphones", "PowerBankPorts" })
         {
             var columns = _context.Database
-                .SqlQueryRaw<string>($"SELECT name AS Value FROM pragma_table_info('{checkTable}')")
+                .SqlQuery<string>($"SELECT name AS Value FROM pragma_table_info({checkTable})")
                 .ToList();
             Assert.Contains("Connector", columns);
             Assert.DoesNotContain("ConnectorId", columns);
@@ -744,7 +744,7 @@ public class MigrationChainTests : IDisposable
 
     private void SeedLegacyHeadphones(int modelId, int startingProductId)
     {
-        _context.Database.ExecuteSqlRaw($"""
+        _context.Database.ExecuteSql($"""
             INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
                 ({startingProductId}, 100, {modelId}, 'hp-1', 0),
                 ({startingProductId + 1}, 200, {modelId}, 'hp-2', 0),
@@ -762,7 +762,7 @@ public class MigrationChainTests : IDisposable
 
     private void SeedLegacyPowerBankPorts(int modelId, int startingProductId)
     {
-        _context.Database.ExecuteSqlRaw($"""
+        _context.Database.ExecuteSql($"""
             INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
                 ({startingProductId}, 100, {modelId}, 'pb-1', 0),
                 ({startingProductId + 1}, 200, {modelId}, 'pb-2', 1);
@@ -785,7 +785,7 @@ public class MigrationChainTests : IDisposable
 
     private void SeedLegacyCables(int modelId, int startingProductId)
     {
-        _context.Database.ExecuteSqlRaw($"""
+        _context.Database.ExecuteSql($"""
             INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES
                 ({startingProductId}, 100, {modelId}, 'cb-1', 0),
                 ({startingProductId + 1}, 200, {modelId}, 'cb-2', 0),
@@ -1014,7 +1014,7 @@ public class MigrationChainTests : IDisposable
             INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'Cable M', 0);
             INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, 100, 1, 'cb-10', 0);
             """);
-        _context.Database.ExecuteSqlRaw(
+        _context.Database.ExecuteSql(
             $"INSERT INTO Cables (Id, ProductId, Connector1Id, Connector2Id, Length, IsDeleted) VALUES (1, 1, {c1Id}, {c2Id}, 1.0, 0);");
 
         var ex = Assert.ThrowsAny<Exception>(() => _context.GetService<IMigrator>().Migrate("20261122100000_CreateConnectorsTable"));
