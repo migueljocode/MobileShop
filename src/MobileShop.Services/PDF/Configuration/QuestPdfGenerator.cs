@@ -237,9 +237,9 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
 
             table.Header(header =>
             {
-                HeaderCell(header.Cell(), "مبلغ پرداختی (ریال)");
+                HeaderCell(header.Cell(), "مبلغ پرداختی (تومان)");
                 HeaderCell(header.Cell(), "تعداد");
-                HeaderCell(header.Cell(), "فی (ریال)");
+                HeaderCell(header.Cell(), "فی (تومان)");
                 HeaderCell(header.Cell(), "طرف معامله");
                 HeaderCell(header.Cell(), "محصول");
                 HeaderCell(header.Cell(), "#");
@@ -359,7 +359,7 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
                                 .SemiBold()
                                 .FontColor("#102A43")
                                 .FontFamily(FactorFontFamilies);
-                            text.Span(" ریال")
+                            text.Span(" تومان")
                                 .FontSize(9)
                                 .FontColor("#627D98")
                                 .FontFamily(FactorFontFamilies);
@@ -617,7 +617,7 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
 
         column
             .Item()
-            .Text($"قیمت : {p.FinishedPrice.ToGroupedDigits()} ریال")
+            .Text($"قیمت : {p.FinishedPrice.ToGroupedDigits()} تومان")
             .FontFamily("Vazirmatn");
         column.Item().Text($"تعداد : {p.ProductCount}").FontFamily("Vazirmatn");
 
