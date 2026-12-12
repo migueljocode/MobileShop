@@ -1,4 +1,4 @@
-- [x] ~~Stage 1 — Add CameraLensProtector entity, additive migration, and sample-data wiring~~
-- [x] ~~Stage 2 — Wire CameraLensProtector into services, spec keys, invoices, and API stub~~
-- [x] ~~Stage 3 — Add CameraLensProtector web pages, navigation, edit/details UI, and docs~~
-- [x] ~~Stage 4 — Add multiple select and bulk soft-delete to the Products list page~~
+- [ ] Stage 1 — Add Employee management (Add, Change, Delete) to Reports service layer and tests
+- [ ] Stage 2 — Wire Employee management UI into Reports > Distribution panel and PageModel tests
+- [ ] Stage 3 — Add Quick Inventory Search and price-populated Details to Products service layer and tests
+- [ ] Stage 4 — Add Dashboard Quick Inventory Search bar, on-demand details modal, PageModel tests, upgrade verification, and docs
