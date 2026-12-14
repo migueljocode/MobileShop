@@ -130,7 +130,7 @@
 
 ---
 
-## [ ] Step 1.2 — Service unit tests for Employee CRUD, share invariants, `Zone Mobile` guard, and Stage 1 validation
+## ~~[x] Step 1.2 — Service unit tests for Employee CRUD, share invariants, `Zone Mobile` guard, and Stage 1 validation~~
 - Files:
   - inspect: `Tests/Services/DataServices/Dal/ReportsDataServiceTests.cs`
   - modify: `Tests/Services/DataServices/Dal/ReportsDataServiceTests.cs`

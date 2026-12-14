@@ -680,4 +680,304 @@ public class ReportsDataServiceTests : RepoTestBase
         Assert.Equal(kept.Id, remaining.ProductId);
         Assert.Equal(250, await _service.GetProfitLossTotalAsync(null, null));
     }
+
+    [Fact]
+    public async Task GetEmployeesAsync_returns_active_and_inactive_ordered_and_excludes_soft_deleted()
+    {
+        AddEmployee("Zara", "Nouri", isActive: true, sharePercent: 20);
+        AddEmployee("Ali", "Karimi", isActive: true, sharePercent: 50);
+        AddEmployee("Behzad", "Ahmadi", isActive: false, sharePercent: 80);
+        AddEmployee("Arash", "Mousavi", isActive: false, sharePercent: 80);
+        var deleted = AddEmployee("Deleted", "Employee", isActive: true, sharePercent: 10);
+        deleted.IsDeleted = true;
+        Context.SaveChanges();
+
+        var result = await _service.GetEmployeesAsync();
+
+        Assert.Equal(4, result.Count);
+        Assert.DoesNotContain(result, e => e.FullName == "Deleted Employee");
+        Assert.Equal(
+            new[] { "Ali Karimi", "Zara Nouri", "Arash Mousavi", "Behzad Ahmadi" },
+            result.Select(e => e.FullName));
+        Assert.Equal(new[] { true, true, false, false }, result.Select(e => e.IsActive));
+    }
+
+    [Fact]
+    public async Task CreateEmployeeAsync_creates_person_and_employee_and_appears_in_distribution()
+    {
+        var hireDate = new DateTime(2026, 4, 1);
+        var result = await _service.CreateEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "  Reza ",
+            LastName = " Mohammadi ",
+            PhoneNumber = " 09121112233 ",
+            SharePercent = 35,
+            HireDate = hireDate,
+            IsActive = true,
+            Notes = "  Sales lead  ",
+        });
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(result.EntityId);
+
+        Context.ChangeTracker.Clear();
+        var created = Context.Employees
+            .Include(e => e.PersonNavigation)
+            .Single(e => e.Id == result.EntityId);
+        Assert.Equal("Reza", created.PersonNavigation.FirstName);
+        Assert.Equal("Mohammadi", created.PersonNavigation.LastName);
+        Assert.Equal("09121112233", created.PersonNavigation.PhoneNumber);
+        Assert.Equal(35, created.SharePercent);
+        Assert.Equal(hireDate, created.HireDate);
+        Assert.True(created.IsActive);
+        Assert.Equal("Sales lead", created.Notes);
+
+        var rows = await _service.GetDistributionRowsAsync(1000);
+        Assert.Equal(350, rows.Single(r => r.EmployeeId == created.Id).CalculatedAmount);
+        Assert.Equal(65, rows.Single(r => r.EmployeeName == "Shop").SharePercent);
+    }
+
+    [Fact]
+    public async Task CreateEmployeeAsync_rejects_active_employee_when_total_exceeds_100()
+    {
+        AddEmployee("Anis", "Sahabi", isActive: true, sharePercent: 70);
+
+        var result = await _service.CreateEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "09123334455",
+            SharePercent = 31,
+            HireDate = new DateTime(2026, 4, 2),
+            IsActive = true,
+        });
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("101%", result.Message);
+        Assert.Equal(1, Context.Employees.Count());
+    }
+
+    [Fact]
+    public async Task CreateEmployeeAsync_allows_inactive_employee_regardless_of_active_share_total()
+    {
+        AddEmployee("Anis", "Sahabi", isActive: true, sharePercent: 90);
+
+        var result = await _service.CreateEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "09123334455",
+            SharePercent = 50,
+            HireDate = new DateTime(2026, 4, 2),
+            IsActive = false,
+            Notes = "   ",
+        });
+
+        Assert.True(result.Succeeded);
+        Context.ChangeTracker.Clear();
+        var created = Context.Employees.Single(e => e.Id == result.EntityId);
+        Assert.False(created.IsActive);
+        Assert.Equal(50, created.SharePercent);
+        Assert.Null(created.Notes);
+    }
+
+    [Fact]
+    public async Task CreateEmployeeAsync_rejects_reserved_zone_mobile_name_and_blank_required_fields()
+    {
+        var reserved = await _service.CreateEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "zone",
+            LastName = "Mobile",
+            PhoneNumber = "09120000001",
+            SharePercent = 10,
+            HireDate = new DateTime(2026, 4, 3),
+            IsActive = true,
+        });
+        var blankFirst = await _service.CreateEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "   ",
+            LastName = "Razi",
+            PhoneNumber = "09120000001",
+            SharePercent = 10,
+            HireDate = new DateTime(2026, 4, 3),
+        });
+        var blankPhone = await _service.CreateEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "   ",
+            SharePercent = 10,
+            HireDate = new DateTime(2026, 4, 3),
+        });
+
+        Assert.False(reserved.Succeeded);
+        Assert.Contains(ShopLabels.ZoneMobile, reserved.Message);
+        Assert.False(blankFirst.Succeeded);
+        Assert.False(blankPhone.Succeeded);
+        Assert.Empty(Context.Employees);
+    }
+
+    [Fact]
+    public async Task UpdateEmployeeAsync_updates_person_and_employee_fields_and_supports_noop_save()
+    {
+        var employee = AddEmployee("Mikaeeil", "Jorjany", isActive: true, sharePercent: 25);
+        var originalHireDate = employee.HireDate;
+
+        var noop = await _service.UpdateEmployeeAsync(employee.Id, new EmployeeInputModel
+        {
+            FirstName = "Mikaeeil",
+            LastName = "Jorjany",
+            PhoneNumber = "09120000033",
+            SharePercent = 25,
+            HireDate = originalHireDate,
+            IsActive = true,
+            Notes = null,
+        });
+        Assert.True(noop.Succeeded);
+
+        var newHireDate = new DateTime(2026, 5, 10);
+        var updated = await _service.UpdateEmployeeAsync(employee.Id, new EmployeeInputModel
+        {
+            FirstName = " Mikaeeil ",
+            LastName = " Jorjani ",
+            PhoneNumber = " 09129998877 ",
+            SharePercent = 40,
+            HireDate = newHireDate,
+            IsActive = true,
+            Notes = "  Partner  ",
+        });
+
+        Assert.True(updated.Succeeded);
+        Context.ChangeTracker.Clear();
+        var reloaded = Context.Employees
+            .Include(e => e.PersonNavigation)
+            .Single(e => e.Id == employee.Id);
+        Assert.Equal("Jorjani", reloaded.PersonNavigation.LastName);
+        Assert.Equal("09129998877", reloaded.PersonNavigation.PhoneNumber);
+        Assert.Equal(40, reloaded.SharePercent);
+        Assert.Equal(newHireDate, reloaded.HireDate);
+        Assert.Equal("Partner", reloaded.Notes);
+    }
+
+    [Fact]
+    public async Task UpdateEmployeeAsync_rejects_activating_or_raising_share_past_100_while_allowing_deactivation()
+    {
+        AddEmployee("Anis", "Sahabi", isActive: true, sharePercent: 75);
+        var targetEmployee = AddEmployee("Omid", "Razi", isActive: false, sharePercent: 30);
+
+        var activateFail = await _service.UpdateEmployeeAsync(targetEmployee.Id, new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "09120000033",
+            SharePercent = 30,
+            HireDate = targetEmployee.HireDate,
+            IsActive = true,
+        });
+        Assert.False(activateFail.Succeeded);
+        Assert.Contains("105%", activateFail.Message);
+
+        var activateOk = await _service.UpdateEmployeeAsync(targetEmployee.Id, new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "09120000033",
+            SharePercent = 25,
+            HireDate = targetEmployee.HireDate,
+            IsActive = true,
+        });
+        Assert.True(activateOk.Succeeded);
+
+        var raiseFail = await _service.UpdateEmployeeAsync(targetEmployee.Id, new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "09120000033",
+            SharePercent = 26,
+            HireDate = targetEmployee.HireDate,
+            IsActive = true,
+        });
+        Assert.False(raiseFail.Succeeded);
+
+        var deactivateOk = await _service.UpdateEmployeeAsync(targetEmployee.Id, new EmployeeInputModel
+        {
+            FirstName = "Omid",
+            LastName = "Razi",
+            PhoneNumber = "09120000033",
+            SharePercent = 80,
+            HireDate = targetEmployee.HireDate,
+            IsActive = false,
+        });
+        Assert.True(deactivateOk.Succeeded);
+    }
+
+    [Fact]
+    public async Task UpdateEmployeeAsync_blocks_renaming_zone_mobile_employee()
+    {
+        var shopEmployee = AddEmployee("Zone", "Mobile", isActive: true, sharePercent: 10);
+
+        var renameResult = await _service.UpdateEmployeeAsync(shopEmployee.Id, new EmployeeInputModel
+        {
+            FirstName = "Zone",
+            LastName = "Store",
+            PhoneNumber = "09120000033",
+            SharePercent = 10,
+            HireDate = shopEmployee.HireDate,
+            IsActive = true,
+        });
+
+        Assert.False(renameResult.Succeeded);
+        Assert.Contains("cannot be renamed", renameResult.Message);
+
+        var sameNameUpdate = await _service.UpdateEmployeeAsync(shopEmployee.Id, new EmployeeInputModel
+        {
+            FirstName = "Zone",
+            LastName = "Mobile",
+            PhoneNumber = "09120000099",
+            SharePercent = 15,
+            HireDate = shopEmployee.HireDate,
+            IsActive = true,
+        });
+
+        Assert.True(sameNameUpdate.Succeeded);
+    }
+
+    [Fact]
+    public async Task SoftDeleteEmployeeAsync_marks_employee_deleted_preserves_person_and_removes_from_distribution()
+    {
+        var employee = AddEmployee("Mikaeeil", "Jorjany", isActive: true, sharePercent: 40);
+        var personId = employee.PersonId;
+
+        var result = await _service.SoftDeleteEmployeeAsync(employee.Id);
+
+        Assert.True(result.Succeeded);
+        Context.ChangeTracker.Clear();
+
+        Assert.Empty(await _service.GetEmployeesAsync());
+        Assert.Empty(await _service.GetActiveEmployeeSharesAsync());
+        var distribution = await _service.GetDistributionRowsAsync(1000);
+        var shopRow = Assert.Single(distribution);
+        Assert.Equal("Shop", shopRow.EmployeeName);
+        Assert.Equal(100, shopRow.SharePercent);
+
+        var deletedEmployee = Context.Employees.IgnoreQueryFilters().Single(e => e.Id == employee.Id);
+        Assert.True(deletedEmployee.IsDeleted);
+        var preservedPerson = Context.People.IgnoreQueryFilters().Single(p => p.Id == personId);
+        Assert.False(preservedPerson.IsDeleted);
+    }
+
+    [Fact]
+    public async Task SoftDeleteEmployeeAsync_returns_failure_for_unknown_or_already_deleted_employee()
+    {
+        var employee = AddEmployee("Ali", "Rezaei", isActive: true, sharePercent: 10);
+        Assert.True((await _service.SoftDeleteEmployeeAsync(employee.Id)).Succeeded);
+
+        var alreadyDeleted = await _service.SoftDeleteEmployeeAsync(employee.Id);
+        var unknown = await _service.SoftDeleteEmployeeAsync(99999);
+        var nonPositive = await _service.SoftDeleteEmployeeAsync(0);
+
+        Assert.False(alreadyDeleted.Succeeded);
+        Assert.False(unknown.Succeeded);
+        Assert.False(nonPositive.Succeeded);
+    }
 }
