@@ -1,4 +1,4 @@
 - [x] ~~Stage 1 — Add Employee management (Add, Change, Delete) to Reports service layer and tests~~
-- [ ] Stage 2 — Wire Employee management UI into Reports > Distribution panel and PageModel tests
+- [x] ~~Stage 2 — Wire Employee management UI into Reports > Distribution panel and PageModel tests~~
 - [ ] Stage 3 — Add Quick Inventory Search and price-populated Details to Products service layer and tests
 - [ ] Stage 4 — Add Dashboard Quick Inventory Search bar, on-demand details modal, PageModel tests, upgrade verification, and docs
