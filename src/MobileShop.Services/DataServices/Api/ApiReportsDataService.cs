@@ -27,4 +27,20 @@ public class ApiReportsDataService : IReportsDataService
 
     public Task<EmployeeSharesResult> UpdateEmployeeSharesAsync(IReadOnlyList<EmployeeShareInput> shares)
         => throw new NotImplementedException("ApiReportsDataService is not implemented yet.");
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<EmployeeListItemViewModel>> GetEmployeesAsync()
+        => throw new NotImplementedException("ApiReportsDataService is not implemented yet.");
+
+    /// <inheritdoc />
+    public Task<ServiceResult> CreateEmployeeAsync(EmployeeInputModel input)
+        => throw new NotImplementedException("ApiReportsDataService is not implemented yet.");
+
+    /// <inheritdoc />
+    public Task<ServiceResult> UpdateEmployeeAsync(int employeeId, EmployeeInputModel input)
+        => throw new NotImplementedException("ApiReportsDataService is not implemented yet.");
+
+    /// <inheritdoc />
+    public Task<ServiceResult> SoftDeleteEmployeeAsync(int employeeId)
+        => throw new NotImplementedException("ApiReportsDataService is not implemented yet.");
 }

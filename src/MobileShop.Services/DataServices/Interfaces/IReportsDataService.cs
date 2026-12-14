@@ -32,4 +32,20 @@ public interface IReportsDataService
     /// <summary>Saves the posted shares of active employees after checking that the active total stays within 100%.</summary>
     /// <param name="shares">The posted shares; a subset of the active employees is allowed.</param>
     Task<EmployeeSharesResult> UpdateEmployeeSharesAsync(IReadOnlyList<EmployeeShareInput> shares);
+
+    /// <summary>Gets all non-deleted employees (active and inactive) for management in the Reports area.</summary>
+    Task<IReadOnlyList<EmployeeListItemViewModel>> GetEmployeesAsync();
+
+    /// <summary>Creates a new employee and linked person record after validating share and naming rules.</summary>
+    /// <param name="input">The submitted employee fields.</param>
+    Task<ServiceResult> CreateEmployeeAsync(EmployeeInputModel input);
+
+    /// <summary>Updates an existing employee and linked person record after validating share and naming rules.</summary>
+    /// <param name="employeeId">The identifier of the employee to update.</param>
+    /// <param name="input">The submitted employee fields.</param>
+    Task<ServiceResult> UpdateEmployeeAsync(int employeeId, EmployeeInputModel input);
+
+    /// <summary>Soft-deletes an employee while preserving its linked person record.</summary>
+    /// <param name="employeeId">The identifier of the employee to soft-delete.</param>
+    Task<ServiceResult> SoftDeleteEmployeeAsync(int employeeId);
 }

@@ -49,7 +49,7 @@
 
 # Stage 1 — Add Employee management (Add, Change, Delete) to Reports service layer and tests
 
-## [ ] Step 1.1 — Employee view/bind models, `IReportsDataService`, `ReportsDataService` CRUD, and `ApiReportsDataService` stub
+## ~~[x] Step 1.1 — Employee view/bind models, `IReportsDataService`, `ReportsDataService` CRUD, and `ApiReportsDataService` stub~~
 - Files:
   - inspect: `Models/Entities/Employee.cs`, `Models/Entities/Person.cs`, `Models/Settings/ShopLabels.cs`, `Models/ViewModels/Web/ServiceResult.cs`, `Models/ViewModels/Web/BindModels/CreateCustomerInputModel.cs`, `Services/DataServices/Interfaces/IReportsDataService.cs`, `Services/DataServices/Dal/ReportsDataService.cs`, `Services/DataServices/Api/ApiReportsDataService.cs`, `Services/DataServices/Dal/PeopleDataService.cs`
   - create: `Models/ViewModels/Web/EmployeeListItemViewModel.cs`, `Models/ViewModels/Web/BindModels/EmployeeInputModel.cs`

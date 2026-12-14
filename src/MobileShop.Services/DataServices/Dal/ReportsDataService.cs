@@ -254,4 +254,209 @@ public class ReportsDataService(
         Logger.LogInformation("Updated {Count} employee shares; active total is {Total}%.", changed.Count, total);
         return EmployeeSharesResult.Ok;
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EmployeeListItemViewModel>> GetEmployeesAsync()
+    {
+        var items = await employees.SelectAllAsync(employee => new EmployeeListItemViewModel(
+            employee.Id,
+            employee.PersonNavigation.FirstName,
+            employee.PersonNavigation.LastName,
+            employee.PersonNavigation.PhoneNumber,
+            employee.SharePercent,
+            employee.HireDate,
+            employee.IsActive,
+            employee.Notes));
+
+        return items
+            .OrderByDescending(employee => employee.IsActive)
+            .ThenByDescending(employee => employee.SharePercent)
+            .ThenBy(employee => employee.FirstName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(employee => employee.LastName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(employee => employee.Id)
+            .ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceResult> CreateEmployeeAsync(EmployeeInputModel input)
+    {
+        var validation = ValidateEmployeeInput(input);
+        if (validation.Failure is not null)
+            return validation.Failure;
+
+        var (firstName, lastName, phoneNumber, notes) = validation.Normalized;
+        var fullName = $"{firstName} {lastName}";
+        if (string.Equals(fullName, ShopLabels.ZoneMobile, StringComparison.OrdinalIgnoreCase))
+            return new ServiceResult(false, $"{ShopLabels.ZoneMobile} is reserved for the shop.");
+
+        if (input.IsActive)
+        {
+            var otherActiveTotal = (await employees.SelectAllAsync(
+                employee => employee.IsActive,
+                employee => employee.SharePercent)).Sum();
+            if (otherActiveTotal + input.SharePercent > 100)
+            {
+                return new ServiceResult(
+                    false,
+                    $"Active employee shares total {otherActiveTotal + input.SharePercent}%; it cannot exceed 100%.");
+            }
+        }
+
+        var employee = new Employee
+        {
+            SharePercent = input.SharePercent,
+            HireDate = input.HireDate!.Value,
+            IsActive = input.IsActive,
+            Notes = notes,
+            PersonNavigation = new Person
+            {
+                FirstName = firstName,
+                LastName = lastName,
+                PhoneNumber = phoneNumber,
+            },
+        };
+
+        if (await employees.AddAsync(employee) <= 0)
+        {
+            Logger.LogWarning("Failed to add Employee {FirstName} {LastName}", firstName, lastName);
+            return new ServiceResult(false, "The employee could not be created.");
+        }
+
+        Logger.LogInformation(
+            "Added Employee Id={Id}, Name={FirstName} {LastName}, IsActive={IsActive}, SharePercent={SharePercent}%",
+            employee.Id,
+            firstName,
+            lastName,
+            employee.IsActive,
+            employee.SharePercent);
+        return new ServiceResult(true, null, null, employee.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceResult> UpdateEmployeeAsync(int employeeId, EmployeeInputModel input)
+    {
+        if (employeeId <= 0)
+            return new ServiceResult(false, "The employee could not be found.");
+
+        var validation = ValidateEmployeeInput(input);
+        if (validation.Failure is not null)
+            return validation.Failure;
+
+        var employee = await employees.FindTrackedWithIncludesAsync(employeeId, "PersonNavigation");
+        if (employee is null)
+            return new ServiceResult(false, "The employee could not be found.");
+
+        var (firstName, lastName, phoneNumber, notes) = validation.Normalized;
+        var existingFullName = $"{employee.PersonNavigation.FirstName} {employee.PersonNavigation.LastName}".Trim();
+        var updatedFullName = $"{firstName} {lastName}";
+
+        if (string.Equals(existingFullName, ShopLabels.ZoneMobile, StringComparison.Ordinal) &&
+            !string.Equals(updatedFullName, ShopLabels.ZoneMobile, StringComparison.Ordinal))
+        {
+            return new ServiceResult(false, $"{ShopLabels.ZoneMobile} cannot be renamed.");
+        }
+
+        if (!string.Equals(existingFullName, ShopLabels.ZoneMobile, StringComparison.Ordinal) &&
+            string.Equals(updatedFullName, ShopLabels.ZoneMobile, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ServiceResult(false, $"{ShopLabels.ZoneMobile} is reserved for the shop.");
+        }
+
+        if (input.IsActive)
+        {
+            var otherActiveTotal = (await employees.SelectAllAsync(
+                employee => employee.IsActive && employee.Id != employeeId,
+                employee => employee.SharePercent)).Sum();
+            if (otherActiveTotal + input.SharePercent > 100)
+            {
+                return new ServiceResult(
+                    false,
+                    $"Active employee shares total {otherActiveTotal + input.SharePercent}%; it cannot exceed 100%.");
+            }
+        }
+
+        var hireDate = input.HireDate!.Value;
+        var unchanged =
+            string.Equals(employee.PersonNavigation.FirstName, firstName, StringComparison.Ordinal) &&
+            string.Equals(employee.PersonNavigation.LastName, lastName, StringComparison.Ordinal) &&
+            string.Equals(employee.PersonNavigation.PhoneNumber, phoneNumber, StringComparison.Ordinal) &&
+            employee.SharePercent == input.SharePercent &&
+            employee.HireDate == hireDate &&
+            employee.IsActive == input.IsActive &&
+            string.Equals(employee.Notes, notes, StringComparison.Ordinal);
+
+        if (unchanged)
+            return new ServiceResult(true, null, null, employee.Id);
+
+        employee.PersonNavigation.FirstName = firstName;
+        employee.PersonNavigation.LastName = lastName;
+        employee.PersonNavigation.PhoneNumber = phoneNumber;
+        employee.SharePercent = input.SharePercent;
+        employee.HireDate = hireDate;
+        employee.IsActive = input.IsActive;
+        employee.Notes = notes;
+
+        await employees.SaveChangesAsync();
+        Logger.LogInformation(
+            "Updated Employee Id={Id}, Name={FirstName} {LastName}, IsActive={IsActive}, SharePercent={SharePercent}%",
+            employee.Id,
+            firstName,
+            lastName,
+            employee.IsActive,
+            employee.SharePercent);
+        return new ServiceResult(true, null, null, employee.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceResult> SoftDeleteEmployeeAsync(int employeeId)
+    {
+        if (employeeId <= 0)
+            return new ServiceResult(false, "The employee could not be found.");
+
+        var employee = await employees.FindAsync(employeeId);
+        if (employee is null)
+            return new ServiceResult(false, "The employee could not be found.");
+
+        employee.IsDeleted = true;
+        await employees.SaveChangesAsync();
+        Logger.LogInformation("Soft-deleted Employee Id={Id}", employee.Id);
+        return new ServiceResult(true, null, null, employee.Id);
+    }
+
+    private static ((string FirstName, string LastName, string PhoneNumber, string? Notes) Normalized, ServiceResult? Failure)
+        ValidateEmployeeInput(EmployeeInputModel? input)
+    {
+        if (input is null)
+            return (default, new ServiceResult(false, "Employee details are required."));
+
+        var firstName = input.FirstName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(firstName))
+            return (default, new ServiceResult(false, "First name is required."));
+        if (firstName.Length > 50)
+            return (default, new ServiceResult(false, "First name cannot exceed 50 characters."));
+
+        var lastName = input.LastName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(lastName))
+            return (default, new ServiceResult(false, "Last name is required."));
+        if (lastName.Length > 50)
+            return (default, new ServiceResult(false, "Last name cannot exceed 50 characters."));
+
+        var phoneNumber = input.PhoneNumber?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+            return (default, new ServiceResult(false, "Phone number is required."));
+        if (phoneNumber.Length > 20)
+            return (default, new ServiceResult(false, "Phone number cannot exceed 20 characters."));
+
+        if (input.SharePercent is < 0 or > 100)
+            return (default, new ServiceResult(false, "Share percent must be between 0 and 100."));
+
+        if (input.HireDate is null)
+            return (default, new ServiceResult(false, "Hire date is required."));
+
+        var notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim();
+        if (notes is { Length: > 500 })
+            return (default, new ServiceResult(false, "Notes cannot exceed 500 characters."));
+
+        return ((firstName, lastName, phoneNumber, notes), null);
+    }
 }
