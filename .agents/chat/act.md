@@ -1,8 +1,8 @@
-# Act — Step 1.2 — Service unit tests for Employee CRUD, share invariants, `Zone Mobile` guard, and Stage 1 validation
+# Act — Step 2.1 — `ProfitLoss` PageModel handlers, Razor UI in `#distribution` tab, modals, and `distribution-shares.js`
 
-- Commit: `8cf7215` — `test(services): add ReportsDataService employee CRUD tests`
+- Commit: `0db45f9` — `feat(web): add employee management UI to Reports Distribution tab`
 - Verification:
-  - `Action: #831 — Success` (`Build and test`, `Log utility (ubuntu-24.04)`, `Log utility (windows-2025)` completed with `success`; `Log utility (macos-latest)` queued on GitHub runner pool)
+  - `Action: #832 — Success` (all 4 jobs: `Build and test`, `Log utility (ubuntu-24.04)`, `Log utility (macos-latest)`, `Log utility (windows-2025)` passed)
 - Limitations: None
 - Friction noted: None
 - Problems: None
