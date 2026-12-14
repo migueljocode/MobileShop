@@ -19,7 +19,7 @@ public class IndexModel(IHomeDataService dataService, IProductsDataService produ
         "cameralensprotector"
     };
 
-    public DashboardStockViewModel Stock { get; private set; } = new(0, 0, 0, 0);
+    public DashboardStockSummary Stock { get; private set; } = new(0, 0, 0, 0);
     public IReadOnlyList<TransactionCardViewModel> RecentTransactions { get; private set; } = [];
 
     [BindProperty(SupportsGet = true)]
