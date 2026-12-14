@@ -3870,4 +3870,207 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Equal("One or more selected products could not be found.", withAlreadyDeleted.Message);
         Assert.False(Context.Products.IgnoreQueryFilters().Single(p => p.Id == live.Id).IsDeleted);
     }
+
+    [Fact]
+    public async Task SearchInventoryAsync_returns_empty_when_query_and_filters_are_unset()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var product = new Product { ModelId = phoneModel.Id, Barcode = "B-EMPTY-1", Price = 50_000_000 };
+        Context.Products.Add(product);
+        Context.SaveChanges();
+        Context.Phones.Add(new Phone { ProductId = product.Id, IMEI1 = TestDataHelpers.GenerateImei() });
+        Context.SaveChanges();
+
+        var defaultResult = await _service.SearchInventoryAsync(null);
+        var allResult = await _service.SearchInventoryAsync("   ", "all", "all");
+
+        Assert.Empty(defaultResult.Items);
+        Assert.Equal(0, defaultResult.TotalCount);
+        Assert.Empty(allResult.Items);
+        Assert.Equal(0, allResult.TotalCount);
+    }
+
+    [Fact]
+    public async Task SearchInventoryAsync_matches_across_product_types_imei2_barcode_email_part_number_and_color()
+    {
+        SeedCatalog(out var phoneModel, out var appleIdModel);
+        var color = new MobileShop.Models.Entities.Color { Name = "Titanium" };
+        Context.Colors.Add(color);
+        Context.SaveChanges();
+
+        var partNumber = new PartNumber { ModelId = phoneModel.Id, Code = "ZAA", SupportsDualSim = true, SupportsEsim = true };
+        Context.PartNumbers.Add(partNumber);
+        Context.SaveChanges();
+
+        var phoneProduct = new Product
+        {
+            ModelId = phoneModel.Id,
+            ColorId = color.Id,
+            Barcode = "BAR-PHONE-99",
+            Price = 75_000_000,
+        };
+        Context.Products.Add(phoneProduct);
+        Context.SaveChanges();
+        Context.Phones.Add(new Phone
+        {
+            ProductId = phoneProduct.Id,
+            PartNumberId = partNumber.Id,
+            IMEI1 = "111111111111111",
+            IMEI2 = "222222222222222",
+        });
+
+        var appleIdProduct = new Product
+        {
+            ModelId = appleIdModel.Id,
+            Barcode = "BAR-APPLEID-77",
+            Price = 1_500_000,
+        };
+        Context.Products.Add(appleIdProduct);
+        Context.SaveChanges();
+        Context.AppleIds.Add(new AppleId
+        {
+            ProductId = appleIdProduct.Id,
+            Email = "vip.shop@example.com",
+            Password = "Secret123!",
+        });
+        Context.SaveChanges();
+
+        var byImei2 = await _service.SearchInventoryAsync("222222222222222");
+        var byBarcode = await _service.SearchInventoryAsync("BAR-PHONE-99");
+        var byPartNumber = await _service.SearchInventoryAsync("ZAA");
+        var byColor = await _service.SearchInventoryAsync("titanium");
+        var byEmail = await _service.SearchInventoryAsync("vip.shop");
+
+        Assert.Equal(phoneProduct.Id, Assert.Single(byImei2.Items).ProductId);
+        Assert.Equal(phoneProduct.Id, Assert.Single(byBarcode.Items).ProductId);
+        Assert.Equal(phoneProduct.Id, Assert.Single(byPartNumber.Items).ProductId);
+        Assert.Equal(phoneProduct.Id, Assert.Single(byColor.Items).ProductId);
+        Assert.Equal(appleIdProduct.Id, Assert.Single(byEmail.Items).ProductId);
+    }
+
+    [Fact]
+    public async Task SearchInventoryAsync_matches_multi_token_queries_and_compatible_models()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var caseCategory = new Category { Name = "Case" };
+        Context.Categories.Add(caseCategory);
+        Context.SaveChanges();
+
+        var spigen = new Manufacturer { Name = "Spigen" };
+        Context.Manufacturers.Add(spigen);
+        Context.SaveChanges();
+
+        var caseModel = new Model { ManufacturerId = spigen.Id, CategoryId = caseCategory.Id, Name = "Ultra Hybrid" };
+        Context.Models.Add(caseModel);
+        Context.SaveChanges();
+
+        var caseProduct = new Product
+        {
+            ModelId = caseModel.Id,
+            Barcode = "CASE-ULTRA-1",
+            Price = 1_200_000,
+            CaseProfile = new Case
+            {
+                ModelFits = [new CaseModelFit { ModelId = phoneModel.Id, ModelNavigation = phoneModel }],
+            },
+        };
+        Context.Products.Add(caseProduct);
+        Context.SaveChanges();
+
+        var multiToken = await _service.SearchInventoryAsync("spigen iphone 16");
+        var noMatch = await _service.SearchInventoryAsync("spigen samsung");
+
+        Assert.Equal(caseProduct.Id, Assert.Single(multiToken.Items).ProductId);
+        Assert.Empty(noMatch.Items);
+    }
+
+    [Fact]
+    public async Task SearchInventoryAsync_filters_by_type_and_availability_orders_available_first_and_reports_total_count()
+    {
+        SeedCatalog(out var phoneModel, out var appleIdModel);
+        var soldPhoneProduct = new Product { ModelId = phoneModel.Id, Barcode = "P-SOLD", Price = 60_000_000 };
+        var availPhoneA = new Product { ModelId = phoneModel.Id, Barcode = "P-AVAIL-A", Price = 62_000_000 };
+        var availPhoneB = new Product { ModelId = phoneModel.Id, Barcode = "P-AVAIL-B", Price = 64_000_000 };
+        var availAppleId = new Product { ModelId = appleIdModel.Id, Barcode = "A-AVAIL", Price = 1_000_000 };
+        Context.Products.AddRange(soldPhoneProduct, availPhoneA, availPhoneB, availAppleId);
+        Context.SaveChanges();
+
+        Context.Phones.AddRange(
+            new Phone { ProductId = soldPhoneProduct.Id, IMEI1 = TestDataHelpers.GenerateImei() },
+            new Phone { ProductId = availPhoneA.Id, IMEI1 = TestDataHelpers.GenerateImei() },
+            new Phone { ProductId = availPhoneB.Id, IMEI1 = TestDataHelpers.GenerateImei() });
+        Context.AppleIds.Add(new AppleId { ProductId = availAppleId.Id, Email = "avail@example.com", Password = "Secret123!" });
+        Context.Transactions.Add(new Transaction
+        {
+            ProductId = soldPhoneProduct.Id,
+            SellerId = 1,
+            CustomerId = 1,
+            FinishedPrice = 65_000_000,
+            Direction = TransactionDirection.Sell,
+            Date = new DateTime(2026, 4, 1),
+        });
+        Context.SaveChanges();
+
+        var allPhonesCapped = await _service.SearchInventoryAsync(null, "phone", "all", take: 2);
+        Assert.Equal(3, allPhonesCapped.TotalCount);
+        Assert.Equal(2, allPhonesCapped.Items.Count);
+        Assert.All(allPhonesCapped.Items, item => Assert.False(item.IsSold));
+
+        var soldOnly = await _service.SearchInventoryAsync(null, "phone", "sold", take: 20);
+        Assert.Equal(1, soldOnly.TotalCount);
+        Assert.Equal(soldPhoneProduct.Id, Assert.Single(soldOnly.Items).ProductId);
+
+        var availableOnly = await _service.SearchInventoryAsync(null, "all", "available", take: 20);
+        Assert.Equal(3, availableOnly.TotalCount);
+        Assert.DoesNotContain(availableOnly.Items, item => item.IsSold);
+    }
+
+    [Fact]
+    public async Task SearchInventoryAsync_excludes_soft_deleted_products_and_populates_suggested_price()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var live = new Product { ModelId = phoneModel.Id, Barcode = "LIVE-99", Price = 82_000_000 };
+        var deleted = new Product { ModelId = phoneModel.Id, Barcode = "DEL-99", Price = 85_000_000, IsDeleted = true };
+        Context.Products.AddRange(live, deleted);
+        Context.SaveChanges();
+        Context.Phones.AddRange(
+            new Phone { ProductId = live.Id, IMEI1 = TestDataHelpers.GenerateImei() },
+            new Phone { ProductId = deleted.Id, IMEI1 = TestDataHelpers.GenerateImei() });
+        Context.SaveChanges();
+
+        var result = await _service.SearchInventoryAsync("99");
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal(live.Id, item.ProductId);
+        Assert.Equal(82_000_000, item.SuggestedPrice);
+    }
+
+    [Fact]
+    public async Task GetDetailsAsync_populates_catalog_price_for_products()
+    {
+        SeedCatalog(out var phoneModel, out var appleIdModel);
+        var glassCategory = Context.Categories.Single(c => c.Name == "Glass");
+        var manufacturer = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var glassModel = new Model { ManufacturerId = manufacturer.Id, CategoryId = glassCategory.Id, Name = "iPhone 16 Glass" };
+        Context.Models.Add(glassModel);
+        Context.SaveChanges();
+
+        var phoneProduct = new Product { ModelId = phoneModel.Id, Barcode = "PRICE-P", Price = 91_000_000 };
+        var appleIdProduct = new Product { ModelId = appleIdModel.Id, Barcode = "PRICE-A", Price = 2_400_000 };
+        var glassProduct = new Product { ModelId = glassModel.Id, Barcode = "PRICE-G", Price = 450_000, GlassProfile = new Glass { Notes = "Clear" } };
+        Context.Products.AddRange(phoneProduct, appleIdProduct, glassProduct);
+        Context.SaveChanges();
+
+        Context.Phones.Add(new Phone { ProductId = phoneProduct.Id, IMEI1 = TestDataHelpers.GenerateImei() });
+        Context.AppleIds.Add(new AppleId { ProductId = appleIdProduct.Id, Email = "price@example.com", Password = "Secret123!" });
+        Context.SaveChanges();
+
+        var phoneDetails = await _service.GetDetailsAsync(phoneProduct.Id, "phone");
+        var appleIdDetails = await _service.GetDetailsAsync(appleIdProduct.Id, "appleid");
+        var glassDetails = await _service.GetDetailsAsync(glassProduct.Id, "glass");
+
+        Assert.Equal(91_000_000, phoneDetails!.Price);
+        Assert.Equal(2_400_000, appleIdDetails!.Price);
+        Assert.Equal(450_000, glassDetails!.Price);
+    }
 }

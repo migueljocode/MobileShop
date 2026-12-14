@@ -350,7 +350,7 @@
 
 ---
 
-## [ ] Step 3.2 — Unit tests for `SearchInventoryAsync` and `GetDetailsAsync` catalog price, plus Stage 3 validation
+## ~~[x] Step 3.2 — Unit tests for `SearchInventoryAsync` and `GetDetailsAsync` catalog price, plus Stage 3 validation~~
 - Files:
   - inspect: `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs` (constructor, L19–41), `Tests/Dal/BaseClass/SqliteRepoTestBase.cs`, `Tests/Dal/EfStructures/PartNumberEfTests.cs`
   - create: `Tests/Services/DataServices/Dal/ProductsDataServiceSqliteTests.cs`
