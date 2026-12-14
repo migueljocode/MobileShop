@@ -414,7 +414,7 @@ public sealed class DatabaseMigratorTests : IDisposable
         var seller = new Seller
         {
             PersonId = sellerPerson.Id,
-            EntityType = SellerEntityType.NaturalPerson,
+            EntityType = SellerEntityType.Real,
         };
         var customer = new Customer
         {
