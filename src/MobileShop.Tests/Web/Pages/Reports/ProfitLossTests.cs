@@ -29,8 +29,17 @@ public class ProfitLossTests
                 new EmployeeShareViewModel(2, "Anis Sahabi", 50),
                 new EmployeeShareViewModel(1, "Mikaeeil Jorjany", 40),
             });
+        serviceMock.Setup(s => s.GetEmployeesAsync())
+            .ReturnsAsync(new[]
+            {
+                new EmployeeListItemViewModel(2, "Anis", "Sahabi", "09120000002", 50, new DateTime(2025, 1, 1), true, null),
+                new EmployeeListItemViewModel(1, "Mikaeeil", "Jorjany", "09120000001", 40, new DateTime(2025, 1, 2), true, "Owner"),
+            });
 
-        return new ProfitLossModel(serviceMock.Object);
+        return new ProfitLossModel(serviceMock.Object)
+        {
+            TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>()),
+        };
     }
 
     [Fact]
@@ -645,5 +654,204 @@ public class ProfitLossTests
         model.Shares = [new EmployeeShareInput { EmployeeId = 1, SharePercent = 40 }];
         await model.OnPostSaveSharesAsync();
         Assert.Empty(model.PostedPercents);
+    }
+
+    [Fact]
+    public async Task OnGetAsync_populates_employees_list()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        var model = CreateModel(mock);
+
+        await model.OnGetAsync();
+
+        Assert.Equal(2, model.Employees.Count);
+        Assert.Equal("Anis Sahabi", model.Employees[0].FullName);
+        Assert.Equal("Mikaeeil Jorjany", model.Employees[1].FullName);
+    }
+
+    [Fact]
+    public async Task OnPostAddEmployeeAsync_success_redirects_to_distribution_preserving_dates()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        mock.Setup(s => s.CreateEmployeeAsync(It.IsAny<EmployeeInputModel>()))
+            .ReturnsAsync(new ServiceResult(true, null, null, 10));
+
+        var model = CreateModel(mock);
+        model.Mode = DateRangeMode.Manual;
+        model.Preset = AutomaticPreset.Month;
+        model.From = new DateTime(2026, 10, 1);
+        model.To = new DateTime(2026, 10, 20);
+
+        var result = await model.OnPostAddEmployeeAsync(new EmployeeInputModel
+        {
+            FirstName = "Reza",
+            LastName = "Mohammadi",
+            PhoneNumber = "09121112233",
+            SharePercent = 10,
+            HireDate = new DateTime(2026, 10, 5),
+            IsActive = true,
+        });
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal("/Reports/ProfitLoss", redirect.PageName);
+        Assert.Equal("distribution", redirect.Fragment);
+        Assert.Equal("Manual", redirect.RouteValues!["Mode"]?.ToString());
+        Assert.Equal("Month", redirect.RouteValues["Preset"]?.ToString());
+        Assert.Equal(new DateTime(2026, 10, 1).ToJalaliDateString(), redirect.RouteValues["From"]?.ToString());
+        Assert.Equal(new DateTime(2026, 10, 20).ToJalaliDateString(), redirect.RouteValues["To"]?.ToString());
+        Assert.Equal("Employee added.", model.SuccessMessage);
+    }
+
+    [Fact]
+    public async Task OnPostAddEmployeeAsync_invalid_model_state_rerenders_with_error_and_distribution_tab()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        var model = CreateModel(mock);
+        model.ModelState.AddModelError("employeeInput.HireDate", "Enter the date in the Shamsi calendar, for example 1405/07/18.");
+
+        var posted = new EmployeeInputModel
+        {
+            FirstName = "Reza",
+            LastName = "Mohammadi",
+            PhoneNumber = "09121112233",
+            SharePercent = 10,
+            HireDate = null,
+            IsActive = false,
+            Notes = "Pending",
+        };
+
+        var result = await model.OnPostAddEmployeeAsync(posted);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("distribution", model.ActiveTab);
+        Assert.Equal("Enter the date in the Shamsi calendar, for example 1405/07/18.", model.AddEmployeeError);
+        Assert.Same(posted, model.PostedEmployee);
+        mock.Verify(s => s.CreateEmployeeAsync(It.IsAny<EmployeeInputModel>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task OnPostAddEmployeeAsync_service_failure_rerenders_with_error_and_posted_values()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        mock.Setup(s => s.CreateEmployeeAsync(It.IsAny<EmployeeInputModel>()))
+            .ReturnsAsync(new ServiceResult(false, "Active employee shares total 110%; it cannot exceed 100%."));
+
+        var model = CreateModel(mock);
+        var posted = new EmployeeInputModel
+        {
+            FirstName = "Reza",
+            LastName = "Mohammadi",
+            PhoneNumber = "09121112233",
+            SharePercent = 20,
+            HireDate = new DateTime(2026, 10, 5),
+            IsActive = true,
+        };
+
+        var result = await model.OnPostAddEmployeeAsync(posted);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("distribution", model.ActiveTab);
+        Assert.Equal("Active employee shares total 110%; it cannot exceed 100%.", model.AddEmployeeError);
+        Assert.Same(posted, model.PostedEmployee);
+        Assert.Null(model.SuccessMessage);
+    }
+
+    [Fact]
+    public async Task OnPostEditEmployeeAsync_success_redirects_to_distribution_preserving_dates()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        mock.Setup(s => s.UpdateEmployeeAsync(2, It.IsAny<EmployeeInputModel>()))
+            .ReturnsAsync(new ServiceResult(true, null, null, 2));
+
+        var model = CreateModel(mock);
+        model.Mode = DateRangeMode.Manual;
+        model.From = new DateTime(2026, 10, 1);
+        model.To = new DateTime(2026, 10, 20);
+
+        var result = await model.OnPostEditEmployeeAsync(2, new EmployeeInputModel
+        {
+            FirstName = "Anis",
+            LastName = "Sahabi",
+            PhoneNumber = "09120000002",
+            SharePercent = 45,
+            HireDate = new DateTime(2025, 1, 1),
+            IsActive = true,
+        });
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal("distribution", redirect.Fragment);
+        Assert.Equal(new DateTime(2026, 10, 1).ToJalaliDateString(), redirect.RouteValues!["From"]?.ToString());
+        Assert.Equal("Employee updated.", model.SuccessMessage);
+    }
+
+    [Fact]
+    public async Task OnPostEditEmployeeAsync_service_failure_rerenders_with_error_and_posted_employee_id()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        mock.Setup(s => s.UpdateEmployeeAsync(1, It.IsAny<EmployeeInputModel>()))
+            .ReturnsAsync(new ServiceResult(false, "Zone Mobile cannot be renamed."));
+
+        var model = CreateModel(mock);
+        var posted = new EmployeeInputModel
+        {
+            FirstName = "Other",
+            LastName = "Shop",
+            PhoneNumber = "09120000001",
+            SharePercent = 40,
+            HireDate = new DateTime(2025, 1, 2),
+            IsActive = true,
+        };
+
+        var result = await model.OnPostEditEmployeeAsync(1, posted);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("distribution", model.ActiveTab);
+        Assert.Equal("Zone Mobile cannot be renamed.", model.EditEmployeeError);
+        Assert.Equal(1, model.PostedEditEmployeeId);
+        Assert.Same(posted, model.PostedEmployee);
+    }
+
+    [Fact]
+    public async Task OnPostDeleteEmployeeAsync_success_redirects_to_distribution_preserving_dates()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        mock.Setup(s => s.SoftDeleteEmployeeAsync(2))
+            .ReturnsAsync(new ServiceResult(true, null, null, 2));
+
+        var model = CreateModel(mock);
+        model.Mode = DateRangeMode.Manual;
+        model.From = new DateTime(2026, 10, 1);
+        model.To = new DateTime(2026, 10, 20);
+
+        var result = await model.OnPostDeleteEmployeeAsync(2);
+
+        var redirect = Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal("distribution", redirect.Fragment);
+        Assert.Equal(new DateTime(2026, 10, 20).ToJalaliDateString(), redirect.RouteValues!["To"]?.ToString());
+        Assert.Equal("Employee removed.", model.SuccessMessage);
+    }
+
+    [Fact]
+    public async Task OnPostDeleteEmployeeAsync_service_failure_rerenders_with_delete_error_and_distribution_tab()
+    {
+        var mock = new Mock<IReportsDataService>();
+        SetupProfitLossMocks(mock);
+        mock.Setup(s => s.SoftDeleteEmployeeAsync(999))
+            .ReturnsAsync(new ServiceResult(false, "The employee could not be found."));
+
+        var model = CreateModel(mock);
+        var result = await model.OnPostDeleteEmployeeAsync(999);
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("distribution", model.ActiveTab);
+        Assert.Equal("The employee could not be found.", model.DeleteEmployeeError);
+        Assert.Null(model.SuccessMessage);
     }
 }

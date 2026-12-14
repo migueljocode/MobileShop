@@ -253,7 +253,7 @@
 
 ---
 
-## [ ] Step 2.2 — `ProfitLossTests` coverage for Employee management handlers and Stage 2 validation
+## ~~[x] Step 2.2 — `ProfitLossTests` coverage for Employee management handlers and Stage 2 validation~~
 - Files:
   - inspect: `Tests/Web/Pages/Reports/ProfitLossTests.cs`
   - modify: `Tests/Web/Pages/Reports/ProfitLossTests.cs`
