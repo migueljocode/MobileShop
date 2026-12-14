@@ -29,6 +29,13 @@ public class ProfitLossModel(
     public IReadOnlyDictionary<int, int> PostedPercents { get; private set; } = new Dictionary<int, int>();
     public string? DistributionError { get; private set; }
     public string? SharesError { get; private set; }
+    public IReadOnlyList<EmployeeListItemViewModel> Employees { get; private set; } = [];
+    public string? AddEmployeeError { get; private set; }
+    public string? EditEmployeeError { get; private set; }
+    public string? DeleteEmployeeError { get; private set; }
+    public EmployeeInputModel PostedEmployee { get; private set; } = new() { HireDate = DateTime.Today, IsActive = true };
+    public int? PostedEditEmployeeId { get; private set; }
+    public string ActiveTab { get; private set; } = "profit";
 
     [BindProperty] public List<EmployeeShareInput> Shares { get; set; } = [];
 
@@ -99,11 +106,103 @@ public class ProfitLossModel(
         }
 
         SharesError = result.Error;
+        ActiveTab = "distribution";
         await ResolveBoundsAsync();
         await LoadAsync();
         ShowPostedShares();
         return Page();
     }
+
+    public async Task<IActionResult> OnPostAddEmployeeAsync(EmployeeInputModel employeeInput)
+    {
+        if (!ModelState.IsValid)
+        {
+            AddEmployeeError = FirstModelStateError() ?? "Please correct the employee details.";
+            PostedEmployee = employeeInput ?? new();
+            ActiveTab = "distribution";
+            await ResolveBoundsAsync();
+            await LoadAsync();
+            return Page();
+        }
+
+        var result = await dataService.CreateEmployeeAsync(employeeInput);
+        if (!result.Succeeded)
+        {
+            AddEmployeeError = result.Message ?? "The employee could not be added.";
+            PostedEmployee = employeeInput;
+            ActiveTab = "distribution";
+            await ResolveBoundsAsync();
+            await LoadAsync();
+            return Page();
+        }
+
+        SuccessMessage = "Employee added.";
+        return RedirectToDistribution();
+    }
+
+    public async Task<IActionResult> OnPostEditEmployeeAsync(int employeeId, EmployeeInputModel employeeInput)
+    {
+        if (!ModelState.IsValid)
+        {
+            EditEmployeeError = FirstModelStateError() ?? "Please correct the employee details.";
+            PostedEditEmployeeId = employeeId;
+            PostedEmployee = employeeInput ?? new();
+            ActiveTab = "distribution";
+            await ResolveBoundsAsync();
+            await LoadAsync();
+            return Page();
+        }
+
+        var result = await dataService.UpdateEmployeeAsync(employeeId, employeeInput);
+        if (!result.Succeeded)
+        {
+            EditEmployeeError = result.Message ?? "The employee could not be updated.";
+            PostedEditEmployeeId = employeeId;
+            PostedEmployee = employeeInput;
+            ActiveTab = "distribution";
+            await ResolveBoundsAsync();
+            await LoadAsync();
+            return Page();
+        }
+
+        SuccessMessage = "Employee updated.";
+        return RedirectToDistribution();
+    }
+
+    public async Task<IActionResult> OnPostDeleteEmployeeAsync(int employeeId)
+    {
+        var result = await dataService.SoftDeleteEmployeeAsync(employeeId);
+        if (!result.Succeeded)
+        {
+            DeleteEmployeeError = result.Message ?? "The employee could not be removed.";
+            ActiveTab = "distribution";
+            await ResolveBoundsAsync();
+            await LoadAsync();
+            return Page();
+        }
+
+        SuccessMessage = "Employee removed.";
+        return RedirectToDistribution();
+    }
+
+    private RedirectToPageResult RedirectToDistribution()
+        => RedirectToPage(
+            "/Reports/ProfitLoss",
+            null,
+            new
+            {
+                Mode,
+                Preset,
+                From = From?.ToJalaliDateString(),
+                To = To?.ToJalaliDateString(),
+            },
+            "distribution");
+
+    private string? FirstModelStateError()
+        => ModelState.Values
+            .SelectMany(entry => entry.Errors)
+            .Select(error => error.ErrorMessage)
+            .FirstOrDefault(message => !string.IsNullOrWhiteSpace(message));
 
     private async Task LoadAsync()
     {
@@ -113,6 +212,7 @@ public class ProfitLossModel(
         TotalProfit = await dataService.GetProfitLossTotalAsync(EffectiveFrom, EffectiveTo);
 
         EditableShares = await dataService.GetActiveEmployeeSharesAsync();
+        Employees = await dataService.GetEmployeesAsync() ?? [];
 
         try
         {

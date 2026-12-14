@@ -166,7 +166,7 @@
 
 # Stage 2 — Wire Employee management UI into Reports > Distribution panel and PageModel tests
 
-## [ ] Step 2.1 — `ProfitLoss` PageModel handlers, Razor UI in `#distribution` tab, modals, and `distribution-shares.js`
+## ~~[x] Step 2.1 — `ProfitLoss` PageModel handlers, Razor UI in `#distribution` tab, modals, and `distribution-shares.js`~~
 - Files:
   - inspect: `Web/Pages/Reports/ProfitLoss.cshtml.cs`, `Web/Pages/Reports/ProfitLoss.cshtml`, `Web/wwwroot/js/distribution-shares.js`, `Web/wwwroot/css/surfaces.css`, `Web/wwwroot/css/overlays.css`, `Web/wwwroot/js/jalali-datepicker.js`
   - modify: `Web/Pages/Reports/ProfitLoss.cshtml.cs`, `Web/Pages/Reports/ProfitLoss.cshtml`, `Web/wwwroot/js/distribution-shares.js`

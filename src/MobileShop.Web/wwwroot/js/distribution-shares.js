@@ -1,15 +1,99 @@
-// Reports > Distribution: opens the saved tab, and keeps the "Edit shares" modal live.
+// Reports > Distribution: opens the saved tab, wires employee modals/actions, and keeps the "Edit shares" modal live.
 (function () {
     'use strict';
 
     var bootstrap = window.bootstrap;
 
-    // A redirect after saving lands on #distribution; show that tab.
-    if (window.location.hash === '#distribution' && bootstrap) {
+    function hideEmployeeError(modalEl) {
+        if (!modalEl) {
+            return;
+        }
+        var err = modalEl.querySelector('[data-employee-error]');
+        if (err) {
+            err.classList.add('d-none');
+            err.textContent = '';
+        }
+    }
+
+    function wireEmployeeModalFocus(modalEl) {
+        if (!modalEl) {
+            return;
+        }
+        modalEl.addEventListener('shown.bs.modal', function () {
+            var firstInput = modalEl.querySelector('input[name="employeeInput.FirstName"]');
+            if (firstInput) {
+                firstInput.focus();
+            }
+        });
+    }
+
+    // A redirect after saving or an error re-render lands on #distribution; show that tab.
+    var tabsEl = document.getElementById('profitLossTabs');
+    if ((window.location.hash === '#distribution' || (tabsEl && tabsEl.dataset.activeTab === 'distribution')) && bootstrap) {
         var tab = document.getElementById('distribution-tab');
         if (tab) {
             bootstrap.Tab.getOrCreateInstance(tab).show();
         }
+    }
+
+    var addEmployeeModal = document.getElementById('addEmployeeModal');
+    var editEmployeeModal = document.getElementById('editEmployeeModal');
+    var editEmployeeForm = document.getElementById('editEmployeeForm');
+
+    wireEmployeeModalFocus(addEmployeeModal);
+    wireEmployeeModalFocus(editEmployeeModal);
+
+    var addEmployeeTriggers = document.querySelectorAll('[data-bs-target="#addEmployeeModal"]');
+    addEmployeeTriggers.forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+            hideEmployeeError(addEmployeeModal);
+        });
+    });
+
+    if (editEmployeeModal && editEmployeeForm) {
+        var editTriggers = document.querySelectorAll('[data-edit-employee]');
+        editTriggers.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var idInput = editEmployeeForm.querySelector('input[name="employeeId"]');
+                var firstNameInput = editEmployeeForm.querySelector('input[name="employeeInput.FirstName"]');
+                var lastNameInput = editEmployeeForm.querySelector('input[name="employeeInput.LastName"]');
+                var phoneInput = editEmployeeForm.querySelector('input[name="employeeInput.PhoneNumber"]');
+                var shareInput = editEmployeeForm.querySelector('input[name="employeeInput.SharePercent"]');
+                var hireDateInput = editEmployeeForm.querySelector('input[name="employeeInput.HireDate"]');
+                var isActiveInput = editEmployeeForm.querySelector('input[type="checkbox"][name="employeeInput.IsActive"]');
+                var notesInput = editEmployeeForm.querySelector('textarea[name="employeeInput.Notes"]');
+
+                if (idInput) idInput.value = button.dataset.employeeId || '';
+                if (firstNameInput) firstNameInput.value = button.dataset.firstName || '';
+                if (lastNameInput) lastNameInput.value = button.dataset.lastName || '';
+                if (phoneInput) phoneInput.value = button.dataset.phoneNumber || '';
+                if (shareInput) shareInput.value = button.dataset.sharePercent || '0';
+                if (hireDateInput) hireDateInput.value = button.dataset.hireDate || '';
+                if (isActiveInput) isActiveInput.checked = button.dataset.isActive === 'true';
+                if (notesInput) notesInput.value = button.dataset.notes || '';
+
+                hideEmployeeError(editEmployeeModal);
+                if (bootstrap) {
+                    bootstrap.Modal.getOrCreateInstance(editEmployeeModal).show();
+                }
+            });
+        });
+    }
+
+    document.querySelectorAll('[data-delete-employee-form]').forEach(function (deleteForm) {
+        deleteForm.addEventListener('submit', function (event) {
+            var name = deleteForm.dataset.employeeName || 'this employee';
+            if (!window.confirm('Remove ' + name + ' from employees?')) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    if (addEmployeeModal && addEmployeeModal.dataset.openOnLoad === 'true' && bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(addEmployeeModal).show();
+    }
+    if (editEmployeeModal && editEmployeeModal.dataset.openOnLoad === 'true' && bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(editEmployeeModal).show();
     }
 
     var modal = document.getElementById('editSharesModal');
@@ -97,12 +181,14 @@
 
             input.setAttribute('aria-invalid', percent === null ? 'true' : 'false');
             wasEmployeesTotal += wasAmount;
+
             if (percent === null) {
                 allValid = false;
             } else {
                 sum += percent;
                 nowEmployeesTotal += nowAmount;
             }
+
             renderRow(row, original, percent, wasAmount, nowAmount);
         });
 
@@ -111,6 +197,7 @@
         var shopPercent = valid ? 100 - sum : null;
         var shopWas = totalProfit - wasEmployeesTotal;
         var shopNow = valid ? totalProfit - nowEmployeesTotal : null;
+
         renderRow(shopRow, shopOriginal, shopPercent, shopWas, shopNow);
         setText(shopRow, '[data-shop-share]', shopPercent === null ? '—' : shopPercent + '%');
 
@@ -122,9 +209,9 @@
         } else {
             text = 'Total ' + sum + '% · Shop gets ' + (100 - sum) + '%';
         }
+
         summary.textContent = text;
         summary.classList.toggle('text-danger', !valid);
-
         if (saveButton) {
             saveButton.disabled = !valid;
         }

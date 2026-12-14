@@ -167,7 +167,7 @@
     });
 </script>
 
-<ul class="nav nav-tabs mb-3" id="profitLossTabs" role="tablist">
+<ul class="nav nav-tabs mb-3" id="profitLossTabs" role="tablist" data-active-tab="@Model.ActiveTab">
     <li class="nav-item" role="presentation">
         <button class="nav-link active" id="profit-tab" data-bs-toggle="tab" data-bs-target="#profit" type="button" role="tab">Profit &amp; Loss</button>
     </li>
@@ -214,13 +214,14 @@
     <div class="tab-pane fade" id="distribution" role="tabpanel">
         <partial name="_ProductCreateSuccess" model="Model.SuccessMessage" />
         <div class="stat-grid"><div class="stat"><div class="stat__value num"><span class="@(Model.TotalProfit >= 0 ? "text-success" : "text-danger")">@(Model.TotalProfit > 0 ? "+" : "")@Model.TotalProfit.ToToman()</span></div><div class="stat__label">Total profit (Toman)</div></div></div>
-        @if (Model.EditableShares.Count > 0)
-        {
-            <div class="d-flex justify-content-end my-2">
+        <div class="d-flex justify-content-end gap-2 my-2">
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">Add employee</button>
+            @if (Model.EditableShares.Count > 0)
+            {
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editSharesModal">Edit shares</button>
-            </div>
-        }
-        else
+            }
+        </div>
+        @if (Model.EditableShares.Count == 0)
         {
             <p class="text-muted small my-2">No active employees.</p>
         }
@@ -243,6 +244,78 @@
             </tbody></table>
             </div>
         }
+        <section class="form-section mt-4" aria-labelledby="employees-heading">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 id="employees-heading" class="form-section__title mb-0">Employees</h2>
+                <span class="text-muted small">@Model.Employees.Count total</span>
+            </div>
+            @if (Model.DeleteEmployeeError is not null)
+            {
+                <div class="alert alert-danger mt-2" role="alert">@Model.DeleteEmployeeError</div>
+            }
+            @if (Model.Employees.Count == 0)
+            {
+                <partial name="_EmptyState" model='("No employees yet", "Add an employee to configure profit distribution shares.")' />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="data-table" id="employeesTable">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Phone</th>
+                                <th scope="col">Hire date</th>
+                                <th scope="col" class="num">Share %</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Notes</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var employee in Model.Employees)
+                            {
+                                <tr>
+                                    <td dir="auto">@employee.FullName</td>
+                                    <td class="num">@employee.PhoneNumber</td>
+                                    <td class="num">@employee.HireDate.ToJalaliDateString()</td>
+                                    <td class="num">@employee.SharePercent%</td>
+                                    <td><span class="status-chip status-chip--@(employee.IsActive ? "available" : "sold")">@(employee.IsActive ? "Active" : "Inactive")</span></td>
+                                    <td dir="auto">@(string.IsNullOrWhiteSpace(employee.Notes) ? "—" : employee.Notes)</td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary btn-sm"
+                                                    data-edit-employee
+                                                    data-employee-id="@employee.Id"
+                                                    data-first-name="@employee.FirstName"
+                                                    data-last-name="@employee.LastName"
+                                                    data-phone-number="@employee.PhoneNumber"
+                                                    data-share-percent="@employee.SharePercent"
+                                                    data-hire-date="@employee.HireDate.ToJalaliDateString()"
+                                                    data-is-active="@(employee.IsActive ? "true" : "false")"
+                                                    data-notes="@(employee.Notes ?? string.Empty)">Edit</button>
+                                            <form method="post"
+                                                  asp-page-handler="DeleteEmployee"
+                                                  class="d-inline"
+                                                  data-delete-employee-form
+                                                  data-employee-name="@employee.FullName">
+                                                <input type="hidden" name="employeeId" value="@employee.Id" />
+                                                <input type="hidden" name="Mode" value="@Model.Mode" />
+                                                <input type="hidden" name="Preset" value="@Model.Preset" />
+                                                <input type="hidden" name="From" value="@Model.From?.ToJalaliDateString()" />
+                                                <input type="hidden" name="To" value="@Model.To?.ToJalaliDateString()" />
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
     </div>
 </div>
 
@@ -319,6 +392,139 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-primary share-editor__save" data-save>Save changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="addEmployeeModal" tabindex="-1" aria-labelledby="addEmployeeModalLabel" aria-hidden="true"
+     data-bs-focus="false"
+     data-open-on-load="@(Model.AddEmployeeError is not null ? "true" : "false")">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <form id="addEmployeeForm" method="post" asp-page-handler="AddEmployee" class="modal-content" novalidate>
+            <input type="hidden" name="Mode" value="@Model.Mode" />
+            <input type="hidden" name="Preset" value="@Model.Preset" />
+            <input type="hidden" name="From" value="@Model.From?.ToJalaliDateString()" />
+            <input type="hidden" name="To" value="@Model.To?.ToJalaliDateString()" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="addEmployeeModalLabel">Add employee</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                @if (Model.AddEmployeeError is not null)
+                {
+                    <div class="alert alert-danger" role="alert" data-employee-error>@Model.AddEmployeeError</div>
+                }
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="addEmployeeFirstName">First name</label>
+                        <input type="text" id="addEmployeeFirstName" name="employeeInput.FirstName" class="form-control" maxlength="50" required
+                               value="@(Model.AddEmployeeError is not null ? Model.PostedEmployee.FirstName : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="addEmployeeLastName">Last name</label>
+                        <input type="text" id="addEmployeeLastName" name="employeeInput.LastName" class="form-control" maxlength="50" required
+                               value="@(Model.AddEmployeeError is not null ? Model.PostedEmployee.LastName : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="addEmployeePhone">Phone number</label>
+                        <input type="text" id="addEmployeePhone" name="employeeInput.PhoneNumber" class="form-control" maxlength="20" required
+                               value="@(Model.AddEmployeeError is not null ? Model.PostedEmployee.PhoneNumber : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="addEmployeeShare">Share %</label>
+                        <input type="number" id="addEmployeeShare" name="employeeInput.SharePercent" class="form-control num" min="0" max="100" step="1" inputmode="numeric" required
+                               value="@(Model.AddEmployeeError is not null ? Model.PostedEmployee.SharePercent : 0)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="addEmployeeHireDate">Hire date</label>
+                        <input type="text" id="addEmployeeHireDate" name="employeeInput.HireDate" class="form-control" data-jalali-date placeholder="1405/01/01" required
+                               value="@((Model.AddEmployeeError is not null ? Model.PostedEmployee.HireDate : DateTime.Today)?.ToJalaliDateString())" />
+                    </div>
+                    <div class="col-12 col-sm-6 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input type="checkbox" id="addEmployeeIsActive" name="employeeInput.IsActive" value="true" class="form-check-input"
+                                   checked="@(Model.AddEmployeeError is null || Model.PostedEmployee.IsActive)" />
+                            <input type="hidden" name="employeeInput.IsActive" value="false" />
+                            <label class="form-check-label" for="addEmployeeIsActive">Active in profit distribution</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="addEmployeeNotes">Notes</label>
+                        <textarea id="addEmployeeNotes" name="employeeInput.Notes" class="form-control" rows="2" maxlength="500">@(Model.AddEmployeeError is not null ? Model.PostedEmployee.Notes : string.Empty)</textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add employee</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editEmployeeModal" tabindex="-1" aria-labelledby="editEmployeeModalLabel" aria-hidden="true"
+     data-bs-focus="false"
+     data-open-on-load="@(Model.EditEmployeeError is not null ? "true" : "false")">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <form id="editEmployeeForm" method="post" asp-page-handler="EditEmployee" class="modal-content" novalidate>
+            <input type="hidden" name="employeeId" value="@(Model.EditEmployeeError is not null ? Model.PostedEditEmployeeId?.ToString() : string.Empty)" />
+            <input type="hidden" name="Mode" value="@Model.Mode" />
+            <input type="hidden" name="Preset" value="@Model.Preset" />
+            <input type="hidden" name="From" value="@Model.From?.ToJalaliDateString()" />
+            <input type="hidden" name="To" value="@Model.To?.ToJalaliDateString()" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="editEmployeeModalLabel">Edit employee</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                @if (Model.EditEmployeeError is not null)
+                {
+                    <div class="alert alert-danger" role="alert" data-employee-error>@Model.EditEmployeeError</div>
+                }
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="editEmployeeFirstName">First name</label>
+                        <input type="text" id="editEmployeeFirstName" name="employeeInput.FirstName" class="form-control" maxlength="50" required
+                               value="@(Model.EditEmployeeError is not null ? Model.PostedEmployee.FirstName : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="editEmployeeLastName">Last name</label>
+                        <input type="text" id="editEmployeeLastName" name="employeeInput.LastName" class="form-control" maxlength="50" required
+                               value="@(Model.EditEmployeeError is not null ? Model.PostedEmployee.LastName : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="editEmployeePhone">Phone number</label>
+                        <input type="text" id="editEmployeePhone" name="employeeInput.PhoneNumber" class="form-control" maxlength="20" required
+                               value="@(Model.EditEmployeeError is not null ? Model.PostedEmployee.PhoneNumber : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="editEmployeeShare">Share %</label>
+                        <input type="number" id="editEmployeeShare" name="employeeInput.SharePercent" class="form-control num" min="0" max="100" step="1" inputmode="numeric" required
+                               value="@(Model.EditEmployeeError is not null ? Model.PostedEmployee.SharePercent : 0)" />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label" for="editEmployeeHireDate">Hire date</label>
+                        <input type="text" id="editEmployeeHireDate" name="employeeInput.HireDate" class="form-control" data-jalali-date placeholder="1405/01/01" required
+                               value="@(Model.EditEmployeeError is not null ? Model.PostedEmployee.HireDate?.ToJalaliDateString() : string.Empty)" />
+                    </div>
+                    <div class="col-12 col-sm-6 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input type="checkbox" id="editEmployeeIsActive" name="employeeInput.IsActive" value="true" class="form-check-input"
+                                   checked="@(Model.EditEmployeeError is not null && Model.PostedEmployee.IsActive)" />
+                            <input type="hidden" name="employeeInput.IsActive" value="false" />
+                            <label class="form-check-label" for="editEmployeeIsActive">Active in profit distribution</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="editEmployeeNotes">Notes</label>
+                        <textarea id="editEmployeeNotes" name="employeeInput.Notes" class="form-control" rows="2" maxlength="500">@(Model.EditEmployeeError is not null ? Model.PostedEmployee.Notes : string.Empty)</textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save changes</button>
             </div>
         </form>
     </div>
