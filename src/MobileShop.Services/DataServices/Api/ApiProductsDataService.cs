@@ -3,6 +3,10 @@ namespace MobileShop.Services.DataServices.Api;
 public class ApiProductsDataService : IProductsDataService
 {
     /// <inheritdoc />
+    public Task<InventorySearchResult> SearchInventoryAsync(string? query, string? type = null, string? availability = null, int take = 20)
+        => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ProductListItemViewModel>> GetInventoryRowsAsync(string? type = null, int? partNumberId = null, string? availability = null)
         => throw new NotImplementedException("ApiProductsDataService is not implemented yet.");
 

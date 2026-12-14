@@ -65,6 +65,430 @@ public class ProductsDataService(
     /// <summary>Gets the structured logger for this products service.</summary>
     protected ILogger<ProductsDataService> Logger { get; } = logger;
 
+    private sealed record InventorySearchEntry(
+        ProductListItemViewModel Item,
+        string? SecondaryIdentifier,
+        string? Barcode)
+    {
+        public List<string>? CompatibleModels { get; init; }
+    }
+
+    /// <inheritdoc />
+    public async Task<InventorySearchResult> SearchInventoryAsync(
+        string? query,
+        string? type = null,
+        string? availability = null,
+        int take = 20)
+    {
+        var normalizedType = NormalizeDetailsType(type);
+        var normalizedAvailability = availability?.Trim().ToLowerInvariant();
+        var normalizedQuery = query?.Trim();
+        var limit = Math.Clamp(take, 1, 100);
+        var showAll = normalizedType is not (
+            "phone" or "appleid" or "glass" or "tablet" or "smartwatch" or "laptop" or
+            "cable" or "charger" or "powerbank" or "portablestorage" or "headphone" or
+            "case" or "cameralensprotector");
+
+        if (string.IsNullOrWhiteSpace(normalizedQuery) &&
+            showAll &&
+            normalizedAvailability is not ("available" or "sold"))
+        {
+            return new InventorySearchResult([], 0);
+        }
+
+        var entries = new List<InventorySearchEntry>();
+
+        if (showAll || normalizedType == "phone")
+        {
+            entries.AddRange(await phones.SelectAllAsync(phone => new InventorySearchEntry(
+                new ProductListItemViewModel(
+                    phone.Id,
+                    phone.ProductId,
+                    "Phone",
+                    phone.ProductNavigation.ModelNavigation.ManufacturerNavigation.Name + " " + phone.ProductNavigation.ModelNavigation.Name,
+                    "IMEI: " + phone.IMEI1,
+                    phone.ProductNavigation.ColorNavigation == null ? null : phone.ProductNavigation.ColorNavigation.Name,
+                    phone.ProductNavigation.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                    phone.ProductNavigation.SecondHandProfile != null)
+                {
+                    PartNumberLabel = phone.PartNumberNavigation == null ? "N/A" : phone.PartNumberNavigation.Code,
+                    SuggestedPrice = phone.ProductNavigation.Price,
+                    ManufacturerId = phone.ProductNavigation.ModelNavigation.ManufacturerId,
+                    ManufacturerName = phone.ProductNavigation.ModelNavigation.ManufacturerNavigation.Name,
+                    ModelId = phone.ProductNavigation.ModelId,
+                    ModelName = phone.ProductNavigation.ModelNavigation.Name,
+                },
+                phone.IMEI2,
+                phone.ProductNavigation.Barcode)));
+        }
+
+        if (showAll || normalizedType == "appleid")
+        {
+            entries.AddRange(await appleIds.SelectAllAsync(appleId => new InventorySearchEntry(
+                new ProductListItemViewModel(
+                    appleId.Id,
+                    appleId.ProductId,
+                    "Apple ID",
+                    appleId.ProductNavigation.Transactions
+                        .Where(t => t.Direction == TransactionDirection.Sell)
+                        .OrderByDescending(t => t.Date)
+                        .Select(t => t.CustomerNavigation.PersonNavigation == null ? null : t.CustomerNavigation.PersonNavigation.FirstName + " " + t.CustomerNavigation.PersonNavigation.LastName)
+                        .FirstOrDefault() ?? "N/A",
+                    appleId.Email,
+                    null,
+                    appleId.ProductNavigation.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                    appleId.ProductNavigation.SecondHandProfile != null)
+                {
+                    SuggestedPrice = appleId.ProductNavigation.Price,
+                    ManufacturerId = appleId.ProductNavigation.ModelNavigation.ManufacturerId,
+                    ManufacturerName = appleId.ProductNavigation.ModelNavigation.ManufacturerNavigation.Name,
+                    ModelId = appleId.ProductNavigation.ModelId,
+                    ModelName = appleId.ProductNavigation.ModelNavigation.Name,
+                },
+                null,
+                appleId.ProductNavigation.Barcode)));
+        }
+
+        if (showAll || normalizedType == "glass")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.GlassProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Glass",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)
+                {
+                    CompatibleModels = product.GlassProfile!.ModelFits
+                        .Where(f => !f.IsDeleted)
+                        .Select(f => f.ModelNavigation.ManufacturerNavigation.Name + " " + f.ModelNavigation.Name)
+                        .ToList(),
+                }));
+        }
+
+        if (showAll || normalizedType == "tablet")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.TabletProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Tablet",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        product.ColorNavigation == null ? null : product.ColorNavigation.Name,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "smartwatch")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.SmartWatchProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Smart Watch",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        product.ColorNavigation == null ? null : product.ColorNavigation.Name,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "laptop")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.LaptopProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Laptop",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        product.ColorNavigation == null ? null : product.ColorNavigation.Name,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "cable")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.CableProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Cable",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "charger")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.ChargerProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Charger",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "powerbank")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.PowerBankProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Power Bank",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "portablestorage")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.PortableStorageProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Portable Storage",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "headphone")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.HeadphoneProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Headphone",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        product.ColorNavigation == null ? null : product.ColorNavigation.Name,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)));
+        }
+
+        if (showAll || normalizedType == "case")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.CaseProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Case",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)
+                {
+                    CompatibleModels = product.CaseProfile!.ModelFits
+                        .Where(f => !f.IsDeleted)
+                        .Select(f => f.ModelNavigation.ManufacturerNavigation.Name + " " + f.ModelNavigation.Name)
+                        .ToList(),
+                }));
+        }
+
+        if (showAll || normalizedType == "cameralensprotector")
+        {
+            entries.AddRange(await products.SelectAllAsync(
+                product => product.CameraLensProtectorProfile != null,
+                product => new InventorySearchEntry(
+                    new ProductListItemViewModel(
+                        product.Id,
+                        product.Id,
+                        "Camera Lens Protector",
+                        product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name,
+                        "Barcode: " + product.Barcode,
+                        null,
+                        product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
+                        product.SecondHandProfile != null)
+                    {
+                        SuggestedPrice = product.Price,
+                        ManufacturerId = product.ModelNavigation.ManufacturerId,
+                        ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name,
+                        ModelId = product.ModelId,
+                        ModelName = product.ModelNavigation.Name,
+                    },
+                    null,
+                    product.Barcode)
+                {
+                    CompatibleModels = product.CameraLensProtectorProfile!.ModelFits
+                        .Where(f => !f.IsDeleted)
+                        .Select(f => f.ModelNavigation.ManufacturerNavigation.Name + " " + f.ModelNavigation.Name)
+                        .ToList(),
+                }));
+        }
+
+        IEnumerable<InventorySearchEntry> filtered = normalizedAvailability switch
+        {
+            "available" => entries.Where(entry => !entry.Item.IsSold),
+            "sold" => entries.Where(entry => entry.Item.IsSold),
+            _ => entries,
+        };
+
+        if (!string.IsNullOrWhiteSpace(normalizedQuery))
+        {
+            var tokens = normalizedQuery.Split(
+                (char[]?)null,
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            filtered = filtered.Where(entry =>
+            {
+                var compatibleText = entry.CompatibleModels is { Count: > 0 }
+                    ? string.Join(" ", entry.CompatibleModels)
+                    : null;
+
+                return tokens.All(token =>
+                    ContainsToken(entry.Item.Type, token) ||
+                    ContainsToken(entry.Item.Name, token) ||
+                    ContainsToken(entry.Item.ManufacturerName, token) ||
+                    ContainsToken(entry.Item.ModelName, token) ||
+                    ContainsToken(entry.Item.Identifier, token) ||
+                    ContainsToken(entry.Item.Color, token) ||
+                    ContainsToken(entry.Item.PartNumberLabel, token) ||
+                    ContainsToken(entry.SecondaryIdentifier, token) ||
+                    ContainsToken(entry.Barcode, token) ||
+                    ContainsToken(compatibleText, token));
+            });
+        }
+
+        var matches = filtered
+            .OrderBy(entry => entry.Item.IsSold)
+            .ThenBy(entry => entry.Item.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(entry => entry.Item.ProductId)
+            .ToList();
+
+        return new InventorySearchResult(
+            matches.Take(limit).Select(entry => entry.Item).ToList(),
+            matches.Count);
+    }
+
+    private static bool ContainsToken(string? source, string token)
+        => !string.IsNullOrWhiteSpace(source) && source.Contains(token, StringComparison.OrdinalIgnoreCase);
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<ProductListItemViewModel>> GetInventoryRowsAsync(string? type = null, int? partNumberId = null, string? availability = null)
     {
@@ -282,6 +706,7 @@ public class ProductsDataService(
                             .Where(fit => !fit.IsDeleted)
                             .Select(fit => fit.ModelNavigation.Name)
                             .ToList(),
+                        Price = product.Price,
                         Notes = product.GlassProfile!.Notes,
                     });
         }
@@ -311,36 +736,37 @@ public class ProductsDataService(
                     SecurityAnswer1 = product.AppleIdProfile!.SecurityAnswer1,
                     SecurityAnswer2 = product.AppleIdProfile!.SecurityAnswer2,
                     SecurityAnswer3 = product.AppleIdProfile!.SecurityAnswer3,
+                    Price = product.Price,
                     Notes = product.AppleIdProfile!.Notes,
                 });
         }
         else if (string.Equals(type, "tablet", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Tablet", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Notes = product.TabletProfile!.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Tablet", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, Notes = product.TabletProfile!.Notes });
         }
         else if (string.Equals(type, "smartwatch", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Smart Watch", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Notes = product.SmartWatchProfile!.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Smart Watch", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, Notes = product.SmartWatchProfile!.Notes });
         }
         else if (string.Equals(type, "laptop", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Laptop", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Cpu = product.LaptopProfile!.CpuNavigation.Name, Gpu = product.LaptopProfile.GpuNavigation == null ? null : product.LaptopProfile.GpuNavigation.Name, DisplaySize = product.LaptopProfile.DisplaySize, Notes = product.LaptopProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Laptop", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, Cpu = product.LaptopProfile!.CpuNavigation.Name, Gpu = product.LaptopProfile.GpuNavigation == null ? null : product.LaptopProfile.GpuNavigation.Name, DisplaySize = product.LaptopProfile.DisplaySize, Notes = product.LaptopProfile.Notes });
         }
         else if (string.Equals(type, "cable", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Cable", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Connector1Name = product.CableProfile!.Connector1Navigation.Name, Connector2Name = product.CableProfile.Connector2Navigation.Name, CableLength = product.CableProfile.Length, Notes = product.CableProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Cable", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, Connector1Name = product.CableProfile!.Connector1Navigation.Name, Connector2Name = product.CableProfile.Connector2Navigation.Name, CableLength = product.CableProfile.Length, Notes = product.CableProfile.Notes });
         }
         else if (string.Equals(type, "charger", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Charger", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Wattage = product.ChargerProfile!.Wattage, Pd = product.ChargerProfile.Pd, PortCount = product.ChargerProfile.PortCount, Notes = product.ChargerProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Charger", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, Wattage = product.ChargerProfile!.Wattage, Pd = product.ChargerProfile.Pd, PortCount = product.ChargerProfile.PortCount, Notes = product.ChargerProfile.Notes });
         }
         else if (string.Equals(type, "powerbank", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Power Bank", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { CapacityMah = product.PowerBankProfile!.CapacityMah, MaxWattage = product.PowerBankProfile.MaxWattage, PortCount = product.PowerBankProfile.PortCount, PortTypes = product.PowerBankProfile.Ports.OrderBy(port => port.PortNumber).Select(port => port.ConnectorNavigation.Name).ToList(), Pd = product.PowerBankProfile.Pd, Notes = product.PowerBankProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Power Bank", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, CapacityMah = product.PowerBankProfile!.CapacityMah, MaxWattage = product.PowerBankProfile.MaxWattage, PortCount = product.PowerBankProfile.PortCount, PortTypes = product.PowerBankProfile.Ports.OrderBy(port => port.PortNumber).Select(port => port.ConnectorNavigation.Name).ToList(), Pd = product.PowerBankProfile.Pd, Notes = product.PowerBankProfile.Notes });
         }
         else if (string.Equals(type, "portablestorage", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Portable Storage", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { StorageKind = product.PortableStorageProfile!.Kind, StorageCapacityLabel = product.PortableStorageProfile.StorageCapacityNavigation.Gb + " GB", Speed = product.PortableStorageProfile.Speed, Notes = product.PortableStorageProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Portable Storage", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, StorageKind = product.PortableStorageProfile!.Kind, StorageCapacityLabel = product.PortableStorageProfile.StorageCapacityNavigation.Gb + " GB", Speed = product.PortableStorageProfile.Speed, Notes = product.PortableStorageProfile.Notes });
         }
         else if (string.Equals(type, "headphone", StringComparison.OrdinalIgnoreCase))
         {
@@ -362,12 +788,13 @@ public class ProductsDataService(
                     NoiseCancelling = product.HeadphoneProfile.NoiseCancelling,
                     HeadphoneConnectorName = product.HeadphoneProfile.ConnectorNavigation == null ? null : product.HeadphoneProfile.ConnectorNavigation.Name,
                     HasMicrophone = product.HeadphoneProfile.HasMicrophone,
+                    Price = product.Price,
                     Notes = product.HeadphoneProfile.Notes,
                 });
         }
         else if (string.Equals(type, "case", StringComparison.OrdinalIgnoreCase))
         {
-            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Case", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { CompatibleModels = product.CaseProfile!.ModelFits.Select(fit => fit.ModelNavigation.Name).ToList(), Notes = product.CaseProfile.Notes });
+            details = await products.SelectAsync(id, product => new ProductDetailsViewModel("Case", product.Id, product.ModelNavigation.ManufacturerNavigation.Name, product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Where(t => t.Direction == TransactionDirection.Sell).OrderByDescending(t => t.Date).Select(t => t.CustomerNavigation.PersonNavigation).Select(person => person.FirstName + " " + person.LastName).FirstOrDefault() ?? "Not sold", product.GuaranteeProfile == null ? "None" : product.GuaranteeProfile.Corporation + " until " + product.GuaranteeProfile.ExpirationDate.ToString("d"), product.SecondHandProfile != null) { Price = product.Price, CompatibleModels = product.CaseProfile!.ModelFits.Select(fit => fit.ModelNavigation.Name).ToList(), Notes = product.CaseProfile.Notes });
         }
         else if (string.Equals(type, "cameralensprotector", StringComparison.OrdinalIgnoreCase))
         {
@@ -388,6 +815,7 @@ public class ProductsDataService(
                         .Where(fit => !fit.IsDeleted)
                         .Select(fit => fit.ModelNavigation.Name)
                         .ToList(),
+                    Price = product.Price,
                     Notes = product.CameraLensProtectorProfile.Notes,
                 });
         }
@@ -417,6 +845,7 @@ public class ProductsDataService(
                 {
                     // A phone stores the active SIM capability itself so each unit can differ even when
                     // the same part number is shared across multiple physical devices.
+                    Price = phone.ProductNavigation.Price,
                     PartNumberLabel = phone.PartNumberNavigation == null ? "N/A" : phone.PartNumberNavigation.Code,
                     DualSimLabel = phone.SupportsDualSim == null
                         ? (phone.PartNumberNavigation == null ? "N/A" : (phone.PartNumberNavigation.SupportsDualSim ? "Yes" : "No"))

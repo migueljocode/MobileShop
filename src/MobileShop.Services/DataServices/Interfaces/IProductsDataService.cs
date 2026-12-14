@@ -3,6 +3,17 @@ namespace MobileShop.Services.DataServices.Interfaces;
 /// <summary>Defines the inventory and creation operations provided by the Products area.</summary>
 public interface IProductsDataService
 {
+    /// <summary>Searches inventory items across all product types with optional type and availability filters.</summary>
+    /// <param name="query">Optional whitespace-delimited search tokens.</param>
+    /// <param name="type">Optional canonical product type filter (<c>all</c> or blank for all types).</param>
+    /// <param name="availability">Optional availability filter (<c>available</c>, <c>sold</c>, or <c>all</c>).</param>
+    /// <param name="take">Maximum number of matching rows to return (clamped to 1..100).</param>
+    Task<InventorySearchResult> SearchInventoryAsync(
+        string? query,
+        string? type = null,
+        string? availability = null,
+        int take = 20);
+
     /// <summary>Gets all new-product inventory rows.</summary>
     /// <param name="type">The product type filter.</param>
     /// <param name="partNumberId">

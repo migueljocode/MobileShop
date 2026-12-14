@@ -288,7 +288,7 @@
 
 # Stage 3 — Add Quick Inventory Search and price-populated Details to Products service layer and tests
 
-## [ ] Step 3.1 — `InventorySearchResult`, `IProductsDataService.SearchInventoryAsync`, `ProductsDataService` search & `Price` details, and `ApiProductsDataService` stub
+## ~~[x] Step 3.1 — `InventorySearchResult`, `IProductsDataService.SearchInventoryAsync`, `ProductsDataService` search & `Price` details, and `ApiProductsDataService` stub~~
 - Files:
   - inspect: `Models/ViewModels/Web/ProductListItemViewModel.cs`, `Models/ViewModels/Web/ProductDetailsViewModel.cs`, `Services/DataServices/Interfaces/IProductsDataService.cs`, `Services/DataServices/Dal/ProductsDataService.cs`, `Services/DataServices/Api/ApiProductsDataService.cs`, `Services/DataServices/Dal/TransactionsDataService.cs`
   - create: `Models/ViewModels/Web/InventorySearchResult.cs`
