@@ -1,9 +1,9 @@
-# Act — Step 3.1 — `InventorySearchResult`, `IProductsDataService.SearchInventoryAsync`, `ProductsDataService` search & `Price` details, and `ApiProductsDataService` stub
+# Act — Step 3.2 — Unit tests for `SearchInventoryAsync` and `GetDetailsAsync` catalog price, plus Stage 3 validation
 
-- Commits: `665b499` — `feat(services): add SearchInventoryAsync and populate Price in GetDetailsAsync`; `98a1591` — `feat(services): implement SearchInventoryAsync and populate Price in GetDetailsAsync`
+- Commit: `9acf579` — `test(services): add SearchInventoryAsync, GetDetailsAsync Price, and SQLite translation tests`
 - Verification:
-  - `Action: #835 — Success` (`Build and test`, `Log utility (ubuntu-24.04)`, `Log utility (windows-2025)` completed with `success`; `Log utility (macos-latest)` queued on GitHub runner pool)
+  - `Action: #836 — Success` (`Build and test`, `Log utility (ubuntu-24.04)`, `Log utility (windows-2025)` completed with `success`; `Log utility (macos-latest)` queued on GitHub runner pool)
 - Limitations: None
-- Friction noted: `665b499` committed `InventorySearchResult.cs` before `IProductsDataService.cs`/`ProductsDataService.cs` (`98a1591`).
+- Friction noted: None
 - Problems: None
 - Status: COMPLETE
