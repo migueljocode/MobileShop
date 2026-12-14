@@ -461,7 +461,7 @@
 
 ---
 
-## [ ] Step 4.2 — `IndexModelTests`, `DatabaseMigrator` `v0.3.0` upgrade verification, `README.md`, and final validation
+## ~~[x] Step 4.2 — `IndexModelTests`, `DatabaseMigrator` `v0.3.0` upgrade verification, `README.md`, and final validation~~
 - Files:
   - inspect: `Tests/Dal/Initialization/DatabaseMigratorTests.cs`, `Tests/GlobalUsings.cs`, `README.md`
   - create: `Tests/Web/Pages/IndexModelTests.cs`

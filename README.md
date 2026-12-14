@@ -47,7 +47,8 @@ For detailed directory layout, commands, backups, autostart and troubleshooting 
 - **Device tracking** — full IMEI support and product-specific details
 - **People** — customer and seller records with dedicated detail pages
 - **Sales** — record transactions, inspect details and generate PDF invoices
-- **Reporting** — profit-and-loss by period + dashboard with stock summaries
+- **Dashboard quick search** — live inventory search across all 13 product types with type/availability filters and an on-demand product details modal
+- **Reporting** — profit-and-loss by period, profit-distribution employee management (add, edit, remove) and dashboard with stock summaries
 - **Shop account** — sign-in and change admin username / password
 - **Local-first** — SQLite database, no separate database server required
 - **Operational tooling** — bash & PowerShell utilities for log querying

@@ -323,6 +323,138 @@ public sealed class DatabaseMigratorTests : IDisposable
         Assert.Equal(newerBackup, DatabaseMigrator.NewestBackup(databaseFile));
     }
 
+    [Fact]
+    public void V030_database_with_employees_and_inventory_upgrades_cleanly_without_data_loss()
+    {
+        var databaseFile = DatabaseFile();
+        using var context = CreateContext(databaseFile);
+        context.Database.Migrate("20261130100000_AddCameraLensProtectors");
+
+        var activePerson = new Person
+        {
+            FirstName = "Ali",
+            LastName = "Ahmadi",
+            PhoneNumber = "09120000010",
+            Notes = "Active employee",
+        };
+        var inactivePerson = new Person
+        {
+            FirstName = "Sara",
+            LastName = "Karimi",
+            PhoneNumber = "09120000011",
+            Notes = "Former employee",
+        };
+        var sellerPerson = new Person
+        {
+            FirstName = "Reza",
+            LastName = "Supplier",
+            PhoneNumber = "09120000012",
+        };
+        var customerPerson = new Person
+        {
+            FirstName = "Mina",
+            LastName = "Buyer",
+            PhoneNumber = "09120000013",
+        };
+        context.People.AddRange(activePerson, inactivePerson, sellerPerson, customerPerson);
+        context.SaveChanges();
+
+        var activeEmployee = new Employee
+        {
+            PersonId = activePerson.Id,
+            SharePercent = 35,
+            HireDate = new DateTime(2025, 4, 1, 0, 0, 0, DateTimeKind.Utc),
+            IsActive = true,
+            Notes = "Sales lead",
+        };
+        var inactiveEmployee = new Employee
+        {
+            PersonId = inactivePerson.Id,
+            SharePercent = 0,
+            HireDate = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc),
+            IsActive = false,
+            Notes = "Inactive staff",
+        };
+        context.Employees.AddRange(activeEmployee, inactiveEmployee);
+
+        var manufacturer = new Manufacturer { Name = "Apple" };
+        var category = new Category { Name = "Phone" };
+        context.Manufacturers.Add(manufacturer);
+        context.Categories.Add(category);
+        context.SaveChanges();
+
+        var model = new Model
+        {
+            ManufacturerId = manufacturer.Id,
+            CategoryId = category.Id,
+            Name = "iPhone 16 Pro",
+            ModelNumber = "A3293",
+        };
+        context.Models.Add(model);
+        context.SaveChanges();
+
+        var product = new Product
+        {
+            ModelId = model.Id,
+            Barcode = "BC-V030-001",
+            Price = 85_000_000L,
+        };
+        context.Products.Add(product);
+        context.SaveChanges();
+
+        var phone = new Phone
+        {
+            ProductId = product.Id,
+            IMEI1 = "123456789012345",
+            IMEI2 = "123456789012346",
+            SupportsDualSim = true,
+            SupportsEsim = true,
+            Notes = "Preserved across upgrade",
+        };
+        var seller = new Seller
+        {
+            PersonId = sellerPerson.Id,
+            EntityType = SellerEntityType.NaturalPerson,
+        };
+        var customer = new Customer
+        {
+            PersonId = customerPerson.Id,
+            NationalId = "0011223344",
+        };
+        context.Phones.Add(phone);
+        context.Sellers.Add(seller);
+        context.Customers.Add(customer);
+        context.SaveChanges();
+
+        context.Transactions.Add(new Transaction
+        {
+            Date = new DateTime(2025, 5, 10, 12, 0, 0, DateTimeKind.Utc),
+            SellerId = seller.Id,
+            CustomerId = customer.Id,
+            ProductId = product.Id,
+            FinishedPrice = 84_500_000L,
+            Direction = TransactionDirection.Sell,
+        });
+        context.SaveChanges();
+
+        var migrateResult = DatabaseMigrator.Migrate(context, databaseFile, NullLogger.Instance);
+        Assert.True(
+            migrateResult.Status is DatabaseMigrationStatus.UpToDate or DatabaseMigrationStatus.Upgraded);
+
+        using var verifyContext = CreateContext(databaseFile);
+        var created = DatabaseMigrator.EnsureCurrent(verifyContext, publishedLayout: true);
+        Assert.False(created);
+        Assert.Empty(verifyContext.Database.GetPendingMigrations());
+
+        Assert.Equal(4, verifyContext.People.IgnoreQueryFilters().Count());
+        Assert.Equal(2, verifyContext.Employees.IgnoreQueryFilters().Count());
+        Assert.Single(verifyContext.Employees.Where(e => e.IsActive && e.SharePercent == 35));
+        Assert.Single(verifyContext.Employees.Where(e => !e.IsActive && e.SharePercent == 0));
+        Assert.Single(verifyContext.Products.Where(p => p.Barcode == "BC-V030-001" && p.Price == 85_000_000L));
+        Assert.Single(verifyContext.Phones.Where(p => p.IMEI1 == "123456789012345" && p.Notes == "Preserved across upgrade"));
+        Assert.Single(verifyContext.Transactions.Where(t => t.FinishedPrice == 84_500_000L && t.Direction == TransactionDirection.Sell));
+    }
+
     private AppDbContext CreateContext(string databaseFile)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
