@@ -387,7 +387,7 @@
 
 # Stage 4 — Add Dashboard Quick Inventory Search bar, on-demand details modal, PageModel tests, upgrade verification, and docs
 
-## [ ] Step 4.1 — Dashboard Quick Inventory Search UI, `IndexModel` handlers, `DashboardProductDetailsViewModel`, and `dashboard-inventory-search.js`
+## ~~[x] Step 4.1 — Dashboard Quick Inventory Search UI, `IndexModel` handlers, `DashboardProductDetailsViewModel`, and `dashboard-inventory-search.js`~~
 - Files:
   - inspect: `Web/Pages/Index.cshtml.cs`, `Web/Pages/Index.cshtml`, `Web/Pages/Products/Details.cshtml`, `Web/Pages/Shared/_Layout.cshtml`, `Web/wwwroot/css/surfaces.css`, `Web/wwwroot/js/site.js`
   - create: `Models/ViewModels/Web/DashboardProductDetailsViewModel.cs`, `Web/wwwroot/js/dashboard-inventory-search.js`

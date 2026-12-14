@@ -2,8 +2,18 @@
 @model IndexModel
 @{
     ViewData["Title"] = "Dashboard";
+    var searchSummary = string.Empty;
+    if (Model.HasSearched)
+    {
+        searchSummary = Model.TotalSearchMatches switch
+        {
+            0 => "No matching products found.",
+            _ when Model.TotalSearchMatches > Model.SearchResults.Count => $"Showing {Model.SearchResults.Count} of {Model.TotalSearchMatches} matching products.",
+            1 => "1 matching product found.",
+            _ => $"{Model.TotalSearchMatches} matching products found."
+        };
+    }
 }
-
 <div class="page-head"><div><h1 class="page-head__title">Dashboard</h1><p class="page-head__sub">Inventory and sales</p></div></div>
 
 <div class="stat-grid">
@@ -24,6 +34,110 @@
         <div class="stat__label">Apple IDs in stock</div>
     </div>
 </div>
+
+<section class="form-section my-4" id="quick-inventory-search" aria-labelledby="quick-inventory-search-title">
+    <h2 id="quick-inventory-search-title" class="form-section__title">Quick inventory search</h2>
+    <p class="page-head__sub mb-3">Search by name, model, IMEI, barcode, email, part number, or color.</p>
+
+    <form method="get" id="dashboardInventorySearchForm" class="toolbar" role="search">
+        <div class="flex-grow-1">
+            <label class="form-label" for="dashboardInventoryQuery">Search</label>
+            <input asp-for="Q"
+                   id="dashboardInventoryQuery"
+                   name="q"
+                   type="search"
+                   class="form-control"
+                   placeholder="Search inventory..."
+                   aria-label="Search inventory" />
+        </div>
+        <div>
+            <label class="form-label" for="dashboardInventoryType">Type</label>
+            <select asp-for="Type"
+                    id="dashboardInventoryType"
+                    name="type"
+                    asp-items="Model.TypeOptions"
+                    class="form-select"
+                    aria-label="Filter by product type"></select>
+        </div>
+        <div>
+            <label class="form-label" for="dashboardInventoryAvailability">Availability</label>
+            <select asp-for="Availability"
+                    id="dashboardInventoryAvailability"
+                    name="availability"
+                    asp-items="Model.AvailabilityOptions"
+                    class="form-select"
+                    aria-label="Filter by availability"></select>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Search</button>
+            <button type="button" id="dashboardInventoryClear" class="btn btn-outline-secondary @(Model.HasSearched ? "" : "d-none")">Clear</button>
+        </div>
+    </form>
+
+    <p id="dashboardSearchSummary" class="text-muted small mb-2" role="status" aria-live="polite">@searchSummary</p>
+
+    <div id="dashboardSearchResults" class="table-responsive @(Model.HasSearched && Model.SearchResults.Count > 0 ? "" : "d-none")">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Product</th>
+                    <th scope="col">Identifier</th>
+                    <th scope="col">Part number</th>
+                    <th scope="col">Color</th>
+                    <th scope="col" class="num">Price</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="dashboardSearchResultsBody">
+                @foreach (var item in Model.SearchResults)
+                {
+                    var typeKey = IndexModel.ToTypeKey(item.Type);
+                    var isDigitsIdentifier = !string.IsNullOrEmpty(item.Identifier) && item.Identifier.All(char.IsDigit);
+                    <tr>
+                        <td>@item.Type</td>
+                        <td dir="auto">@item.Name</td>
+                        <td dir="auto" class="@(isDigitsIdentifier ? "num" : null)">@item.Identifier</td>
+                        <td>@item.PartNumberLabel</td>
+                        <td>@(string.IsNullOrWhiteSpace(item.Color) ? "N/A" : item.Color)</td>
+                        <td class="num">@item.SuggestedPrice.ToToman()</td>
+                        <td>
+                            <div class="status-chips">
+                                <span class="status-chip status-chip--@(item.IsSold ? "sold" : "available")">@(item.IsSold ? "Sold" : "Available")</span>
+                                @if (item.IsSecondHand)
+                                {
+                                    <span class="status-chip status-chip--used">Second-hand</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button"
+                                        class="btn btn-outline-primary btn-sm"
+                                        data-quick-details
+                                        data-product-id="@item.ProductId"
+                                        data-product-type="@typeKey">
+                                    Details
+                                </button>
+                                <a asp-page="/Products/Details"
+                                   asp-route-id="@item.ProductId"
+                                   asp-route-type="@typeKey"
+                                   class="btn btn-outline-secondary btn-sm">
+                                    Full page
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div id="dashboardSearchEmpty" class="@(Model.HasSearched && Model.SearchResults.Count == 0 ? "" : "d-none")">
+        <p class="text-muted mb-0">No products match your search criteria.</p>
+    </div>
+</section>
 
 <h2>Recent transactions</h2>
 @if (Model.RecentTransactions.Count == 0)
@@ -50,4 +164,65 @@ else
             </div>
         }
     </div>
+}
+
+<div class="modal fade" id="dashboardProductDetailsModal" tabindex="-1" aria-labelledby="dashboardProductDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content modal-content--solid">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title h5" id="dashboardProductDetailsModalLabel">Product details</h2>
+                    <p class="text-muted small mb-0" id="dashboardProductDetailsSubtitle"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="dashboardProductDetailsError" class="alert alert-danger d-none" role="alert"></div>
+                <p id="dashboardProductDetailsLoading" class="text-muted d-none mb-0">Loading product details...</p>
+
+                <div id="dashboardProductDetailsContent" class="d-none">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <div class="d-flex flex-wrap gap-2" id="dashboardProductDetailsBadges"></div>
+                        <div class="fw-semibold num" id="dashboardProductDetailsPrice"></div>
+                    </div>
+
+                    <dl class="row mb-3" id="dashboardProductDetailsCore"></dl>
+                    <dl class="row mb-3" id="dashboardProductDetailsSpecs"></dl>
+
+                    <div id="dashboardProductDetailsModelsWrap" class="mb-3 d-none">
+                        <h3 class="h6">Compatible models</h3>
+                        <ul id="dashboardProductDetailsModels" class="mb-0"></ul>
+                    </div>
+
+                    <div>
+                        <h3 class="h6">Transactions</h3>
+                        <p id="dashboardProductDetailsNoTransactions" class="text-muted mb-0 d-none">No transactions.</p>
+                        <div id="dashboardProductDetailsTransactionsWrap" class="table-responsive d-none">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Direction</th>
+                                        <th scope="col" class="num">Price (Toman)</th>
+                                        <th scope="col">Seller</th>
+                                        <th scope="col">Customer</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboardProductDetailsTransactionsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a id="dashboardProductDetailsEditLink" class="btn btn-primary d-none" href="#">Edit</a>
+                <a id="dashboardProductDetailsFullLink" class="btn btn-outline-secondary d-none" href="#">Full page</a>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/dashboard-inventory-search.js" asp-append-version="true"></script>
 }
