@@ -2,8 +2,9 @@
 
 ## How to read this plan
 - **Target baseline:** `main` @ `8e1310a` (`v0.3.0`, latest migration `20261130100000_AddCameraLensProtectors`).
-- **Actor execution:** execute one step per turn (`act`), running only the targeted checks if needed locally and pushing the commit for CI (`Action: #<run_number>`). Mark only the completed step `~~[x] Step N.M ...~~` in `plan.md` and write `act.md`.
+- **Actor execution:** execute one step per turn (`act`), pushing the step commit and reporting its CI run (`Action: #<run_number>`); per `AGENTS.md`, CI is the only build/test gate, so no local `dotnet build`/`test` unless the user asks or CI is unavailable. Mark only the completed step `~~[x] Step N.M ...~~` in `plan.md` and write `act.md`.
 - **Graph refresh:** run `graphify update .` once at the end of the last step of each stage (Steps 1.2, 2.2, 3.2, 4.2) and commit the updated `graphify-out/` files by name in a separate `chore(graph): refresh knowledge graph after Stage N` commit. Never list `graphify-out/` under a step's `Files`.
+- **Scope & sign-off:** this plan intentionally carries Stages 1–4 (the four `TODO.md` stage lines; see Assumption A3), each ending in its own test step. Reviewer sign-off for a stage applies that stage's group under `## Global Definition of Done`; the Stage 4 group also covers the whole plan.
 - **Migration & upgrade safety (`mobileshop update` without data loss):**
   - Every field required for Employee management (`People`: `FirstName`, `LastName`, `PhoneNumber`, `Notes`; `Employees`: `PersonId`, `SharePercent`, `HireDate`, `IsActive`, `Notes`, `IsDeleted`) and Dashboard Quick Inventory Search (`Products`, all 13 product profiles, `Models`, `Manufacturers`, `Colors`, `PartNumbers`, `Transactions`, `SecondHands`, `Guarantees`) already exists in the current EF Core model (`20261130100000_AddCameraLensProtectors`).
   - Therefore **zero schema migrations** are added or altered. Production upgrades via `mobileshop update` (`MobileShop.Web --migrate-database` → `DatabaseMigrator.Migrate`) create a verified SQLite backup (`CreateVerifiedBackup`) and preserve 100% of existing `Employees`, `People`, `Customers`, `Sellers`, `Users`, `Products`, `Transactions`, and `ShopProfiles` with zero data loss and zero schema drift (`DatabaseMigrator.EnsureCurrent`).
@@ -17,9 +18,10 @@
 
 ## Reviewer Briefing
 - **Step 1.1 (`MEDIUM` risk, `HIGH` confidence):** Adds `EmployeeListItemViewModel`, `EmployeeInputModel`, and four methods (`GetEmployeesAsync`, `CreateEmployeeAsync`, `UpdateEmployeeAsync`, `SoftDeleteEmployeeAsync`) to `IReportsDataService`, `ReportsDataService`, and `ApiReportsDataService`. Key invariants: creating an employee creates a fresh `Person` + `Employee` (matching `PeopleDataService.CreateCustomerAsync`/`CreateSellerAsync`, avoiding `IX_Employees_PersonId` unfiltered unique-index collisions after soft-delete), rejects creating `"Zone Mobile"` (`ShopLabels.ZoneMobile`), forbids renaming `"Zone Mobile"` on edit (protecting `ShopPartyResolver`), enforces active share total `<= 100%` whenever `IsActive == true` (while allowing `IsActive == false` edits/deactivations to repair or park inactive employees), avoids `SaveChangesAsync() == 0` false failures on unchanged edits, and soft-deletes only `Employee.IsDeleted = true` without deleting `Person`.
-- **Step 2.1 (`HIGH` risk, `HIGH` confidence):** Wires Employee management into `Reports/ProfitLoss.cshtml(.cs)` (`#distribution` tab-pane) and `wwwroot/js/distribution-shares.js`. Two subtle ASP.NET Core / Bootstrap traps are explicitly neutralized: (1) `EmployeeInputModel` is passed as a handler parameter (`OnPostAddEmployeeAsync(EmployeeInputModel employeeInput)`, `OnPostEditEmployeeAsync(int employeeId, EmployeeInputModel employeeInput)`) rather than a class-level `[BindProperty]`, preventing `ModelState` cross-contamination with `OnPostSaveSharesAsync` and `OnPostDeleteEmployeeAsync`; (2) `#addEmployeeModal` and `#editEmployeeModal` set `data-bs-focus="false"` so the `document.body`-mounted `.jalali-picker-panel` (`HireDate`) is clickable inside Bootstrap modals, and `#profitLossTabs` auto-activates `#distribution-tab` when `data-active-tab="distribution"` is emitted on any distribution/employee error return. Also emits `<input type="hidden" name="employeeInput.IsActive" value="false" />` after the `IsActive` checkbox in `#addEmployeeModal`/`#editEmployeeModal` so unchecking submits `false`, wires employee modal/tab JS independently of `#editSharesModal`, and guards `LoadAsync()` with `?? []` on `GetEmployeesAsync()` so existing Moq setups in `ProfitLossTests` stay green.
-- **Step 3.1 (`MEDIUM` risk, `HIGH` confidence):** Adds `InventorySearchResult` and `IProductsDataService.SearchInventoryAsync(string? query, string? type = null, string? availability = null, int take = 20)` across all 13 product profiles (`Phone`, `Apple ID`, `Glass`, `Tablet`, `Smart Watch`, `Laptop`, `Cable`, `Charger`, `Power Bank`, `Portable Storage`, `Headphone`, `Case`, `Camera Lens Protector`), matching whitespace-split tokens across Type, Name (`Manufacturer Model` or Apple ID customer), Manufacturer, Model, Identifier (`IMEI1`/`Barcode`/`Email`), `Phone.IMEI2`, `Product.Barcode`, `Color`, `PartNumberLabel`, and `ModelFits` (`Case`/`Glass`/`CameraLensProtector`), and populates `Price = product.Price` on all 13 branches of `ProductsDataService.GetDetailsAsync`.
+- **Step 2.1 (`HIGH` risk, `HIGH` confidence):** Wires Employee management into `Reports/ProfitLoss.cshtml(.cs)` (`#distribution` tab-pane) and `wwwroot/js/distribution-shares.js`. Two subtle ASP.NET Core / Bootstrap traps are explicitly neutralized: (1) `EmployeeInputModel` is passed as a handler parameter (`OnPostAddEmployeeAsync(EmployeeInputModel employeeInput)`, `OnPostEditEmployeeAsync(int employeeId, EmployeeInputModel employeeInput)`) rather than a class-level `[BindProperty]`, preventing `ModelState` cross-contamination with `OnPostSaveSharesAsync` and `OnPostDeleteEmployeeAsync`; (2) `#addEmployeeModal` and `#editEmployeeModal` set `data-bs-focus="false"` so Bootstrap's focus trap does not pull keyboard focus back out of the `document.body`-mounted `.jalali-picker-panel` (`HireDate`; ArrowDown in the input calls `focusFirstDay()`), accepting that these two modals lose Bootstrap's initial focus and focus trap (the JS focuses the first field on `shown.bs.modal` instead), and `#profitLossTabs` auto-activates `#distribution-tab` when `data-active-tab="distribution"` is emitted on any distribution/employee error return. Also emits `<input type="hidden" name="employeeInput.IsActive" value="false" />` after the `IsActive` checkbox in `#addEmployeeModal`/`#editEmployeeModal` so unchecking submits `false`, wires employee modal/tab JS independently of `#editSharesModal`, and guards `LoadAsync()` with `?? []` on `GetEmployeesAsync()` so existing Moq setups in `ProfitLossTests` stay green.
+- **Step 3.1 (`MEDIUM` risk, `HIGH` confidence):** Adds `InventorySearchResult` and `IProductsDataService.SearchInventoryAsync(string? query, string? type = null, string? availability = null, int take = 20)` across all 13 product profiles (`Phone`, `Apple ID`, `Glass`, `Tablet`, `Smart Watch`, `Laptop`, `Cable`, `Charger`, `Power Bank`, `Portable Storage`, `Headphone`, `Case`, `Camera Lens Protector`), matching whitespace-split tokens across Type, Name (`Manufacturer Model` or Apple ID customer), Manufacturer, Model, Identifier (`IMEI1`/`Barcode`/`Email`), `Phone.IMEI2`, `Product.Barcode`, `Color`, `PartNumberLabel`, and `ModelFits` (`Case`/`Glass`/`CameraLensProtector`; projected as a list with `.ToList()` in an object initializer exactly like `GetDetailsAsync`, then joined in memory — never `string.Join` inside the EF query), and populates `Price = product.Price` on all 13 branches of `ProductsDataService.GetDetailsAsync`. Matching, ordering and `TotalCount` run in memory (like `SearchSelectableProductsAsync`), and a real-SQLite smoke test proves the EF projections translate.
 - **Step 4.1 (`MEDIUM` risk, `HIGH` confidence):** Adds Quick Inventory Search + on-demand details modal to `Pages/Index.cshtml(.cs)` (`IndexModel(IHomeDataService, IProductsDataService)`) and `wwwroot/js/dashboard-inventory-search.js`. Supports both debounced live JSON search (`?handler=SearchInventory`) and bookmarkable/no-JS GET fallback (`?q=...`), plus on-demand product details (`?handler=ProductDetails&id=...&type=...`) formatted server-side (`DashboardProductDetailsViewModel` with `ToToman()` and `ToJalaliDateString()`) and rendered strictly via DOM `createElement` + `textContent` (zero `innerHTML`).
+- **Decisions to confirm before Stage 1:** Assumption A1 (adding an employee always creates a new `Person`; editing renames a shared `Person`) and Assumption A3 (all four stages in one plan). Both are recorded with defaults; confirm or change them before Stage 1 starts.
 
 ## Shared Contracts & Migration Conventions
 - **Zero-migration upgrade guarantee (`mobileshop update`):**
@@ -39,7 +41,9 @@
 
 ## Assumptions & Open Decisions
 - **Assumption A1 (Employee `Person` creation vs linking existing `People`):** Adding an employee creates a new `Person` + `Employee` (mirroring `CreateCustomerAsync` and `CreateSellerAsync` in `PeopleDataService`), while editing/deleting operates on existing `Employee` rows regardless of whether their `Person` was previously seeded or shared. No `Person` picker is added unless requested later, avoiding `IX_Employees_PersonId` collisions on soft-deleted rows without requiring a schema migration.
+  - Accepted consequences (confirm before Stage 1): Edit renames the shared `Person` (sample data: Employee 1 is `Zone Mobile` itself, shared with a Seller, a Customer and the User; Employees 2 and 3 share their `Person` with a Seller and a Customer; renaming any of them renames that profile everywhere, and the `Zone Mobile` rename guard protects only the shop); Add always creates a second `People` row, even when the same person already exists as a Customer or Seller; a `Person` picker, or reactivating a soft-deleted employee, would change Steps 1.1 and 2.1 and needs a re-plan.
 - **Assumption A2 (Dashboard initial state):** When `Q` is empty and both `Type` and `Availability` are `"all"` (default), the Dashboard search results table stays hidden so the Dashboard remains clean and fast; typing in the search bar or choosing a specific type/availability filter surfaces results immediately (capped at `take: 20` with total match count displayed).
+- **Assumption A3 (plan scope):** this file carries Stages 1–4 (the four `TODO.md` stage lines) although `planner.md` normally plans only the current stage. Each stage has its own group under `## Global Definition of Done`. Stages 2–4 describe code that does not exist yet; if a one-stage layout is preferred, trim them after Stage 1 passes Job B and re-plan each against the code as it then stands.
 
 ---
 
@@ -119,8 +123,8 @@
   - No-op edit (`Save` without changes) succeeds cleanly without `SaveChangesAsync() == 0` errors.
   - Soft-deleted employee disappears immediately from `GetEmployeesAsync()`, `GetActiveEmployeeSharesAsync()`, and `GetDistributionRowsAsync()`, returning their share back to `Shop`, while leaving `People` intact.
 - Tests: none in this step (added in Step 1.2).
-- Verify: `dotnet build src/MobileShop.slnx --nologo` compiles cleanly (Wait: push to CI or run targeted check if needed; CI is the gate).
-- Done when: models, `IReportsDataService`, `ReportsDataService`, and `ApiReportsDataService` match all contracts and compile cleanly.
+- Verify: CI green (`Action: #<run> — Success`) on this step's push (CI is the only gate; no local `dotnet build`/`test` unless the user asks or CI is unavailable).
+- Done when: models, `IReportsDataService`, `ReportsDataService`, and `ApiReportsDataService` match all contracts and CI is green on the step's push.
 - Risk: MEDIUM
 - Confidence: HIGH
 
@@ -220,8 +224,9 @@
              - `<button type="button" class="btn btn-outline-secondary btn-sm" data-edit-employee data-employee-id="@employee.Id" data-first-name="@employee.FirstName" data-last-name="@employee.LastName" data-phone-number="@employee.PhoneNumber" data-share-percent="@employee.SharePercent" data-hire-date="@employee.HireDate.ToJalaliDateString()" data-is-active="@(employee.IsActive ? "true" : "false")" data-notes="@(employee.Notes ?? string.Empty)">Edit</button>`
              - Sibling inline `<form method="post" asp-page-handler="DeleteEmployee" class="d-inline" data-delete-employee-form data-employee-name="@employee.FullName">` containing hidden `employeeId`, `Mode`, `Preset`, `From`, `To`, and `<button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>`.
      - Add `#addEmployeeModal` and `#editEmployeeModal` (outside `#profitLossTabsContent`, sibling to `#editSharesModal`):
-       - Both have `data-bs-focus="false"` (prevents Bootstrap modal focus trap from blocking clicks in `.jalali-picker-panel`) and `data-open-on-load="@(Model.AddEmployeeError is not null ? "true" : "false")"` / `data-open-on-load="@(Model.EditEmployeeError is not null ? "true" : "false")"`.
+       - Both have `data-bs-focus="false"` (Bootstrap's focus trap would otherwise pull keyboard focus back out of the `document.body`-mounted `.jalali-picker-panel`: ArrowDown in the date input calls `focusFirstDay()`, which moves focus into the panel; accepted trade-off: these two modals lose Bootstrap's initial focus and focus trap, which the JS compensates for below) and `data-open-on-load="@(Model.AddEmployeeError is not null ? "true" : "false")"` / `data-open-on-load="@(Model.EditEmployeeError is not null ? "true" : "false")"`.
        - Both carry hidden `Mode`, `Preset`, `From`, `To` (`ToJalaliDateString()`).
+       - Each modal has its own form: `<form id="addEmployeeForm" method="post" asp-page-handler="AddEmployee">` in `#addEmployeeModal` and `<form id="editEmployeeForm" method="post" asp-page-handler="EditEmployee">` in `#editEmployeeModal` (the form tag helper adds the antiforgery token). `#editEmployeeForm` also carries a hidden `employeeId` (handler parameter `int employeeId`), set by the `[data-edit-employee]` click handler.
        - Modal error alerts carry `data-employee-error` so client JS can dismiss stale server errors if the user closes an error modal and reopens via `Add employee` / row `Edit`.
        - Fields bound with `name="employeeInput.FirstName"`, `employeeInput.LastName`, `employeeInput.PhoneNumber`, `employeeInput.SharePercent` (`type="number" min="0" max="100" step="1"`), `employeeInput.HireDate` (`type="text" data-jalali-date placeholder="1405/01/01"`), `employeeInput.IsActive` (`<input type="checkbox" ... name="employeeInput.IsActive" value="true" ... />` immediately followed by `<input type="hidden" name="employeeInput.IsActive" value="false" />` so unchecking submits `false` rather than keeping `EmployeeInputModel`'s `true` default), `employeeInput.Notes` (`textarea maxlength="500"`).
        - `#addEmployeeModal` defaults `HireDate` to `(Model.AddEmployeeError is not null ? Model.PostedEmployee.HireDate : DateTime.Today)?.ToJalaliDateString()`, `SharePercent` to `Model.AddEmployeeError is not null ? Model.PostedEmployee.SharePercent : 0`, `IsActive` checked unless `AddEmployeeError is not null && !Model.PostedEmployee.IsActive`.
@@ -232,15 +237,16 @@
        - Wire `[data-edit-employee]` click handlers: populate `#editEmployeeForm` inputs (`employeeId`, `employeeInput.FirstName`, `LastName`, `PhoneNumber`, `SharePercent`, `HireDate`, `IsActive`, `Notes`), clear/hide any `[data-employee-error]` alert inside `#editEmployeeModal`, and show `#editEmployeeModal` via `bootstrap.Modal.getOrCreateInstance`.
        - Also clear/hide `[data-employee-error]` inside `#addEmployeeModal` when opened via `[data-bs-target="#addEmployeeModal"]`.
        - Auto-open `#addEmployeeModal` / `#editEmployeeModal` when `dataset.openOnLoad === 'true'`.
+       - On `shown.bs.modal` of each employee modal, focus its first text input (`employeeInput.FirstName`), because `data-bs-focus="false"` makes Bootstrap skip initial focus.
        - Wire `[data-delete-employee-form]` submit confirmation (`window.confirm('Remove ' + name + ' from employees?')`) cleanly in JS (matching `products-bulk-select.js` instead of inline JS strings with unescaped names).
 - Depends on: Step 1.1
 - Edge cases / error handling:
   - Employee names containing apostrophes or quotes are safely passed in `data-employee-name` attributes (Razor HTML-encodes attributes) and read via `dataset.employeeName` in JS (never `onsubmit="return confirm('...')"`, which breaks on apostrophes).
-  - Clicking inside `.jalali-picker-panel` inside `#addEmployeeModal` / `#editEmployeeModal` works cleanly because `data-bs-focus="false"` disables Bootstrap's modal focus enforcement.
-  - Validation errors from `JalaliDateTimeModelBinder` (invalid Shamsi date) or `ReportsDataService` (active shares `> 100%`, `Zone Mobile` rename) reopen the exact modal with all posted fields intact and `#distribution` tab active.
+  - Keyboard use of the Jalali picker inside `#addEmployeeModal` / `#editEmployeeModal` works because `data-bs-focus="false"` stops Bootstrap's focus trap from pulling focus back out of the `document.body`-mounted panel when ArrowDown calls `focusFirstDay()` (`jalali-datepicker.js`). Mouse clicks never needed the attribute: the panel's `mousedown` handler calls `preventDefault` (`jalali-datepicker.js:246`). Accepted trade-off: Bootstrap neither moves initial focus into these modals nor traps Tab inside them, so the JS focuses the first field on `shown.bs.modal`.
+  - Validation errors from `JalaliDateTimeModelBinder` (invalid Shamsi date) or `ReportsDataService` (active shares `> 100%`, `Zone Mobile` rename) reopen the exact modal with the posted fields intact (an invalid Shamsi `HireDate` re-renders empty, because the binder yields `null`) and the `#distribution` tab active.
   - When `Add`/`Edit`/`Delete` succeeds and redirects to `#distribution`, all date-range query params (`Mode`, `Preset`, `From`, `To`) are preserved.
 - Tests: added in Step 2.2.
-- Verify: `dotnet build src/MobileShop.slnx --nologo` compiles cleanly (CI is final gate in Step 2.2).
+- Verify: CI green (`Action: #<run> — Success`) on this step's push (CI is the only gate; no local `dotnet build`/`test` unless the user asks or CI is unavailable).
 - Done when: `ProfitLossModel`, `ProfitLoss.cshtml`, and `distribution-shares.js` wire full employee management inside `#distribution` without breaking any existing `Edit shares` or P&L behavior.
 - Risk: HIGH
 - Confidence: HIGH
@@ -269,7 +275,7 @@
      - `OnPostDeleteEmployeeAsync_service_failure_rerenders_with_delete_error_and_distribution_tab`
 - Depends on: Step 2.1
 - Edge cases / error handling:
-  - Explicitly verifies `ModelState` from `OnPostSaveSharesAsync` stays unaffected when `EmployeeInputModel` is not posted.
+  - Existing `OnPostSaveSharesAsync` tests stay unchanged and green; isolation from employee validation comes from the handler-parameter design (no `[BindProperty]` on employee state). PageModel unit tests do not run model binding, so no extra test is claimed for it.
 - Tests: 8 new tests in `ProfitLossTests.cs`.
 - Verify:
   - CI green (`Action: #<run> — Success`).
@@ -314,15 +320,16 @@
      ```
   3. Update `ProductsDataService.cs`:
      - Implement `SearchInventoryAsync(string? query, string? type = null, string? availability = null, int take = 20)`:
-       - Normalize `normalizedType = NormalizeDetailsType(type)` (`""` or `"all"` or unrecognized treated as all 13 types), `normalizedAvailability = availability?.Trim().ToLowerInvariant()`, `normalizedQuery = query?.Trim()`, `limit = Math.Clamp(take, 1, 100)`.
-       - If `string.IsNullOrWhiteSpace(normalizedQuery)` and `(string.IsNullOrEmpty(normalizedType) || normalizedType == "all")` and `normalizedAvailability is not ("available" or "sold")`: return `new InventorySearchResult([], 0)`.
-       - Query only the requested type (or all 13 types when `showAll`), projecting an internal `private sealed record InventorySearchEntry(ProductListItemViewModel Item, string? SecondaryIdentifier, string? Barcode, string? CompatibleModelsText)`:
+       - Normalize `normalizedType = NormalizeDetailsType(type)` (`""` or `"all"` or unrecognized treated as all 13 types), `normalizedAvailability = availability?.Trim().ToLowerInvariant()`, `normalizedQuery = query?.Trim()`, `limit = Math.Clamp(take, 1, 100)`, and `showAll = normalizedType is not ("phone" or "appleid" or "glass" or "tablet" or "smartwatch" or "laptop" or "cable" or "charger" or "powerbank" or "portablestorage" or "headphone" or "case" or "cameralensprotector")` (so `""`, `"all"` and any unrecognized value all mean "every type", exactly as the query below treats them).
+       - If `string.IsNullOrWhiteSpace(normalizedQuery)` and `showAll` and `normalizedAvailability is not ("available" or "sold")`: return `new InventorySearchResult([], 0)`.
+       - Query only the requested type (or all 13 types when `showAll`), projecting an internal `private sealed record InventorySearchEntry(ProductListItemViewModel Item, string? SecondaryIdentifier, string? Barcode) { public List<string>? CompatibleModels { get; init; } }`:
+         - Per-type projection shape: copy the per-type projections of `TransactionsDataService.GetSelectableProductsAsync` (L185–271), which already covers all 13 types and already sets `SuggestedPrice`, `ManufacturerId`/`ManufacturerName` and `ModelId`/`ModelName`, but drop its `direction` predicate; take `Type`, `Name`, `Identifier`, `Color`, `IsSold`, `IsSecondHand` and `PartNumberLabel` (phones only; default `"N/A"`) unchanged from the matching `GetInventoryRowsAsync` branch so the Dashboard rows read exactly like `Products/Index`.
          - `Phone`: `Item` includes `PartNumberLabel`, `SuggestedPrice = phone.ProductNavigation.Price`, `ManufacturerId`, `ManufacturerName`, `ModelId`, `ModelName`; `SecondaryIdentifier = phone.IMEI2`, `Barcode = phone.ProductNavigation.Barcode`.
          - `Apple ID`: `Item` includes `SuggestedPrice = appleId.ProductNavigation.Price`, `ManufacturerId`, `ManufacturerName`, `ModelId`, `ModelName`; `Barcode = appleId.ProductNavigation.Barcode`.
-         - `Glass`, `Case`, `Camera Lens Protector`: `Item` includes `SuggestedPrice = product.Price`, `ManufacturerId`, `ManufacturerName`, `ModelId`, `ModelName`; `CompatibleModelsText = string.Join(" ", product.<Profile>!.ModelFits.Where(f => !f.IsDeleted).Select(f => f.ModelNavigation.ManufacturerNavigation.Name + " " + f.ModelNavigation.Name))`.
+         - `Glass`, `Case`, `Camera Lens Protector`: `Item` includes `SuggestedPrice = product.Price`, `ManufacturerId`, `ManufacturerName`, `ModelId`, `ModelName`; `CompatibleModels = product.<Profile>!.ModelFits.Where(f => !f.IsDeleted).Select(f => f.ModelNavigation.ManufacturerNavigation.Name + " " + f.ModelNavigation.Name).ToList()`, assigned in the object initializer (the repo-proven shape at `ProductsDataService.cs:281` for Glass and `:370` for Case). Never put `string.Join` inside the EF projection: it has no precedent in this repo and its SQLite translation is unverified.
          - `Tablet`, `Smart Watch`, `Laptop`, `Cable`, `Charger`, `Power Bank`, `Portable Storage`, `Headphone`: `Item` includes `SuggestedPrice = product.Price`, `ManufacturerId`, `ManufacturerName`, `ModelId`, `ModelName` (and `Color` for `Tablet`/`SmartWatch`/`Laptop`/`Headphone`).
        - Apply availability filter (`"available"` => `!entry.Item.IsSold`, `"sold"` => `entry.Item.IsSold`).
-       - If `!string.IsNullOrWhiteSpace(normalizedQuery)`: split on whitespace (`StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries`) into `tokens`; keep entries where EVERY token matches case-insensitively (`OrdinalIgnoreCase`) in at least one of: `Item.Type`, `Item.Name`, `Item.ManufacturerName`, `Item.ModelName`, `Item.Identifier`, `Item.Color`, `Item.PartNumberLabel`, `SecondaryIdentifier`, `Barcode`, `CompatibleModelsText`.
+       - If `!string.IsNullOrWhiteSpace(normalizedQuery)`: split on whitespace (`StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries`) into `tokens`; keep entries where EVERY token matches case-insensitively (`OrdinalIgnoreCase`) in at least one of: `Item.Type`, `Item.Name`, `Item.ManufacturerName`, `Item.ModelName`, `Item.Identifier`, `Item.Color`, `Item.PartNumberLabel`, `SecondaryIdentifier`, `Barcode`, and `string.Join(" ", entry.CompatibleModels ?? [])` (joined in memory after the query has run).
        - Order matches by `entry.Item.IsSold` (available items first), then `entry.Item.Name` (`OrdinalIgnoreCase`), then `entry.Item.ProductId`.
        - Compute `totalCount = matches.Count`, take `limit`, return `new InventorySearchResult(matches.Take(limit).Select(m => m.Item).ToList(), totalCount)`.
      - Update `GetDetailsAsync(int id, string type)`:
@@ -333,9 +340,11 @@
   - Soft-deleted products (`Product.IsDeleted = true`) are automatically excluded by EF global query filters.
   - Searching by `Phone.IMEI2` or `Phone.Barcode` or `AppleId.Email` or `PartNumber.Code` or `CompatibleModels` (for Case/Glass/CameraLensProtector) finds the matching item even when `ProductListItemViewModel.Identifier` only displays `IMEI1` or `Barcode`.
   - Leaving `GetInventoryRowsAsync` untouched preserves existing `Products/Index` behavior and `ProductsDataServiceTests` contracts.
+  - Matching, ordering and `TotalCount` run in memory after each type's rows are loaded, as in `TransactionsDataService.SearchSelectableProductsAsync`; no SQL-side text search is added.
+  - Accepted duplication: `SearchInventoryAsync` becomes the third copy of the 13 per-type projections (after `GetInventoryRowsAsync` and `GetSelectableProductsAsync`); extracting a shared helper is out of scope for this plan.
 - Tests: added in Step 3.2.
-- Verify: `dotnet build src/MobileShop.slnx --nologo` compiles cleanly (CI is final gate in Step 3.2).
-- Done when: `SearchInventoryAsync` and `Price`-populated `GetDetailsAsync` are implemented and `ApiProductsDataService` builds cleanly.
+- Verify: CI green (`Action: #<run> — Success`) on this step's push (CI is the only gate; no local `dotnet build`/`test` unless the user asks or CI is unavailable).
+- Done when: `SearchInventoryAsync` and `Price`-populated `GetDetailsAsync` are implemented, `ApiProductsDataService` carries the stub, and CI is green on the step's push.
 - Risk: MEDIUM
 - Confidence: HIGH
 
@@ -343,13 +352,14 @@
 
 ## [ ] Step 3.2 — Unit tests for `SearchInventoryAsync` and `GetDetailsAsync` catalog price, plus Stage 3 validation
 - Files:
-  - inspect: `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`
+  - inspect: `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs` (constructor, L19–41), `Tests/Dal/BaseClass/SqliteRepoTestBase.cs`, `Tests/Dal/EfStructures/PartNumberEfTests.cs`
+  - create: `Tests/Services/DataServices/Dal/ProductsDataServiceSqliteTests.cs`
   - modify: `Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`
   - do not touch: `Models/*`, `Dal/*`, `Services/*`, `Web/*`, `src/MobileShop.Api/*`
-- Symbols: `ProductsDataServiceTests`
+- Symbols: `ProductsDataServiceTests`, `ProductsDataServiceSqliteTests`
 - Current -> Desired:
   - `ProductsDataServiceTests` tests `GetInventoryRowsAsync` and `GetDetailsAsync`, with no tests for `SearchInventoryAsync` or `GetDetailsAsync` returning `Price`.
-  - Add targeted tests covering all query modes, filters, soft-deletion, `TotalCount` + `take`, and `Price` in `GetDetailsAsync`.
+  - Add targeted tests covering all query modes, filters, soft-deletion, `TotalCount` + `take`, and `Price` in `GetDetailsAsync`, plus a real-SQLite smoke test proving every EF projection in `SearchInventoryAsync` translates (the InMemory provider is lenient and cannot prove that).
 - Change:
   1. Add tests to `ProductsDataServiceTests.cs`:
      - `SearchInventoryAsync_returns_empty_when_query_and_filters_are_unset`
@@ -358,14 +368,18 @@
      - `SearchInventoryAsync_filters_by_type_and_availability_orders_available_first_and_reports_total_count`
      - `SearchInventoryAsync_excludes_soft_deleted_products_and_populates_suggested_price`
      - `GetDetailsAsync_populates_catalog_price_for_products`
+  2. Create `Tests/Services/DataServices/Dal/ProductsDataServiceSqliteTests.cs` (namespace `MobileShop.Tests.Services.DataServices.Dal;`, no `[Collection]`, no local `using`s): `public class ProductsDataServiceSqliteTests : SqliteRepoTestBase`, with a private `CreateService()` that builds `ProductsDataService` over `Context` from the same 17 `BaseRepo<...>` arguments, in the same order, plus `NullLogger<ProductsDataService>.Instance`, exactly as the `_service = new ProductsDataService(...)` call in the `ProductsDataServiceTests` constructor does (L22–40, including its fully-qualified `MobileShop.Models.Entities.Color`).
+     - One fact, `SearchInventoryAsync_translates_on_sqlite_for_every_type_key`: on the empty database, call `SearchInventoryAsync("a", key)` for `key` in `""`, `"all"` and each of the 13 canonical keys, plus `SearchInventoryAsync(null, null, "sold")`, and assert `TotalCount == 0` for each (a query that EF cannot translate throws when it executes, even with zero rows).
+     - Limit it to `SearchInventoryAsync`; do not exercise `GetDetailsAsync` here.
 - Depends on: Step 3.1
 - Edge cases / error handling:
   - Verifies `TotalCount` reflects total matches even when `take` caps returned `Items`, and verifies `Phone` matched via `IMEI2` or `Barcode` is returned cleanly.
-- Tests: 6 new facts in `ProductsDataServiceTests.cs`.
+  - The EF InMemory provider is lenient about LINQ translation, so `ProductsDataServiceSqliteTests` (real SQLite, temp file) is the guard that every `SearchInventoryAsync` projection translates; functional behaviour stays covered by the InMemory facts.
+- Tests: 6 new facts in `ProductsDataServiceTests.cs` (InMemory) + 1 new fact in `ProductsDataServiceSqliteTests.cs` (real SQLite).
 - Verify:
   - CI green (`Action: #<run> — Success`).
   - Stage 3 graph refresh: run `graphify update .` and commit updated `graphify-out/` files by name in a separate `chore(graph): refresh knowledge graph after Stage 3` commit.
-- Done when: all `ProductsDataServiceTests` pass in CI and Stage 3 graph commit is pushed.
+- Done when: all `ProductsDataServiceTests` and `ProductsDataServiceSqliteTests` pass in CI and Stage 3 graph commit is pushed.
 - Risk: LOW
 - Confidence: HIGH
 
@@ -381,7 +395,7 @@
   - do not touch: `Dal/*`, `Services/*`, `src/MobileShop.Api/*`, `Web/Pages/Products/*`, `Web/Pages/Reports/*`
 - Symbols:
   - `ProductDetailSpecItem` (`Label`, `Value`), `DashboardProductTransactionItem` (`DateJalali`, `DirectionLabel`, `FinishedPriceLabel`, `SellerLabel`, `CustomerLabel`), `DashboardProductDetailsViewModel`
-  - `IndexModel` (`IHomeDataService`, `IProductsDataService`, `Q`, `Type`, `Availability`, `SearchResults`, `TotalSearchMatches`, `HasSearched`, `TypeOptions`, `OnGetAsync`, `OnGetSearchInventoryAsync`, `OnGetProductDetailsAsync`)
+  - `IndexModel` (`IHomeDataService`, `IProductsDataService`, `Q`, `Type`, `Availability`, `SearchResults`, `TotalSearchMatches`, `HasSearched`, `TypeOptions`, `AvailabilityOptions`, `ToTypeKey`, `OnGetAsync`, `OnGetSearchInventoryAsync`, `OnGetProductDetailsAsync`)
   - `Pages/Index.cshtml` (`#quick-inventory-search`, `#dashboardInventorySearchForm`, `#dashboardSearchResults`, `#dashboardProductDetailsModal`)
   - `wwwroot/js/dashboard-inventory-search.js`
 - Current -> Desired:
@@ -402,6 +416,7 @@
      - Add `public bool HasSearched { get; private set; }`
      - Add `public IReadOnlyList<SelectListItem> TypeOptions { get; } = [...]` (All types + all 13 canonical type keys/labels).
      - Add `public IReadOnlyList<SelectListItem> AvailabilityOptions { get; } = [new("All", "all"), new("Available", "available"), new("Sold", "sold")];`
+     - Add `public static string ToTypeKey(string? type) => (type ?? string.Empty).Trim().Replace(" ", string.Empty).ToLowerInvariant();`. For the 13 type labels this equals the `Products/Details.cshtml.cs` type-key switch (`"Apple ID"` -> `"appleid"`, `"Smart Watch"` -> `"smartwatch"`, `"Power Bank"` -> `"powerbank"`, `"Portable Storage"` -> `"portablestorage"`, `"Camera Lens Protector"` -> `"cameralensprotector"`, single words lowercased). It is the only place the key is built: the JSON items, the details DTO and the Razor `data-product-type` / `asp-route-type` attributes all call it.
      - In `OnGetAsync()`: load `Stock`, `RecentTransactions`; normalize `Type` (default `"all"`) and `Availability` (default `"all"`); if `!string.IsNullOrWhiteSpace(Q) || Type != "all" || Availability != "all"`, set `HasSearched = true`, call `var search = await productsService.SearchInventoryAsync(Q, Type, Availability, take: 20);`, and populate `SearchResults` and `TotalSearchMatches`.
      - Add `OnGetSearchInventoryAsync(string? q, string? type = null, string? availability = null)`:
        - Call `await productsService.SearchInventoryAsync(q, type, availability, take: 20);`
@@ -409,7 +424,7 @@
      - Add `OnGetProductDetailsAsync(int id, string type)`:
        - Call `var details = await productsService.GetDetailsAsync(id, type ?? string.Empty);`
        - If `details is null`, return `NotFound()`.
-       - Map into `DashboardProductDetailsViewModel` using `IsSold = !string.Equals(details.OwnerLabel, "Not sold", StringComparison.Ordinal)`, `TypeKey = ToTypeKey(details.Type)` (matching `Products/Details.cshtml.cs`: `"Apple ID" => "appleid"`, `"Smart Watch" => "smartwatch"`, `"Power Bank" => "powerbank"`, `"Portable Storage" => "portablestorage"`, `"Camera Lens Protector" => "cameralensprotector"`, `_ => type.Trim().ToLowerInvariant()`), `details.Price.ToToman()`, `t.Date.ToJalaliDateString()`, `t.FinishedPrice.ToToman()`, and `BuildSpecs(details)` covering every product type (`Phone`: Part number/Dual SIM/eSIM; `Apple ID`: Password/Q1/Q2/Q3/Notes; `Laptop`: CPU/GPU/Screen size/Device notes; `Tablet`/`Smart Watch`: Device notes; `Cable`: Connector 1/Connector 2/Length/Notes; `Charger`: Wattage/PD/Ports/Notes; `Power Bank`: Capacity/Max wattage/PD/Ports/Port types/Notes; `Portable Storage`: Storage kind/Capacity/Speed/Notes; `Headphone`: Kind/Connection/Noise cancelling/Connector/Microphone/Notes; `Case`: Notes; `Glass`/`Camera Lens Protector`: Notes), plus `CompatibleModels` and `Transactions`, and return `new JsonResult(dto)`.
+       - Map into `DashboardProductDetailsViewModel` using `IsSold = !string.Equals(details.OwnerLabel, "Not sold", StringComparison.Ordinal)`, `TypeKey = ToTypeKey(details.Type)` (see `ToTypeKey` above), `details.Price.ToToman()`, `t.Date.ToJalaliDateString()`, `t.FinishedPrice.ToToman()`, and `BuildSpecs(details)` covering every product type (`Phone`: Part number/Dual SIM/eSIM; `Apple ID`: Password/Q1/Q2/Q3/Notes; `Laptop`: CPU/GPU/Screen size/Device notes; `Tablet`/`Smart Watch`: Device notes; `Cable`: Connector 1/Connector 2/Length/Notes; `Charger`: Wattage/PD/Ports/Notes; `Power Bank`: Capacity/Max wattage/PD/Ports/Port types/Notes; `Portable Storage`: Storage kind/Capacity/Speed/Notes; `Headphone`: Kind/Connection/Noise cancelling/Connector/Microphone/Notes; `Case`: Notes; `Glass`/`Camera Lens Protector`: Notes), plus `CompatibleModels` and `Transactions`, and return `new JsonResult(dto)`.
   3. Update `Web/Pages/Index.cshtml`:
      - Keep `.page-head` and `.stat-grid` at the top, and `<h2>Recent transactions</h2>` below the new search section.
      - Insert `<section class="form-section my-4" id="quick-inventory-search" aria-labelledby="quick-inventory-search-title">` between `.stat-grid` and `<h2>Recent transactions</h2>`:
@@ -421,7 +436,7 @@
          - `<button type="submit" class="btn btn-primary">Search</button>`
          - `<button type="button" id="dashboardInventoryClear" class="btn btn-outline-secondary @(Model.HasSearched ? "" : "d-none")">Clear</button>`
        - Live status line `<p id="dashboardSearchSummary" class="text-muted small mb-2" role="status" aria-live="polite">...</p>`.
-       - Server-rendered `#dashboardSearchResults` (`.table-responsive`, hidden when `!Model.HasSearched` or `Model.SearchResults.Count == 0`) with columns `Type`, `Product`, `Identifier`, `Part number`, `Color`, `Price`, `Status`, `Actions` (each row has `<button type="button" class="btn btn-outline-primary btn-sm" data-quick-details data-product-id="@item.ProductId" data-product-type="@item.Type.ToLowerInvariant().Replace(" ", "")">Details</button>` and `<a asp-page="/Products/Details" asp-route-id="@item.ProductId" asp-route-type="@item.Type.ToLowerInvariant().Replace(" ", "")" class="btn btn-outline-secondary btn-sm">Full page</a>`).
+       - Server-rendered `#dashboardSearchResults` (`.table-responsive`, hidden when `!Model.HasSearched` or `Model.SearchResults.Count == 0`) with columns `Type`, `Product`, `Identifier`, `Part number`, `Color`, `Price`, `Status`, `Actions` (each row has `<button type="button" class="btn btn-outline-primary btn-sm" data-quick-details data-product-id="@item.ProductId" data-product-type="@IndexModel.ToTypeKey(item.Type)">Details</button>` and `<a asp-page="/Products/Details" asp-route-id="@item.ProductId" asp-route-type="@IndexModel.ToTypeKey(item.Type)" class="btn btn-outline-secondary btn-sm">Full page</a>`).
        - Empty-state container `#dashboardSearchEmpty` (shown when `HasSearched && SearchResults.Count == 0`, hidden otherwise).
      - Add `#dashboardProductDetailsModal` (Bootstrap 5 modal) with title, identifier/status/price summary, `<dl class="row">` for core + type-specific specs, compatible models list, transaction history table, error alert for failed fetch, and footer links (`Edit`, `Full page`, `Close`).
      - Add `@section Scripts { <script src="~/js/dashboard-inventory-search.js" asp-append-version="true"></script> }`.
@@ -439,7 +454,7 @@
   - Zero `innerHTML` usage with dynamic strings (strictly `.textContent` / DOM nodes).
   - Keyboard and screen-reader accessible (`role="search"`, `aria-live="polite"`, native `<button>` and `<a href>`).
 - Tests: added in Step 4.2.
-- Verify: `dotnet build src/MobileShop.slnx --nologo` compiles cleanly (CI is final gate in Step 4.2).
+- Verify: CI green (`Action: #<run> — Success`) on this step's push (CI is the only gate; no local `dotnet build`/`test` unless the user asks or CI is unavailable).
 - Done when: Dashboard quick search bar and on-demand details modal work end-to-end with live search and GET fallback.
 - Risk: MEDIUM
 - Confidence: HIGH
@@ -466,26 +481,42 @@
   2. In `Tests/Dal/Initialization/DatabaseMigratorTests.cs`, add `V030_database_with_employees_and_inventory_upgrades_cleanly_without_data_loss()`:
      - Create a temp SQLite DB migrated to `"20261130100000_AddCameraLensProtectors"`.
      - Insert representative `People`, active + inactive `Employees`, `Manufacturers`, `Categories`, `Models`, `Products`, `Phones`, `Customers`, `Sellers`, and `Transactions`.
-     - Run `DatabaseMigrator.Migrate(context, databaseFile, NullLogger.Instance)` and `DatabaseMigrator.EnsureCurrent(context, isPublishedLayout: true)`.
+     - Run `DatabaseMigrator.Migrate(context, databaseFile, NullLogger.Instance)` and `DatabaseMigrator.EnsureCurrent(context, publishedLayout: true)`.
      - Assert `GetPendingMigrations()` is empty, `EnsureCurrent` succeeds without throwing, and every seeded `Person`, `Employee` (active + inactive), `Product`, `Phone`, and `Transaction` row survived unchanged.
+     - Purpose: a data-survival regression guard for `mobileshop update`. No migration is added and `20261130100000_AddCameraLensProtectors` is already the latest, so `Migrate` is a no-op here; do not describe this test as proof of a schema upgrade.
   3. Update `README.md` Features section to mention employee management in Reports > Distribution and quick inventory search on the Dashboard.
 - Depends on: Step 4.1
 - Edge cases / error handling:
-  - Explicitly verifies `mobileshop update` (`--migrate-database` + `EnsureCurrent`) against a `v0.3.0` database with existing employees and inventory.
+  - Exercises the `Migrate` + `EnsureCurrent` path that `mobileshop update` (`--migrate-database`) runs, against a `v0.3.0` database with existing employees and inventory.
 - Tests: 5 new tests in `IndexModelTests.cs` + 1 upgrade test in `DatabaseMigratorTests.cs`.
 - Verify:
   - CI green (`Action: #<run> — Success`) across all workflow jobs.
   - Final graph refresh: run `graphify update .` and commit updated `graphify-out/` files by name in a separate `chore(graph): refresh knowledge graph after Stage 4` commit.
-  - Diff check: `git diff --name-only <baseline>..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` is empty.
-- Done when: all tests pass in CI, `v0.3.0` upgrade safety is proven, `README.md` is updated, and Stage 4 graph commit is pushed.
+  - Diff check: `git diff --name-only 8e1310a..HEAD -- src/MobileShop.Api src/MobileShop.Scripts .github` is empty.
+- Done when: all tests pass in CI, `v0.3.0` data survival through `Migrate` + `EnsureCurrent` is covered by the regression test, `README.md` is updated, and Stage 4 graph commit is pushed.
 - Risk: LOW
 - Confidence: HIGH
 
 ---
 
 ## Global Definition of Done
+Each stage is signed off against its own group; the Stage 4 group also covers the whole plan.
+
+### Stage 1
+- Employee CRUD (`GetEmployeesAsync`, `CreateEmployeeAsync`, `UpdateEmployeeAsync`, `SoftDeleteEmployeeAsync`) is implemented in the owning layers with the active-share `<= 100%`, `Zone Mobile` and soft-delete (`Person` preserved) invariants, and `ApiReportsDataService` carries the stubs.
+- The 10 new `ReportsDataServiceTests` and all existing tests are green in CI (`Action: #<run> — Success`); the Stage 1 graph commit is pushed.
+
+### Stage 2
+- `Reports -> Distribution` lists all employees (active and inactive) and supports Adding, Editing (Change) and Removing (soft-delete) them while preserving `Edit shares`, the date range (`Mode`, `Preset`, `From`, `To`) and the `#distribution` tab state.
+- The 8 new `ProfitLossTests` and all existing tests are green in CI (`Action: #<run> — Success`); the Stage 2 graph commit is pushed.
+
+### Stage 3
+- `SearchInventoryAsync` covers all 13 product types and fields (IMEI1, IMEI2, Barcode, Email, Part Number, Color, Name, Type, Compatible Models), and `GetDetailsAsync` returns `Price` on all 13 branches; `ApiProductsDataService` carries the stub.
+- The new `ProductsDataServiceTests` facts and `ProductsDataServiceSqliteTests` are green in CI (`Action: #<run> — Success`); the Stage 3 graph commit is pushed.
+
+### Stage 4 (and whole plan)
+- Dashboard (`/`) provides Quick Inventory Search with live search, GET fallback and an on-demand product details modal; `IndexModelTests` and the V030 data-survival test pass.
+- `README.md` mentions employee management and the Dashboard quick inventory search.
+- Zero destructive schema changes and no migration added; `mobileshop update` preserves 100% of existing shop data (`DatabaseMigratorTests` + `MigrationChainTests` green).
 - All files named in Stages 1–4 are implemented cleanly in their owning layers with zero `GlobalUsings.cs` violations.
-- `Reports -> Distribution` supports viewing all employees (active & inactive) and Adding, Editing (Change), and Soft-Deleting (Delete) employees while preserving `Edit shares`, `Zone Mobile` invariants, active-share `<= 100%` rules, and date/tab state.
-- Dashboard (`/`) provides Quick Inventory Search across all 13 product types (including IMEI1, IMEI2, Barcode, Email, Part Number, Color, Name, Type, Compatible Models) with live search, GET fallback, and on-demand full product details modal.
-- Zero destructive schema changes; `mobileshop update` preserves 100% of existing shop data (`DatabaseMigratorTests` + `MigrationChainTests` green).
-- Full CI workflow (`dotnet restore`, `dotnet build`, `dotnet test` + script checks) passes (`Action: #<run> — Success`) with no remaining errors or out-of-scope edits (`src/MobileShop.Api`, `src/MobileShop.Scripts`, `.github/` untouched).
+- Full CI workflow (`dotnet restore`, `dotnet build`, `dotnet test` + script checks) passes (`Action: #<run> — Success`) with no remaining errors or out-of-scope edits (`src/MobileShop.Api`, `src/MobileShop.Scripts`, `.github/` untouched); the Stage 4 graph commit is pushed.
