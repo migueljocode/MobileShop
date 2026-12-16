@@ -40,7 +40,8 @@ public class MigrationChainTests : IDisposable
                 "20261121100000_AddHeadphones",
                 "20261122100000_CreateConnectorsTable",
                 "20261123100000_MoveConnectorsToLookupTable",
-                "20261130100000_AddCameraLensProtectors"
+                "20261130100000_AddCameraLensProtectors",
+                "20261216185328_MakeProductAndBuyPricesNullable"
             },
             migrations);
     }
@@ -652,10 +653,11 @@ public class MigrationChainTests : IDisposable
         Assert.Equal("0", ExecuteScalarString("SELECT COUNT(*) FROM CameraLensProtectorModelFits;"));
 
         var applied = _context.Database.GetAppliedMigrations().ToList();
-        Assert.True(applied.Count >= 3);
-        Assert.Equal("20261122100000_CreateConnectorsTable", applied[^3]);
-        Assert.Equal("20261123100000_MoveConnectorsToLookupTable", applied[^2]);
-        Assert.Equal("20261130100000_AddCameraLensProtectors", applied[^1]);
+        Assert.True(applied.Count >= 4);
+        Assert.Equal("20261122100000_CreateConnectorsTable", applied[^4]);
+        Assert.Equal("20261123100000_MoveConnectorsToLookupTable", applied[^3]);
+        Assert.Equal("20261130100000_AddCameraLensProtectors", applied[^2]);
+        Assert.Equal("20261216185328_MakeProductAndBuyPricesNullable", applied[^1]);
 
         Assert.Equal("ok", ExecuteScalarString("PRAGMA integrity_check;"));
         Assert.False(HasForeignKeyViolations());
@@ -1055,6 +1057,32 @@ public class MigrationChainTests : IDisposable
         Assert.Equal("1", ExecuteScalarString("SELECT COUNT(*) FROM Models WHERE Id = 1;"));
         Assert.Equal("ok", ExecuteScalarString("PRAGMA integrity_check;"));
         Assert.False(HasForeignKeyViolations());
+    }
+
+    [Fact]
+    public void Nullable_product_and_buy_prices_migration_allows_null_and_rejects_negative()
+    {
+        _context.Database.Migrate();
+
+        _context.Database.ExecuteSqlRaw("""
+            INSERT INTO Manufacturers (Id, Name, IsDeleted) VALUES (1, 'Apple', 0);
+            INSERT INTO Categories (Id, Name, IsDeleted) VALUES (1, 'Phone', 0);
+            INSERT INTO Models (Id, ManufacturerId, CategoryId, Name, IsDeleted) VALUES (1, 1, 1, 'iPhone 16', 0);
+            INSERT INTO People (Id, FirstName, LastName, PhoneNumber, IsDeleted) VALUES (1, 'Seller', 'One', '09120000001', 0), (2, 'Customer', 'Two', '09120000002', 0);
+            INSERT INTO Sellers (Id, PersonId, EntityType, IsDeleted) VALUES (1, 1, 0, 0);
+            INSERT INTO Customers (Id, PersonId, NationalId, IsDeleted) VALUES (1, 2, '0012345678', 0);
+            INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (1, NULL, 1, 'unpriced-1', 0);
+            INSERT INTO Transactions (Id, Date, SellerId, CustomerId, ProductId, FinishedPrice, Direction, IsDeleted)
+                VALUES (1, '2026-12-01 10:00:00', 1, 1, 1, NULL, 0, 0);
+            """);
+
+        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Products WHERE Id = 1 AND Price IS NULL").Single());
+        Assert.Equal(1, _context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Transactions WHERE Id = 1 AND FinishedPrice IS NULL").Single());
+
+        Assert.ThrowsAny<Exception>(() => _context.Database.ExecuteSqlRaw(
+            "INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted) VALUES (2, -1, 1, 'neg-1', 0);"));
+        Assert.ThrowsAny<Exception>(() => _context.Database.ExecuteSqlRaw(
+            "INSERT INTO Transactions (Id, Date, SellerId, CustomerId, ProductId, FinishedPrice, Direction, IsDeleted) VALUES (2, '2026-12-01 10:00:00', 1, 1, 1, -1, 0, 0);"));
     }
 
     private sealed class ForeignKeyRow

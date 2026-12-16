@@ -392,6 +392,33 @@ public class QuestPdfGeneratorTests
     public void GenerateAppleIdFactor_throws_for_null_model()
         => Assert.Throws<ArgumentNullException>(() => _generator.GenerateAppleIdFactor(null!));
 
+    [Fact]
+    public void Generate_and_GeneratePersian_and_GenerateTransactionFactor_support_null_finished_price()
+    {
+        var purchaseInvoice = new InvoiceViewModel(
+            BuyerName: null,
+            BuyerNationalId: null,
+            BuyerPhoneNumber: null,
+            SellerName: "Ali Seller",
+            SellerPhoneNumber: "09120000001",
+            TransactionDate: DateTime.UtcNow,
+            FinishedPrice: null,
+            ProductCount: 1,
+            ProductInformation: "iPhone 16",
+            ProductExtras: [],
+            GuaranteeInformation: [],
+            OwnershipTransferred: null,
+            Notes: null);
+
+        AssertValidPdf(_generator.Generate(purchaseInvoice));
+        AssertValidPdf(_generator.GeneratePersian(purchaseInvoice));
+
+        var factor = Factor(
+            new TransactionFactorRowViewModel(1, DateTime.UtcNow, TransactionDirection.Buy, "iPhone 16", null, "Seller", "Ali"),
+            new TransactionFactorRowViewModel(2, DateTime.UtcNow, TransactionDirection.Buy, "iPhone 16", 100_000, "Seller", "Ali"));
+        AssertValidPdf(_generator.GenerateTransactionFactor(factor));
+    }
+
     private static TransactionFactorViewModel Factor(params TransactionFactorRowViewModel[] rows)
         => new(rows, DateTime.UtcNow);
 

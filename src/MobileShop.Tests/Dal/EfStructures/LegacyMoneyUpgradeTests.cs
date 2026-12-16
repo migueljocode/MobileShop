@@ -86,6 +86,16 @@ public class LegacyMoneyUpgradeTests
                 Assert.Equal(1L, Scalar<long>(
                     migratedContext,
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Products' AND sql LIKE '%CK_Products_Price_NonNegative%';"));
+
+                migratedContext.Database.ExecuteSqlRaw("""
+                    INSERT INTO Products (Id, Price, ModelId, Barcode, IsDeleted)
+                    VALUES (3, NULL, 1, 'legacy-unpriced-3', 0);
+                    INSERT INTO Transactions (Id, Date, SellerId, CustomerId, ProductId, FinishedPrice, Direction, IsDeleted)
+                    VALUES (3, '2026-10-02 12:00:00', 1, 1, 3, NULL, 0, 0);
+                    """);
+
+                Assert.Equal(1L, Scalar<long>(migratedContext, "SELECT COUNT(*) FROM Products WHERE Id = 3 AND Price IS NULL;"));
+                Assert.Equal(1L, Scalar<long>(migratedContext, "SELECT COUNT(*) FROM Transactions WHERE Id = 3 AND FinishedPrice IS NULL;"));
             }
         }
         finally

@@ -46,17 +46,17 @@ public class ReportsDataService(
                     .ToList();
                 var bought = hasSaleInRange
                     ? purchaseHistory.Count > 0
-                        ? purchaseHistory.Sum(transaction => transaction.FinishedPrice)
-                        : first.IsGlass ? first.ProductPrice : 0
+                        ? purchaseHistory.Sum(transaction => transaction.FinishedPrice ?? 0L)
+                        : first.IsGlass ? (first.ProductPrice ?? 0L) : 0L
                     : group.Any(transaction => transaction.Direction == TransactionDirection.Buy)
-                        ? group.Where(transaction => transaction.Direction == TransactionDirection.Buy).Sum(transaction => transaction.FinishedPrice)
-                        : first.IsGlass ? first.ProductPrice : 0;
+                        ? group.Where(transaction => transaction.Direction == TransactionDirection.Buy).Sum(transaction => transaction.FinishedPrice ?? 0L)
+                        : first.IsGlass ? (first.ProductPrice ?? 0L) : 0L;
 
                 return new ProfitLossRowViewModel(
                     group.Key,
                     first.ProductLabel,
                     bought,
-                    group.Where(transaction => transaction.Direction == TransactionDirection.Sell).Sum(transaction => transaction.FinishedPrice));
+                    group.Where(transaction => transaction.Direction == TransactionDirection.Sell).Sum(transaction => transaction.FinishedPrice ?? 0L));
             })
             .OrderBy(row => row.ProductId)
             .ToList();
@@ -93,8 +93,8 @@ public class ReportsDataService(
             .ToDictionary(
                 period => period.Key,
                 period => period.Sum(transaction => transaction.Direction == TransactionDirection.Sell
-                    ? transaction.FinishedPrice
-                    : -transaction.FinishedPrice));
+                    ? (transaction.FinishedPrice ?? 0L)
+                    : -(transaction.FinishedPrice ?? 0L)));
 
         foreach (var productTransactions in filtered.GroupBy(transaction => transaction.ProductId))
         {
@@ -112,8 +112,8 @@ public class ReportsDataService(
                 if (!hasBuyInRange)
                 {
                     var acquisitionCost = buys.Count > 0
-                        ? buys.Sum(transaction => transaction.FinishedPrice)
-                        : first.IsGlass ? first.ProductPrice : 0;
+                        ? buys.Sum(transaction => transaction.FinishedPrice ?? 0L)
+                        : first.IsGlass ? (first.ProductPrice ?? 0L) : 0L;
                     if (acquisitionCost != 0)
                     {
                         var salePeriod = salesInRange[0].Date.ToJalaliPeriodStart(interval);
@@ -127,7 +127,7 @@ public class ReportsDataService(
                 continue;
 
             var period = first.Date.ToJalaliPeriodStart(interval);
-            intervalProfit[period] -= first.ProductPrice;
+            intervalProfit[period] -= first.ProductPrice ?? 0L;
         }
 
         return intervalProfit

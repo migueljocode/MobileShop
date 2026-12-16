@@ -11,7 +11,7 @@ public sealed record TransactionFactorViewModel(
     private const string LabelSeparator = " · ";
 
     /// <summary>Sum of every included row's finished price.</summary>
-    public long TotalPrice => Rows.Sum(row => row.FinishedPrice);
+    public long TotalPrice => Rows.Sum(row => row.FinishedPrice ?? 0L);
 
     /// <summary>
     /// Rows grouped into printed lines. Rows merge only when their specs, unit price, direction and party

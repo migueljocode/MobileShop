@@ -172,10 +172,10 @@ public class EditModel(
         var purchasePrice = product.Transactions
             .Where(transaction => transaction.Direction == TransactionDirection.Buy)
             .OrderByDescending(transaction => transaction.Date)
-            .Select(transaction => (long?)transaction.FinishedPrice)
+            .Select(transaction => transaction.FinishedPrice)
             .FirstOrDefault();
         var hasUsablePurchasePrice = purchasePrice.HasValue && purchasePrice.Value <= product.Price;
-        var paidPrice = hasUsablePurchasePrice ? purchasePrice!.Value : product.Price;
+        var paidPrice = hasUsablePurchasePrice ? purchasePrice!.Value : (product.Price ?? 0L);
         long? profitAmount = hasUsablePurchasePrice ? product.Price - paidPrice : null;
         decimal? profitPercent = profitAmount is > 0 && paidPrice > 0
             ? Math.Round((decimal)profitAmount.Value / paidPrice * 100m, 2)

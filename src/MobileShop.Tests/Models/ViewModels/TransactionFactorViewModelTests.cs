@@ -6,7 +6,7 @@ public class TransactionFactorViewModelTests
 
     private static TransactionFactorRowViewModel Row(
         int id,
-        long price = 1_000,
+        long? price = 1_000,
         string specKey = "spec-a",
         string specLabel = "Blue",
         string personLabel = "Sara Ahmadi",
@@ -95,5 +95,19 @@ public class TransactionFactorViewModelTests
 
         Assert.Empty(factor.Lines);
         Assert.Equal(0, factor.TotalPrice);
+    }
+
+    [Fact]
+    public void Null_finished_price_rows_group_with_zero_paid_amount()
+    {
+        var factor = Factor(
+            Row(1, price: null),
+            Row(2, price: null),
+            Row(3, price: 500, specKey: "priced"));
+
+        Assert.Equal(2, factor.Lines.Count);
+        Assert.Null(factor.Lines[0].UnitPrice);
+        Assert.Equal(0, factor.Lines[0].PaidAmount);
+        Assert.Equal(500, factor.TotalPrice);
     }
 }

@@ -29,7 +29,7 @@
 
 ## Stage 1 — Schema, Service & DAL Contracts
 
-## [ ] Step 1 — Make Product.Price and Transaction.FinishedPrice nullable with migration and consumer null safety
+## ~~[x] Step 1 — Make Product.Price and Transaction.FinishedPrice nullable with migration and consumer null safety~~
 - Files:
   - inspect: `src/MobileShop.Models/Entities/Product.cs`, `src/MobileShop.Models/Entities/Transaction.cs`, `src/MobileShop.Dal/Migrations/*`, `src/MobileShop.Services/DataServices/Dal/HomeDataService.cs`, `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs`, `src/MobileShop.Services/DataServices/Dal/ReportsDataService.cs`, `src/MobileShop.Services/PDF/Configuration/QuestPdfGenerator.cs`
   - modify:

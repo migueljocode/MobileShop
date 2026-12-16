@@ -68,7 +68,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Cable",
                 Identifier = product.Barcode,
-                Price = product.Price,
+                Price = product.Price ?? 0L,
                 Connector1Id = null,
                 Connector2Id = ConnectorTestData.UsbA,
             }
@@ -201,7 +201,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = type,
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Notes = "updated note"
         };
 
@@ -345,7 +345,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = "Glass",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Notes = "Original notes",
             CompatibleModels = [firstPhone.Id, secondPhone.Id]
         });
@@ -358,7 +358,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = "Glass",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Notes = "Original notes",
             CompatibleModels = [firstPhone.Id]
         });
@@ -391,7 +391,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = "Apple ID",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             SecurityAnswer1 = "  Sara  ",
             SecurityAnswer2 = "Doctor",
             SecurityAnswer3 = " ",
@@ -418,7 +418,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = type,
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Notes = "must not be saved",
             CompatibleModels = [compatibleModelId!.Value, int.MaxValue]
         };
@@ -594,7 +594,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Headphone",
                 Identifier = product.Barcode,
-                Price = product.Price,
+                Price = product.Price ?? 0L,
                 ColorId = newColor.Id,
                 HeadphoneKind = HeadphoneKind.Earbuds,
                 HeadphoneConnection = HeadphoneConnection.Wireless,
@@ -707,7 +707,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Camera Lens Protector",
                 Identifier = product.Barcode,
-                Price = product.Price,
+                Price = product.Price ?? 0L,
                 Notes = "New sapphire note",
                 CompatibleModels = [secondPhone.Id]
             }
@@ -765,7 +765,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Camera Lens Protector",
                 Identifier = product.Barcode,
-                Price = product.Price,
+                Price = product.Price ?? 0L,
                 Notes = "Should not save",
                 CompatibleModels = []
             }
@@ -787,7 +787,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Camera Lens Protector",
                 Identifier = string.Empty,
-                Price = product.Price,
+                Price = product.Price ?? 0L,
                 CompatibleModels = [phoneModel.Id]
             }
         };

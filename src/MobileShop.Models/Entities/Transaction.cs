@@ -18,7 +18,7 @@ public class Transaction : BaseEntity
     public virtual Product ProductNavigation { get; set; } = null!;
 
     [Range(0, long.MaxValue, ErrorMessage = "{0} cannot be negative.")]
-    public long FinishedPrice { get; set; }
+    public long? FinishedPrice { get; set; }
 
     public TransactionDirection Direction { get; set; }
 }

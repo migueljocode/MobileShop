@@ -102,4 +102,14 @@ public class TransactionFactorExtensionsTests
         Assert.Equal(4_500_000_000L, model.TotalPrice);
     }
 
+    [Fact]
+    public void Buy_row_with_null_finished_price_preserves_null()
+    {
+        var transaction = new TransactionListItemViewModel(
+            9, SampleDate, TransactionDirection.Buy, "Anker 20W Charger", null, "Ali Rezaei", "Shop");
+
+        var row = transaction.ToFactorRow();
+
+        Assert.Null(row.FinishedPrice);
+    }
 }

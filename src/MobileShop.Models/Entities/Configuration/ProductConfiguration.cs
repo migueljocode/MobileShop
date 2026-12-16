@@ -6,7 +6,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
     {
         // defense in depth - Range on the property is only enforced by app-level validation (e.g. ModelState);
         // this enforces the same rule at the database level regardless of how a row gets written
-        builder.ToTable(t => t.HasCheckConstraint("CK_Products_Price_NonNegative", "Price >= 0"));
+        builder.ToTable(t => t.HasCheckConstraint("CK_Products_Price_NonNegative", "Price IS NULL OR Price >= 0"));
 
         // unique, but only among live records - otherwise a soft-deleted product would lock its barcode forever
         builder.HasIndex(p => p.Barcode)

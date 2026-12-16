@@ -252,7 +252,7 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
 
                 BodyCell(
                     table.Cell(),
-                    line.PaidAmount.ToGroupedDigits().ToPersianDigits(),
+                    line.UnitPrice.HasValue ? line.PaidAmount.ToGroupedDigits().ToPersianDigits() : "تعیین نشده",
                     background,
                     true
                 );
@@ -265,7 +265,7 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
                 );
                 BodyCell(
                     table.Cell(),
-                    line.UnitPrice.ToGroupedDigits().ToPersianDigits(),
+                    line.UnitPrice.HasValue ? line.UnitPrice.Value.ToGroupedDigits().ToPersianDigits() : "تعیین نشده",
                     background,
                     true
                 );
@@ -543,7 +543,9 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
         if (!string.IsNullOrWhiteSpace(p.ProductInformation))
             column.Item().PaddingTop(8).Text(p.ProductInformation);
 
-        column.Item().Text($"Price: {p.FinishedPrice.ToGroupedDigits()} Toman");
+        column.Item().Text(p.FinishedPrice.HasValue
+            ? $"Price: {p.FinishedPrice.Value.ToGroupedDigits()} Toman"
+            : "Price: Not priced");
         column.Item().Text($"Count: {p.ProductCount}");
 
         if (!string.IsNullOrWhiteSpace(p.OwnershipStatus))
@@ -617,7 +619,9 @@ public sealed partial class QuestPdfGenerator(IOptions<PdfSettings> options) : I
 
         column
             .Item()
-            .Text($"قیمت : {p.FinishedPrice.ToGroupedDigits()} تومان")
+            .Text(p.FinishedPrice.HasValue
+                ? $"قیمت : {p.FinishedPrice.Value.ToGroupedDigits()} تومان"
+                : "قیمت : تعیین نشده")
             .FontFamily("Vazirmatn");
         column.Item().Text($"تعداد : {p.ProductCount}").FontFamily("Vazirmatn");
 
@@ -728,7 +732,7 @@ internal sealed record InvoicePresentation
     public string? PartyPhone { get; init; }
     public string? BuyerNationalId { get; init; }
     public string? ProductInformation { get; init; }
-    public long FinishedPrice { get; init; }
+    public long? FinishedPrice { get; init; }
     public int ProductCount { get; init; }
     public string? OwnershipStatus { get; init; }
     public DateTime TransactionDate { get; init; }
@@ -749,7 +753,7 @@ internal sealed record PersianInvoicePresentation
     public string? PartyPhone { get; init; }
     public string? BuyerNationalId { get; init; }
     public string? ProductInformation { get; init; }
-    public long FinishedPrice { get; init; }
+    public long? FinishedPrice { get; init; }
     public int ProductCount { get; init; }
     public string? OwnershipStatus { get; init; }
     public DateTime TransactionDate { get; init; }

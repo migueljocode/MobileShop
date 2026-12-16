@@ -7,9 +7,9 @@ namespace MobileShop.Models.ViewModels.Web;
 public sealed record TransactionFactorLineViewModel(
     string ProductText,
     int Quantity,
-    long UnitPrice,
+    long? UnitPrice,
     string PersonLabel)
 {
     /// <summary>Quantity multiplied by the unit price (<see cref="UnitPrice"/>).</summary>
-    public long PaidAmount => UnitPrice * Quantity;
+    public long PaidAmount => (UnitPrice ?? 0L) * Quantity;
 }

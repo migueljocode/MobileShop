@@ -38,6 +38,18 @@ public static class MoneyExtensions
     public static string ToIrr(this long? value)
         => value.HasValue ? value.Value.ToIrr() : string.Empty;
 
+    /// <summary>Formats a nullable money amount with grouped digits, or returns a placeholder when missing.</summary>
+    public static string ToGroupedDigitsOrPlaceholder(this long? value, string placeholder = "Not priced")
+        => value.HasValue ? value.Value.ToGroupedDigits() : placeholder;
+
+    /// <summary>Formats a nullable money amount followed by the unit, or returns a placeholder when missing.</summary>
+    public static string ToTomanOrPlaceholder(this long? value, string placeholder = "Not priced")
+        => value.HasValue ? value.Value.ToToman() : placeholder;
+
+    /// <summary>Formats a nullable money amount followed by the unit, or returns a placeholder when missing.</summary>
+    public static string ToIrrOrPlaceholder(this long? value, string placeholder = "Not priced")
+        => value.HasValue ? value.Value.ToIrr() : placeholder;
+
     /// <summary>
     /// Converts every ASCII digit in <paramref name="value"/> to its Persian digit
     /// (<c>0</c>-<c>9</c> become <c>۰</c>-<c>۹</c>). All other characters are kept as they are.

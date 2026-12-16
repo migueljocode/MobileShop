@@ -42,7 +42,7 @@ public class ReportsDataServiceTests : RepoTestBase
         int customerId,
         TransactionDirection direction,
         DateTime date,
-        long price)
+        long? price)
     {
         var transaction = new Transaction
         {
@@ -979,5 +979,31 @@ public class ReportsDataServiceTests : RepoTestBase
         Assert.False(alreadyDeleted.Succeeded);
         Assert.False(unknown.Succeeded);
         Assert.False(nonPositive.Succeeded);
+    }
+
+    [Fact]
+    public async Task GetProfitLossRowsAsync_and_trend_handle_unpriced_buy_transaction_as_zero_cost()
+    {
+        var seller = AddSeller();
+        var customer = AddCustomer();
+        var product = TestDataHelpers.CreateProduct(Context);
+        product.Price = null;
+        await Context.SaveChangesAsync();
+
+        AddTransaction(product, seller.Id, customer.Id, TransactionDirection.Buy, new DateTime(2024, 3, 1), null);
+        AddTransaction(product, seller.Id, customer.Id, TransactionDirection.Sell, new DateTime(2024, 3, 5), 500);
+
+        var rows = await _service.GetProfitLossRowsAsync(null, null);
+        var row = Assert.Single(rows);
+        Assert.Equal(0, row.Bought);
+        Assert.Equal(500, row.Sold);
+        Assert.Equal(500, row.Profit);
+
+        var trend = await _service.GetProfitLossTrendAsync(
+            new DateTime(2024, 3, 1),
+            new DateTime(2024, 3, 31),
+            ProfitLossInterval.Month);
+        var point = Assert.Single(trend);
+        Assert.Equal(500, point.Profit);
     }
 }

@@ -2736,7 +2736,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = "CHANGED-BARCODE",
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Connector1Id = null,
             Connector2Id = ConnectorTestData.UsbA,
         });
@@ -2762,7 +2762,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = "CHANGED-BARCODE",
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Connector1Id = 999,
             Connector2Id = ConnectorTestData.UsbA,
         });
@@ -2786,7 +2786,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Connector1Id = ConnectorTestData.Lightning,
             Connector2Id = ConnectorTestData.MicroUsb,
             CableLength = 2m,
@@ -2811,7 +2811,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Connector1Id = ConnectorTestData.UsbC,
             Connector2Id = ConnectorTestData.UsbA,
             CableLength = 1.5m,
@@ -2835,7 +2835,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Charger",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Wattage = 20,
             Pd = true,
             PortCount = 2,
@@ -2871,7 +2871,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Phone",
             Identifier = "FORGED-CHANGE",
-            Price = product.Price + 500,
+            Price = (product.Price ?? 0L) + 500,
             IMEI1 = "123456789012345",
         });
 
@@ -2896,7 +2896,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Charger",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             Wattage = 30,
             Pd = true,
             PortCount = 2,
@@ -2937,7 +2937,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Type = "Phone",
             Identifier = product.Barcode,
             IMEI1 = "345678901234567",
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             ProfitPercent = null,
             ProfitAmount = null,
         };
@@ -2967,7 +2967,7 @@ public class ProductsDataServiceTests : RepoTestBase
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Power Bank", Identifier = product.Barcode, Price = product.Price,
+            ProductId = product.Id, Type = "Power Bank", Identifier = product.Barcode, Price = product.Price ?? 0L,
             CapacityMah = 12000, MaxWattage = 30, PortCount = 2,
             PortTypes = [ConnectorTestData.Hdmi, ConnectorTestData.Lightning], Pd = true
         });
@@ -2986,7 +2986,7 @@ public class ProductsDataServiceTests : RepoTestBase
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Power Bank", Identifier = "should-not-save", Price = product.Price + 100,
+            ProductId = product.Id, Type = "Power Bank", Identifier = "should-not-save", Price = (product.Price ?? 0L) + 100,
             PortCount = 2, PortTypes = [ConnectorTestData.UsbA]
         });
         Assert.False(result.Succeeded);
@@ -3013,7 +3013,7 @@ public class ProductsDataServiceTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Power Bank",
                 Identifier = product.Barcode,
-                Price = product.Price,
+                Price = product.Price ?? 0L,
                 CapacityMah = 10000,
                 MaxWattage = 20,
                 PortCount = 2,
@@ -3028,7 +3028,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Power Bank",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             CapacityMah = 10000,
             MaxWattage = 20,
             PortCount = 2,
@@ -3053,7 +3053,7 @@ public class ProductsDataServiceTests : RepoTestBase
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, Price = product.Price,
+            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, Price = product.Price ?? 0L,
             CompatibleModels = [phoneModel.Id]
         });
         Assert.True(result.Succeeded);
@@ -3061,7 +3061,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Contains(caseProfile.ModelFits, fit => fit.ModelId == phoneModel.Id);
         var invalid = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, Price = product.Price,
+            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, Price = product.Price ?? 0L,
             CompatibleModels = [appleIdModel.Id]
         });
         Assert.False(invalid.Succeeded);
@@ -3406,7 +3406,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             HeadphoneKind = HeadphoneKind.Headset,
             HeadphoneConnection = HeadphoneConnection.Wired,
             HeadphoneNoiseCancelling = true,
@@ -3425,7 +3425,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = product.Barcode,
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             HeadphoneKind = HeadphoneKind.Headset,
             HeadphoneConnection = HeadphoneConnection.Wired,
             HeadphoneNoiseCancelling = true,
@@ -3441,7 +3441,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = "SHOULD-NOT-CHANGE",
-            Price = product.Price,
+            Price = product.Price ?? 0L,
             HeadphoneKind = (HeadphoneKind)999,
         });
         Assert.False(invalid.Succeeded);
@@ -3691,7 +3691,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price,
+            Price = unit1.Price ?? 0L,
             Notes = "Initial",
             CompatibleModels = [phone1.Id],
         });
@@ -3703,7 +3703,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price,
+            Price = unit1.Price ?? 0L,
             CompatibleModels = [],
         });
         Assert.False(emptyReject.Succeeded);
@@ -3714,7 +3714,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price,
+            Price = unit1.Price ?? 0L,
             CompatibleModels = [appleIdModel.Id],
         });
         Assert.False(nonPhoneReject.Succeeded);
@@ -3726,7 +3726,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price,
+            Price = unit1.Price ?? 0L,
             Notes = "  Updated  ",
             CompatibleModels = [phone2.Id],
         });
@@ -3754,7 +3754,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price,
+            Price = unit1.Price ?? 0L,
             Notes = "Updated",
             CompatibleModels = [phone1.Id, phone2.Id],
         });

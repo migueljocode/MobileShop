@@ -64,7 +64,8 @@ public sealed record ProductDetailsViewModel(
 
     // Edit-specific properties
     public int? ColorId { get; init; }
-    public long Price { get; init; }
+    public long? Price { get; init; }
+    public long? PaidPrice { get; init; }
     public decimal? ProfitPercent { get; init; }
     public long? ProfitAmount { get; init; }
     public string? GuaranteeCorporation { get; init; }

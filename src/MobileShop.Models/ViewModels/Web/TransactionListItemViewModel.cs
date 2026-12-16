@@ -5,7 +5,7 @@ public sealed record TransactionListItemViewModel(
     DateTime Date,
     TransactionDirection Direction,
     string ProductLabel,
-    long FinishedPrice,
+    long? FinishedPrice,
     string SellerLabel,
     string CustomerLabel)
 {

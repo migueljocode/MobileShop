@@ -10,7 +10,7 @@ public sealed record TransactionFactorRowViewModel(
     DateTime Date,
     TransactionDirection Direction,
     string ProductLabel,
-    long FinishedPrice,
+    long? FinishedPrice,
     string PersonRole,
     string PersonLabel,
     string SpecKey = "",
