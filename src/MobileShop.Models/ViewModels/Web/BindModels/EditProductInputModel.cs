@@ -20,7 +20,12 @@ public sealed class EditProductInputModel
     public int? ColorId { get; set; }
 
     [Range(0, MoneyLimits.MaxRials)]
-    public long Price { get; set; }
+    public long? PaidPrice { get; set; }
+
+    [Range(0, MoneyLimits.MaxRials)]
+    public long? FinishedPrice { get; set; }
+
+    public bool HasBuyTransaction { get; set; }
 
     [Range(0, double.MaxValue)]
     public decimal? ProfitPercent { get; set; }

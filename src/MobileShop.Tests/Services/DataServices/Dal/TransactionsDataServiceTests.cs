@@ -1026,4 +1026,131 @@ public class TransactionsDataServiceTests : RepoTestBase
         Assert.Null(await _service.GetDetailsAsync(sell.Id));
         Assert.Null(await _service.GetTransactionFactorPdfAsync(sell.Id));
     }
+
+    [Fact]
+    public async Task Unpriced_products_are_excluded_from_sell_selection_and_rejected_until_priced()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var customer = AddCustomer("Sara", "Ahmadi");
+
+        var phoneCategory = new Category { Name = "Phone" };
+        var cableCategory = new Category { Name = "Cable" };
+        var glassCategory = new Category { Name = "Glass" };
+        var appleIdCategory = new Category { Name = "AppleId" };
+        var apple = new Manufacturer { Name = "Apple" };
+        Context.Categories.AddRange(phoneCategory, cableCategory, glassCategory, appleIdCategory);
+        Context.Manufacturers.Add(apple);
+        await Context.SaveChangesAsync();
+
+        var phoneModel = new Model { ManufacturerId = apple.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16" };
+        var cableModel = new Model { ManufacturerId = apple.Id, CategoryId = cableCategory.Id, Name = "USB-C Cable" };
+        var glassModel = new Model { ManufacturerId = apple.Id, CategoryId = glassCategory.Id, Name = "iPhone 16 Glass" };
+        var appleIdModel = new Model { ManufacturerId = apple.Id, CategoryId = appleIdCategory.Id, Name = "iPhone" };
+        Context.Models.AddRange(phoneModel, cableModel, glassModel, appleIdModel);
+        await Context.SaveChangesAsync();
+
+        var unpricedPhone = new Product { ModelId = phoneModel.Id, Barcode = "UNPRICED-P", Price = null };
+        var unpricedCable = new Product { ModelId = cableModel.Id, Barcode = "UNPRICED-C", Price = null };
+        var unpricedGlass = new Product { ModelId = glassModel.Id, Barcode = "UNPRICED-G", Price = null };
+        var unpricedAppleId = new Product { ModelId = appleIdModel.Id, Barcode = "UNPRICED-A", Price = null };
+        var zeroPricedPhone = new Product { ModelId = phoneModel.Id, Barcode = "ZERO-P", Price = 0 };
+        Context.Products.AddRange(unpricedPhone, unpricedCable, unpricedGlass, unpricedAppleId, zeroPricedPhone);
+        await Context.SaveChangesAsync();
+
+        Context.Phones.AddRange(
+            new Phone { ProductId = unpricedPhone.Id, IMEI1 = TestDataHelpers.GenerateImei() },
+            new Phone { ProductId = zeroPricedPhone.Id, IMEI1 = TestDataHelpers.GenerateImei() });
+        Context.Cables.Add(new Cable { ProductId = unpricedCable.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbC, Length = 1m });
+        Context.Glasses.Add(new Glass { ProductId = unpricedGlass.Id });
+        Context.AppleIds.Add(new AppleId { ProductId = unpricedAppleId.Id, Email = "unpriced-sell@example.com", Password = "Password123!" });
+        await Context.SaveChangesAsync();
+
+        var buySelectable = await _service.GetSelectableProductsAsync(TransactionDirection.Buy);
+        Assert.Contains(buySelectable, r => r.ProductId == unpricedPhone.Id);
+
+        var sellSelectable = await _service.GetSelectableProductsAsync(TransactionDirection.Sell);
+        Assert.DoesNotContain(sellSelectable, r => r.ProductId == unpricedPhone.Id);
+        Assert.DoesNotContain(sellSelectable, r => r.ProductId == unpricedCable.Id);
+        Assert.DoesNotContain(sellSelectable, r => r.ProductId == unpricedGlass.Id);
+        Assert.DoesNotContain(sellSelectable, r => r.ProductId == unpricedAppleId.Id);
+        var zeroRow = Assert.Single(sellSelectable, r => r.ProductId == zeroPricedPhone.Id);
+        Assert.Equal(0L, zeroRow.SuggestedPrice);
+
+        var nullPriceReject = await _service.RecordSellAsync(new SellInputModel
+        {
+            ProductId = zeroPricedPhone.Id,
+            CustomerId = customer.Id,
+            Price = null,
+        });
+        Assert.False(nullPriceReject.Succeeded);
+        Assert.Equal("Finished price is required.", nullPriceReject.Message);
+        Assert.Equal(nameof(SellInputModel.Price), nullPriceReject.ErrorField);
+
+        var unpricedReject = await _service.RecordSellAsync(new SellInputModel
+        {
+            ProductId = unpricedPhone.Id,
+            CustomerId = customer.Id,
+            Price = 5_000_000,
+        });
+        Assert.False(unpricedReject.Succeeded);
+        Assert.Equal("This product has no price yet. Edit the product to set a finished price before selling.", unpricedReject.Message);
+        Assert.Equal(nameof(SellInputModel.ProductId), unpricedReject.ErrorField);
+
+        // Setting FinishedPrice (even 0) unlocks selling; clearing it back to null blocks selling again
+        var productsService = new ProductsDataService(
+            new BaseRepo<Phone>(Context),
+            new BaseRepo<AppleId>(Context),
+            new BaseRepo<Seller>(Context),
+            new BaseRepo<Customer>(Context),
+            new BaseRepo<Person>(Context),
+            new BaseRepo<Manufacturer>(Context),
+            new BaseRepo<Model>(Context),
+            new BaseRepo<Category>(Context),
+            new BaseRepo<MobileShop.Models.Entities.Color>(Context),
+            new BaseRepo<Guarantee>(Context),
+            new BaseRepo<Transaction>(Context),
+            new BaseRepo<PartNumber>(Context),
+            new BaseRepo<Product>(Context),
+            new BaseRepo<StorageCapacity>(Context),
+            new BaseRepo<Cpu>(Context),
+            new BaseRepo<Gpu>(Context),
+            new BaseRepo<Connector>(Context),
+            NullLogger<ProductsDataService>.Instance);
+
+        var setPrice = await productsService.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unpricedCable.Id,
+            Type = "Cable",
+            Identifier = unpricedCable.Barcode,
+            Connector1Id = ConnectorTestData.UsbC,
+            Connector2Id = ConnectorTestData.UsbC,
+            CableLength = 1m,
+            FinishedPrice = 450_000,
+        });
+        Assert.True(setPrice.Succeeded);
+
+        var sellAfterPrice = await _service.GetSelectableProductsAsync(TransactionDirection.Sell);
+        Assert.Contains(sellAfterPrice, r => r.ProductId == unpricedCable.Id && r.SuggestedPrice == 450_000);
+
+        var clearPrice = await productsService.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = unpricedCable.Id,
+            Type = "Cable",
+            Identifier = unpricedCable.Barcode,
+            Connector1Id = ConnectorTestData.UsbC,
+            Connector2Id = ConnectorTestData.UsbC,
+            CableLength = 1m,
+            FinishedPrice = null,
+        });
+        Assert.True(clearPrice.Succeeded);
+        Assert.DoesNotContain(await _service.GetSelectableProductsAsync(TransactionDirection.Sell), r => r.ProductId == unpricedCable.Id);
+
+        var sellZero = await _service.RecordSellAsync(new SellInputModel
+        {
+            ProductId = zeroPricedPhone.Id,
+            CustomerId = customer.Id,
+            Price = 0,
+        });
+        Assert.True(sellZero.Succeeded);
+    }
 }

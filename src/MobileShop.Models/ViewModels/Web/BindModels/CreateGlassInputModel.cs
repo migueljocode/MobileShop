@@ -12,7 +12,7 @@ public sealed class CreateGlassInputModel
     public List<int> CompatibleModelIds { get; set; } = [];
 
     [Range(0, MoneyLimits.MaxRials)]
-    public long Price { get; set; }
+    public long? Price { get; set; }
 
     [Range(0, double.MaxValue)]
     public decimal? ProfitPercent { get; set; }

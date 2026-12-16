@@ -169,16 +169,18 @@ public class EditModel(
 
     private static EditProductInputModel MapToEditModel(Product product, string type)
     {
-        var purchasePrice = product.Transactions
-            .Where(transaction => transaction.Direction == TransactionDirection.Buy)
+        var latestBuy = product.Transactions
+            .Where(transaction => !transaction.IsDeleted && transaction.Direction == TransactionDirection.Buy)
             .OrderByDescending(transaction => transaction.Date)
-            .Select(transaction => transaction.FinishedPrice)
+            .ThenByDescending(transaction => transaction.Id)
             .FirstOrDefault();
-        var hasUsablePurchasePrice = purchasePrice.HasValue && purchasePrice.Value <= product.Price;
-        var paidPrice = hasUsablePurchasePrice ? purchasePrice!.Value : (product.Price ?? 0L);
-        long? profitAmount = hasUsablePurchasePrice ? product.Price - paidPrice : null;
-        decimal? profitPercent = profitAmount is > 0 && paidPrice > 0
-            ? Math.Round((decimal)profitAmount.Value / paidPrice * 100m, 2)
+        var paidPrice = latestBuy?.FinishedPrice;
+        var finishedPrice = product.Price;
+        long? profitAmount = paidPrice.HasValue && finishedPrice.HasValue && finishedPrice.Value >= paidPrice.Value
+            ? finishedPrice.Value - paidPrice.Value
+            : null;
+        decimal? profitPercent = profitAmount is > 0 && paidPrice is > 0
+            ? Math.Round((decimal)profitAmount.Value / paidPrice.Value * 100m, 2)
             : null;
 
         return new EditProductInputModel
@@ -190,7 +192,9 @@ public class EditModel(
             Identifier = product.Barcode,
             Color = product.ColorNavigation?.Name,
             ColorId = product.ColorId ?? 0,
-            Price = paidPrice,
+            PaidPrice = paidPrice,
+            FinishedPrice = finishedPrice,
+            HasBuyTransaction = latestBuy is not null,
             ProfitPercent = profitPercent,
             ProfitAmount = profitAmount,
             IsSecondHand = product.SecondHandProfile != null,

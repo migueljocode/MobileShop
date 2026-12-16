@@ -509,6 +509,7 @@ public class ProductsDataService(
                 phone.ProductNavigation.SecondHandProfile != null)
             {
                 PartNumberLabel = phone.PartNumberNavigation == null ? "N/A" : phone.PartNumberNavigation.Code,
+                SuggestedPrice = phone.ProductNavigation.Price,
             };
 
             // The predicate is only applied when a part number is actually selected, so a
@@ -535,7 +536,10 @@ public class ProductsDataService(
                     appleId.Email,
                     null,
                     appleId.ProductNavigation.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
-                    appleId.ProductNavigation.SecondHandProfile != null)))
+                    appleId.ProductNavigation.SecondHandProfile != null)
+                {
+                    SuggestedPrice = appleId.ProductNavigation.Price,
+                }))
                 .OrderBy(row => row.ProductId));
 
         // Glass is stored as a Product with a Glass profile, so it has no separate subtype repository.
@@ -549,32 +553,35 @@ public class ProductsDataService(
                 "Barcode: " + product.Barcode,
                 null,
                 product.Transactions.Any(t => t.Direction == TransactionDirection.Sell),
-                product.SecondHandProfile != null);
+                product.SecondHandProfile != null)
+            {
+                SuggestedPrice = product.Price,
+            };
 
             rows.AddRange((await products.SelectAllAsync(product => product.GlassProfile != null, project))
                 .OrderBy(row => row.ProductId));
         }
 
         if (showAll || normalizedType == "tablet")
-            rows.AddRange((await products.SelectAllAsync(product => product.TabletProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Tablet", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.TabletProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Tablet", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "smartwatch")
-            rows.AddRange((await products.SelectAllAsync(product => product.SmartWatchProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Smart Watch", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.SmartWatchProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Smart Watch", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "laptop")
-            rows.AddRange((await products.SelectAllAsync(product => product.LaptopProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Laptop", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.LaptopProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Laptop", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "cable")
-            rows.AddRange((await products.SelectAllAsync(product => product.CableProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Cable", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.CableProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Cable", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "charger")
-            rows.AddRange((await products.SelectAllAsync(product => product.ChargerProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Charger", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.ChargerProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Charger", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "powerbank")
-            rows.AddRange((await products.SelectAllAsync(product => product.PowerBankProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Power Bank", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.PowerBankProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Power Bank", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "portablestorage")
-            rows.AddRange((await products.SelectAllAsync(product => product.PortableStorageProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Portable Storage", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.PortableStorageProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Portable Storage", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "headphone")
-            rows.AddRange((await products.SelectAllAsync(product => product.HeadphoneProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Headphone", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.HeadphoneProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Headphone", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "case")
-            rows.AddRange((await products.SelectAllAsync(product => product.CaseProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Case", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.CaseProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Case", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
         if (showAll || normalizedType == "cameralensprotector")
-            rows.AddRange((await products.SelectAllAsync(product => product.CameraLensProtectorProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null))).OrderBy(row => row.ProductId));
+            rows.AddRange((await products.SelectAllAsync(product => product.CameraLensProtectorProfile != null, product => new ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price })).OrderBy(row => row.ProductId));
 
         var filteredRows = availability switch
         {
@@ -863,7 +870,16 @@ public class ProductsDataService(
         if (details is null) return null;
 
         var rows = await GetProductTransactionsAsync(details.ProductId);
-        return details with { Transactions = rows };
+        var paidPrice = (await transactions.SelectAllAsync(
+                transaction => transaction.ProductId == details.ProductId
+                    && !transaction.IsDeleted
+                    && transaction.Direction == TransactionDirection.Buy,
+                transaction => new { transaction.Date, transaction.Id, transaction.FinishedPrice }))
+            .OrderByDescending(transaction => transaction.Date)
+            .ThenByDescending(transaction => transaction.Id)
+            .Select(transaction => transaction.FinishedPrice)
+            .FirstOrDefault();
+        return details with { Transactions = rows, PaidPrice = paidPrice };
     }
 
     private static string NormalizeDetailsType(string? type)
@@ -1139,13 +1155,8 @@ public class ProductsDataService(
     /// <inheritdoc />
     public async Task<ServiceResult> CreatePhoneAsync(CreatePhoneInputModel input)
     {
-        if (input.Price > MoneyLimits.MaxRials)
-            return new ServiceResult(false, "The price is too large.", nameof(CreatePhoneInputModel.Price), null);
-        if (input.ProfitAmount > MoneyLimits.MaxRials)
-            return new ServiceResult(false, "The profit amount is too large.", nameof(CreatePhoneInputModel.ProfitAmount), null);
-
-        if (!TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", nameof(CreatePhoneInputModel.Price), null);
+        if (!TryResolvePurchasePrices(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice, out var priceFailure, nameof(CreatePhoneInputModel.Price)))
+            return priceFailure!;
 
         var imei1 = input.IMEI1.Trim();
         if (await phones.AnyAsync(p => p.IMEI1 == imei1))
@@ -1243,16 +1254,11 @@ public class ProductsDataService(
     /// <inheritdoc />
     public async Task<ServiceResult> CreateGlassesAsync(CreateGlassInputModel input)
     {
-        if (input.Price > MoneyLimits.MaxRials)
-            return new ServiceResult(false, "The price is too large.", nameof(CreateGlassInputModel.Price), null);
-        if (input.ProfitAmount > MoneyLimits.MaxRials)
-            return new ServiceResult(false, "The profit amount is too large.", nameof(CreateGlassInputModel.ProfitAmount), null);
-
         if (input.Count < 1)
             return new ServiceResult(false, "Count must be at least 1.", nameof(CreateGlassInputModel.Count), null);
 
-        if (!TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", nameof(CreateGlassInputModel.Price), null);
+        if (!TryResolvePurchasePrices(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice, out var priceFailure, nameof(CreateGlassInputModel.Price)))
+            return priceFailure!;
 
         var glassManufacturer = await manufacturers.FindAsync(input.GlassManufacturerId);
         if (glassManufacturer is null)
@@ -1373,13 +1379,8 @@ public class ProductsDataService(
     /// <inheritdoc />
     public async Task<ServiceResult> CreateAppleIdAsync(CreateAppleIdInputModel input)
     {
-        if (input.Price > MoneyLimits.MaxRials)
-            return new ServiceResult(false, "The price is too large.", nameof(CreateAppleIdInputModel.Price), null);
-        if (input.ProfitAmount > MoneyLimits.MaxRials)
-            return new ServiceResult(false, "The profit amount is too large.", nameof(CreateAppleIdInputModel.ProfitAmount), null);
-
-        if (!TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", nameof(CreateAppleIdInputModel.Price), null);
+        if (!TryResolvePurchasePrices(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice, out var priceFailure, nameof(CreateAppleIdInputModel.Price)))
+            return priceFailure!;
 
         var email = input.Email.Trim();
         if (await appleIds.AnyAsync(x => x.Email.ToLower() == email.ToLower()))
@@ -1576,8 +1577,8 @@ public class ProductsDataService(
     {
         if (input.Count < 1)
             return new ServiceResult(false, "Count must be at least 1.", nameof(CreateCaseInputModel.Count), null);
-        if (input.Price > MoneyLimits.MaxRials || input.ProfitAmount > MoneyLimits.MaxRials || !TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", nameof(CreateCaseInputModel.Price), null);
+        if (!TryResolvePurchasePrices(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice, out var priceFailure, nameof(CreateCaseInputModel.Price)))
+            return priceFailure!;
         if (await manufacturers.FindAsync(input.ManufacturerId) is null)
             return new ServiceResult(false, "Selected manufacturer not found.", nameof(CreateCaseInputModel.ManufacturerId), null);
         var (compatibleModels, failure) = await ResolveCompatibleCaseModelsAsync(input.CompatibleModelIds);
@@ -1621,8 +1622,8 @@ public class ProductsDataService(
     {
         if (input.Count < 1)
             return new ServiceResult(false, "Count must be at least 1.", nameof(CreateCameraLensProtectorInputModel.Count), null);
-        if (input.Price > MoneyLimits.MaxRials || input.ProfitAmount > MoneyLimits.MaxRials || !TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", nameof(CreateCameraLensProtectorInputModel.Price), null);
+        if (!TryResolvePurchasePrices(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice, out var priceFailure, nameof(CreateCameraLensProtectorInputModel.Price)))
+            return priceFailure!;
         if (await manufacturers.FindAsync(input.ManufacturerId) is null)
             return new ServiceResult(false, "Selected manufacturer not found.", nameof(CreateCameraLensProtectorInputModel.ManufacturerId), null);
         var (compatibleModels, failure) = await ResolveCompatibleCaseModelsAsync(input.CompatibleModelIds);
@@ -1713,8 +1714,14 @@ public class ProductsDataService(
             (input.GuaranteeExpiry.Value.Year < 2000 || input.GuaranteeExpiry.Value.Year > 2100))
             return new ServiceResult(false, "Guarantee expiry must be between 2000 and 2100.", nameof(input.GuaranteeExpiry), null);
 
-        if (!TryComputeFinishedPrice(input.Price, input.ProfitPercent, input.ProfitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", nameof(input.Price), null);
+        var latestBuy = product.Transactions
+            .Where(transaction => !transaction.IsDeleted && transaction.Direction == TransactionDirection.Buy)
+            .OrderByDescending(transaction => transaction.Date)
+            .ThenByDescending(transaction => transaction.Id)
+            .FirstOrDefault();
+
+        if (latestBuy is null && input.PaidPrice.HasValue)
+            return new ServiceResult(false, "This product has no purchase transaction to attach a paid price to.", nameof(input.PaidPrice), null);
 
         PartNumber? selectedPartNumber = null;
         if (actualType == "Phone" && input.PartNumberId.HasValue)
@@ -1816,7 +1823,9 @@ public class ProductsDataService(
         }
 
         var before = CaptureEditableState(product, actualType);
-        product.Price = finishedPrice;
+        product.Price = input.FinishedPrice;
+        if (latestBuy is not null)
+            latestBuy.FinishedPrice = input.PaidPrice;
         product.Barcode = identifier;
         if (colorAndGuaranteeEditable && input.ColorId is > 0)
             product.ColorId = input.ColorId.Value;
@@ -2146,10 +2155,18 @@ public class ProductsDataService(
             ? new { product.GuaranteeProfile.StartDate, product.GuaranteeProfile.ExpirationDate, product.GuaranteeProfile.Corporation, product.GuaranteeProfile.Notes }
             : null;
 
+        var paidPrice = product.Transactions
+            .Where(transaction => !transaction.IsDeleted && transaction.Direction == TransactionDirection.Buy)
+            .OrderByDescending(transaction => transaction.Date)
+            .ThenByDescending(transaction => transaction.Id)
+            .Select(transaction => transaction.FinishedPrice)
+            .FirstOrDefault();
+
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             product.ModelId,
             product.Price,
+            PaidPrice = paidPrice,
             product.Barcode,
             product.ColorId,
             SecondHand = secondHand,
@@ -2160,12 +2177,12 @@ public class ProductsDataService(
 
     public Task<Product?> GetProductForEditAsync(int id) => products.FindWithIncludesAsync(id, EditIncludes);
 
-    private async Task<ServiceResult> CreateAccessoryBatchAsync(int sellerId, int count, long price, decimal? profitPercent, long? profitAmount, int manufacturerId, int modelId, string categoryName, Action<Product> configure)
+    private async Task<ServiceResult> CreateAccessoryBatchAsync(int sellerId, int count, long? price, decimal? profitPercent, long? profitAmount, int manufacturerId, int modelId, string categoryName, Action<Product> configure)
     {
         if (count < 1)
             return new ServiceResult(false, "Count must be at least 1.", null, null);
-        if (price > MoneyLimits.MaxRials || profitAmount > MoneyLimits.MaxRials || !TryComputeFinishedPrice(price, profitPercent, profitAmount, out var finishedPrice))
-            return new ServiceResult(false, "The price is too large.", null, null);
+        if (!TryResolvePurchasePrices(price, profitPercent, profitAmount, out var finishedPrice, out var priceFailure, "Price"))
+            return priceFailure!;
         if (await manufacturers.FindAsync(manufacturerId) is null)
             return new ServiceResult(false, "Selected manufacturer not found.", nameof(manufacturerId), null);
         var model = await models.FindAsync(m => m.Id == modelId && m.ManufacturerId == manufacturerId && m.CategoryNavigation.Name == categoryName);
@@ -2190,9 +2207,9 @@ public class ProductsDataService(
             return new ServiceResult(false, "The accessory products could not be saved. Check the details and try again.", null, null);
         return new ServiceResult(true, null, null, batch[0].Id);
     }
-    private async Task<ServiceResult> CreateDeviceAsync(int sellerId, int manufacturerId, int modelId, string categoryName, long price, decimal? profitPercent, long? profitAmount, bool isSecondHand, int? testPeriodDays, string? secondHandNotes, bool hasGuarantee, string? guaranteeCorporation, DateTime? guaranteeExpiry, string? guaranteeNotes, object profile)
+    private async Task<ServiceResult> CreateDeviceAsync(int sellerId, int manufacturerId, int modelId, string categoryName, long? price, decimal? profitPercent, long? profitAmount, bool isSecondHand, int? testPeriodDays, string? secondHandNotes, bool hasGuarantee, string? guaranteeCorporation, DateTime? guaranteeExpiry, string? guaranteeNotes, object profile)
     {
-        if (price > MoneyLimits.MaxRials || profitAmount > MoneyLimits.MaxRials || !TryComputeFinishedPrice(price, profitPercent, profitAmount, out var finishedPrice)) return new ServiceResult(false, "The price is too large.", null, null);
+        if (!TryResolvePurchasePrices(price, profitPercent, profitAmount, out var finishedPrice, out var priceFailure, "Price")) return priceFailure!;
         if (await manufacturers.FindAsync(manufacturerId) is null) return new ServiceResult(false, "Selected manufacturer not found.", nameof(manufacturerId), null);
         var model = await models.FindAsync(m => m.Id == modelId && m.ManufacturerId == manufacturerId && m.CategoryNavigation.Name == categoryName);
         if (model is null) return new ServiceResult(false, "Selected model not found for this manufacturer.", nameof(modelId), null);
@@ -2235,6 +2252,60 @@ public class ProductsDataService(
         var model = new Model { ManufacturerId = manufacturerId, CategoryId = categoryId, Name = name };
         await models.AddAsync(model);
         return model;
+    }
+
+    private static bool TryResolvePurchasePrices(
+        long? paidPrice,
+        decimal? profitPercent,
+        long? profitAmount,
+        out long? finishedPrice,
+        out ServiceResult? failure,
+        string errorField)
+    {
+        finishedPrice = null;
+        failure = null;
+
+        if (!paidPrice.HasValue)
+        {
+            if (profitPercent.HasValue || profitAmount.HasValue)
+            {
+                failure = new ServiceResult(false, "Enter a paid price when setting profit.", errorField, null);
+                return false;
+            }
+
+            return true;
+        }
+
+        if (paidPrice.Value < 0 || paidPrice.Value > MoneyLimits.MaxRials)
+        {
+            failure = new ServiceResult(
+                false,
+                paidPrice.Value > MoneyLimits.MaxRials
+                    ? "The price is too large."
+                    : "The price cannot be negative.",
+                errorField,
+                null);
+            return false;
+        }
+
+        if (profitAmount > MoneyLimits.MaxRials)
+        {
+            failure = new ServiceResult(
+                false,
+                "The profit amount is too large.",
+                nameof(CreatePhoneInputModel.ProfitAmount),
+                null);
+            return false;
+        }
+
+        if (!TryComputeFinishedPrice(paidPrice.Value, profitPercent, profitAmount, out var computed))
+        {
+            failure = new ServiceResult(false, "The price is too large.", errorField, null);
+            return false;
+        }
+
+        finishedPrice = computed;
+        return true;
     }
 
     /// <summary>

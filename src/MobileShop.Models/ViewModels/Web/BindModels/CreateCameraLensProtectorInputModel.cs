@@ -8,7 +8,7 @@ public sealed class CreateCameraLensProtectorInputModel
     [Required] public int ManufacturerId { get; set; }
     public List<int> CompatibleModelIds { get; set; } = [];
     [StringLength(500)] public string? Notes { get; set; }
-    [Range(0, MoneyLimits.MaxRials)] public long Price { get; set; }
+    [Range(0, MoneyLimits.MaxRials)] public long? Price { get; set; }
     [Range(0, double.MaxValue)] public decimal? ProfitPercent { get; set; }
     [Range(0, MoneyLimits.MaxRials)] public long? ProfitAmount { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Count must be at least 1.")] public int Count { get; set; } = 1;

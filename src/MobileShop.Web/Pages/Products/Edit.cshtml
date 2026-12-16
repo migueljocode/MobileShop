@@ -58,9 +58,9 @@
             <h2 class="form-section__title">Pricing</h2>
             <div class="row g-3">
                 <div class="col-md-3">
-                    <label asp-for="Product.Price" class="form-label">Paid price (Toman)</label>
-                    <input asp-for="Product.Price" class="form-control" data-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
-                    <span asp-validation-for="Product.Price" class="text-danger"></span>
+                    <label asp-for="Product.PaidPrice" class="form-label">Paid price (Toman)</label>
+                    <input asp-for="Product.PaidPrice" class="form-control" data-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                    <span asp-validation-for="Product.PaidPrice" class="text-danger"></span>
                 </div>
 
                 <div class="col-md-3">

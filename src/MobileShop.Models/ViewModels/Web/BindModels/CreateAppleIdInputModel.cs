@@ -6,7 +6,7 @@ public sealed class CreateAppleIdInputModel
     [Range(1, int.MaxValue, ErrorMessage = "Select a seller.")]
     public int SellerId { get; set; }
     [Range(0, MoneyLimits.MaxRials)]
-    public long Price { get; set; }
+    public long? Price { get; set; }
 
     [Range(0, double.MaxValue)]
     public decimal? ProfitPercent { get; set; }

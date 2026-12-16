@@ -50,7 +50,9 @@ public class EditModelTests : RepoTestBase
         var result = await page.OnGetAsync(product.Id);
 
         Assert.IsType<PageResult>(result);
-        Assert.Equal(5000, page.Product.Price);
+        Assert.Equal(5000, page.Product.PaidPrice);
+        Assert.Equal(7000, page.Product.FinishedPrice);
+        Assert.True(page.Product.HasBuyTransaction);
         Assert.Equal(2000, page.Product.ProfitAmount);
         Assert.Equal(40m, page.Product.ProfitPercent);
     }
@@ -68,7 +70,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Cable",
                 Identifier = product.Barcode,
-                Price = product.Price ?? 0L,
+                FinishedPrice = product.Price,
                 Connector1Id = null,
                 Connector2Id = ConnectorTestData.UsbA,
             }
@@ -201,7 +203,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = type,
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Notes = "updated note"
         };
 
@@ -345,7 +347,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = "Glass",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Notes = "Original notes",
             CompatibleModels = [firstPhone.Id, secondPhone.Id]
         });
@@ -358,7 +360,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = "Glass",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Notes = "Original notes",
             CompatibleModels = [firstPhone.Id]
         });
@@ -391,7 +393,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = "Apple ID",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             SecurityAnswer1 = "  Sara  ",
             SecurityAnswer2 = "Doctor",
             SecurityAnswer3 = " ",
@@ -418,7 +420,7 @@ public class EditModelTests : RepoTestBase
             ProductId = product.Id,
             Type = type,
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Notes = "must not be saved",
             CompatibleModels = [compatibleModelId!.Value, int.MaxValue]
         };
@@ -594,7 +596,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Headphone",
                 Identifier = product.Barcode,
-                Price = product.Price ?? 0L,
+                FinishedPrice = product.Price,
                 ColorId = newColor.Id,
                 HeadphoneKind = HeadphoneKind.Earbuds,
                 HeadphoneConnection = HeadphoneConnection.Wireless,
@@ -707,7 +709,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Camera Lens Protector",
                 Identifier = product.Barcode,
-                Price = product.Price ?? 0L,
+                FinishedPrice = product.Price,
                 Notes = "New sapphire note",
                 CompatibleModels = [secondPhone.Id]
             }
@@ -765,7 +767,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Camera Lens Protector",
                 Identifier = product.Barcode,
-                Price = product.Price ?? 0L,
+                FinishedPrice = product.Price,
                 Notes = "Should not save",
                 CompatibleModels = []
             }
@@ -787,7 +789,7 @@ public class EditModelTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Camera Lens Protector",
                 Identifier = string.Empty,
-                Price = product.Price ?? 0L,
+                FinishedPrice = product.Price,
                 CompatibleModels = [phoneModel.Id]
             }
         };

@@ -72,7 +72,7 @@
 - Risk: HIGH
 - Confidence: MEDIUM
 
-## [ ] Step 2 — Allow optional Buy pricing, separate Edit Paid/Finished prices, and gate unpriced Sell in Services
+## ~~[x] Step 2 — Allow optional Buy pricing, separate Edit Paid/Finished prices, and gate unpriced Sell in Services~~
 - Files:
   - inspect: `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs`, `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs`, `src/MobileShop.Tests/Services/DataServices/Dal/ProductsDataServiceTests.cs`, `src/MobileShop.Tests/Services/DataServices/Dal/TransactionsDataServiceTests.cs`
   - modify:

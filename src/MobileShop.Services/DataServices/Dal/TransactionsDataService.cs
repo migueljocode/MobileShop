@@ -184,8 +184,11 @@ public class TransactionsDataService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<ProductListItemViewModel>> GetSelectableProductsAsync(TransactionDirection direction)
     {
+        var requirePriced = direction == TransactionDirection.Sell;
+
         var phoneRows = await phones.SelectAllAsync(
-            phone => phone.ProductNavigation.Transactions.All(transaction => transaction.Direction != direction),
+            phone => phone.ProductNavigation.Transactions.All(transaction => transaction.Direction != direction)
+                && (!requirePriced || phone.ProductNavigation.Price != null),
             phone => new ProductListItemViewModel(
                 phone.Id,
                 phone.ProductId,
@@ -205,7 +208,9 @@ public class TransactionsDataService(
             });
 
         var glassRows = await products.SelectAllAsync(
-            product => product.GlassProfile != null && product.Transactions.All(transaction => transaction.Direction != direction),
+            product => product.GlassProfile != null
+                && product.Transactions.All(transaction => transaction.Direction != direction)
+                && (!requirePriced || product.Price != null),
             product => new ProductListItemViewModel(
                 product.Id,
                 product.Id,
@@ -223,19 +228,20 @@ public class TransactionsDataService(
                 ModelName = product.ModelNavigation.Name,
             });
 
-        var tabletRows = await products.SelectAllAsync(product => product.TabletProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Tablet", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var smartWatchRows = await products.SelectAllAsync(product => product.SmartWatchProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Smart Watch", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var laptopRows = await products.SelectAllAsync(product => product.LaptopProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Laptop", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var cableRows = await products.SelectAllAsync(product => product.CableProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Cable", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var chargerRows = await products.SelectAllAsync(product => product.ChargerProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Charger", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var powerBankRows = await products.SelectAllAsync(product => product.PowerBankProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Power Bank", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var portableStorageRows = await products.SelectAllAsync(product => product.PortableStorageProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Portable Storage", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var headphoneRows = await products.SelectAllAsync(product => product.HeadphoneProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Headphone", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var caseRows = await products.SelectAllAsync(product => product.CaseProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Case", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
-        var cameraLensProtectorRows = await products.SelectAllAsync(product => product.CameraLensProtectorProfile != null && product.Transactions.All(transaction => transaction.Direction != direction), product => new ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var tabletRows = await products.SelectAllAsync(product => product.TabletProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Tablet", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var smartWatchRows = await products.SelectAllAsync(product => product.SmartWatchProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Smart Watch", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var laptopRows = await products.SelectAllAsync(product => product.LaptopProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Laptop", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var cableRows = await products.SelectAllAsync(product => product.CableProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Cable", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var chargerRows = await products.SelectAllAsync(product => product.ChargerProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Charger", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var powerBankRows = await products.SelectAllAsync(product => product.PowerBankProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Power Bank", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var portableStorageRows = await products.SelectAllAsync(product => product.PortableStorageProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Portable Storage", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var headphoneRows = await products.SelectAllAsync(product => product.HeadphoneProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Headphone", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, product.ColorNavigation == null ? null : product.ColorNavigation.Name, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var caseRows = await products.SelectAllAsync(product => product.CaseProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Case", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
+        var cameraLensProtectorRows = await products.SelectAllAsync(product => product.CameraLensProtectorProfile != null && product.Transactions.All(transaction => transaction.Direction != direction) && (!requirePriced || product.Price != null), product => new ProductListItemViewModel(product.Id, product.Id, "Camera Lens Protector", product.ModelNavigation.ManufacturerNavigation.Name + " " + product.ModelNavigation.Name, "Barcode: " + product.Barcode, null, product.Transactions.Any(t => t.Direction == TransactionDirection.Sell), product.SecondHandProfile != null) { SuggestedPrice = product.Price, ManufacturerId = product.ModelNavigation.ManufacturerId, ManufacturerName = product.ModelNavigation.ManufacturerNavigation.Name, ModelId = product.ModelId, ModelName = product.ModelNavigation.Name });
 
         var appleIdRows = await appleIds.SelectAllAsync(
-            appleId => appleId.ProductNavigation.Transactions.All(transaction => transaction.Direction != direction),
+            appleId => appleId.ProductNavigation.Transactions.All(transaction => transaction.Direction != direction)
+                && (!requirePriced || appleId.ProductNavigation.Price != null),
             appleId => new ProductListItemViewModel(
                 appleId.Id,
                 appleId.ProductId,
@@ -312,10 +318,16 @@ public class TransactionsDataService(
     /// <inheritdoc />
     public async Task<ServiceResult> RecordSellAsync(SellInputModel input)
     {
-        if (input.Price < 0 || input.Price > MoneyLimits.MaxRials)
+        if (!input.Price.HasValue)
+        {
+            Logger.LogWarning("RecordSell rejected: missing price");
+            return new ServiceResult(false, "Finished price is required.", nameof(SellInputModel.Price), null);
+        }
+
+        if (input.Price.Value < 0 || input.Price.Value > MoneyLimits.MaxRials)
         {
             Logger.LogWarning("RecordSell rejected: invalid price {Price}", input.Price);
-            return new ServiceResult(false, input.Price > MoneyLimits.MaxRials ? "The price is too large." : "The sale could not be recorded. Check the product and price.", nameof(SellInputModel.Price), null);
+            return new ServiceResult(false, input.Price.Value > MoneyLimits.MaxRials ? "The price is too large." : "The sale could not be recorded. Check the product and price.", nameof(SellInputModel.Price), null);
         }
 
         // A sale dated after today is always a data-entry mistake, and the Reports page can never
@@ -324,6 +336,19 @@ public class TransactionsDataService(
         {
             Logger.LogWarning("RecordSell rejected: sale date {Date} is in the future", saleDate);
             return new ServiceResult(false, "The sale date cannot be in the future.", nameof(SellInputModel.Date), null);
+        }
+
+        var product = await products.FindAsync(input.ProductId);
+        if (product is null)
+        {
+            Logger.LogWarning("RecordSell rejected: product Id={ProductId} was not found", input.ProductId);
+            return new ServiceResult(false, "Selected product was not found.", nameof(SellInputModel.ProductId), null);
+        }
+
+        if (!product.Price.HasValue)
+        {
+            Logger.LogWarning("RecordSell rejected: product Id={ProductId} has no finished price", input.ProductId);
+            return new ServiceResult(false, "This product has no price yet. Edit the product to set a finished price before selling.", nameof(SellInputModel.ProductId), null);
         }
 
         var alreadySold = (await transactions.FindAllAsync(transaction => transaction.ProductId == input.ProductId))
@@ -349,7 +374,7 @@ public class TransactionsDataService(
             ProductId = input.ProductId,
             SellerId = shop.SellerId,
             CustomerId = input.CustomerId,
-            FinishedPrice = input.Price,
+            FinishedPrice = input.Price.Value,
             Date = input.Date ?? DateTime.Now,
             Direction = TransactionDirection.Sell
         };

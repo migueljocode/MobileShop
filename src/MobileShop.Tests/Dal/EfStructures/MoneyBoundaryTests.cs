@@ -83,6 +83,9 @@ public class MoneyBoundaryTests : IDisposable
         };
 
         Assert.All(negativeValues, input => Assert.NotEmpty(Validate(input)));
+
+        Assert.Empty(Validate(new CreatePhoneInputModel { SellerId = 1, Price = null, IMEI1 = "123456789012345" }));
+        Assert.NotEmpty(Validate(new SellInputModel { ProductId = 1, CustomerId = 1, Price = null }));
     }
 
     private static IReadOnlyList<ValidationResult> Validate(object model)

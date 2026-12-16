@@ -2703,8 +2703,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Type = "Phone",
             Identifier = "EDITEDBARCODE1",
             IMEI1 = "456789012345678",
-            Price = 1000,
-            ProfitPercent = 10,
+            FinishedPrice = 1100,
         };
 
         var result = await _service.UpdateProductAsync(input);
@@ -2736,7 +2735,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = "CHANGED-BARCODE",
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Connector1Id = null,
             Connector2Id = ConnectorTestData.UsbA,
         });
@@ -2762,7 +2761,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = "CHANGED-BARCODE",
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Connector1Id = 999,
             Connector2Id = ConnectorTestData.UsbA,
         });
@@ -2786,7 +2785,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Connector1Id = ConnectorTestData.Lightning,
             Connector2Id = ConnectorTestData.MicroUsb,
             CableLength = 2m,
@@ -2811,7 +2810,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Cable",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Connector1Id = ConnectorTestData.UsbC,
             Connector2Id = ConnectorTestData.UsbA,
             CableLength = 1.5m,
@@ -2835,7 +2834,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Charger",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Wattage = 20,
             Pd = true,
             PortCount = 2,
@@ -2871,7 +2870,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Phone",
             Identifier = "FORGED-CHANGE",
-            Price = (product.Price ?? 0L) + 500,
+            FinishedPrice = (product.Price ?? 0L) + 500,
             IMEI1 = "123456789012345",
         });
 
@@ -2896,7 +2895,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Charger",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             Wattage = 30,
             Pd = true,
             PortCount = 2,
@@ -2937,7 +2936,7 @@ public class ProductsDataServiceTests : RepoTestBase
             Type = "Phone",
             Identifier = product.Barcode,
             IMEI1 = "345678901234567",
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             ProfitPercent = null,
             ProfitAmount = null,
         };
@@ -2967,7 +2966,7 @@ public class ProductsDataServiceTests : RepoTestBase
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Power Bank", Identifier = product.Barcode, Price = product.Price ?? 0L,
+            ProductId = product.Id, Type = "Power Bank", Identifier = product.Barcode, FinishedPrice = product.Price,
             CapacityMah = 12000, MaxWattage = 30, PortCount = 2,
             PortTypes = [ConnectorTestData.Hdmi, ConnectorTestData.Lightning], Pd = true
         });
@@ -2986,7 +2985,7 @@ public class ProductsDataServiceTests : RepoTestBase
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Power Bank", Identifier = "should-not-save", Price = (product.Price ?? 0L) + 100,
+            ProductId = product.Id, Type = "Power Bank", Identifier = "should-not-save", FinishedPrice = (product.Price ?? 0L) + 100,
             PortCount = 2, PortTypes = [ConnectorTestData.UsbA]
         });
         Assert.False(result.Succeeded);
@@ -3013,7 +3012,7 @@ public class ProductsDataServiceTests : RepoTestBase
                 ProductId = product.Id,
                 Type = "Power Bank",
                 Identifier = product.Barcode,
-                Price = product.Price ?? 0L,
+                FinishedPrice = product.Price,
                 CapacityMah = 10000,
                 MaxWattage = 20,
                 PortCount = 2,
@@ -3028,7 +3027,7 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Power Bank",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            FinishedPrice = product.Price,
             CapacityMah = 10000,
             MaxWattage = 20,
             PortCount = 2,
@@ -3053,7 +3052,7 @@ public class ProductsDataServiceTests : RepoTestBase
         await Context.SaveChangesAsync();
         var result = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, Price = product.Price ?? 0L,
+            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, FinishedPrice = product.Price,
             CompatibleModels = [phoneModel.Id]
         });
         Assert.True(result.Succeeded);
@@ -3061,7 +3060,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Contains(caseProfile.ModelFits, fit => fit.ModelId == phoneModel.Id);
         var invalid = await _service.UpdateProductAsync(new MobileShop.Models.ViewModels.Web.BindModels.EditProductInputModel
         {
-            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, Price = product.Price ?? 0L,
+            ProductId = product.Id, Type = "Case", Identifier = product.Barcode, FinishedPrice = product.Price,
             CompatibleModels = [appleIdModel.Id]
         });
         Assert.False(invalid.Succeeded);
@@ -3349,7 +3348,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = product.Barcode,
-            Price = 1_500_000,
+            PaidPrice = 1_000_000,
+            FinishedPrice = 1_500_000,
             ColorId = color2.Id,
             IsSecondHand = true,
             GuaranteeCorporation = "Sony Official",
@@ -3406,7 +3406,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = product.Price,
             HeadphoneKind = HeadphoneKind.Headset,
             HeadphoneConnection = HeadphoneConnection.Wired,
             HeadphoneNoiseCancelling = true,
@@ -3425,7 +3426,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = product.Barcode,
-            Price = product.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = product.Price,
             HeadphoneKind = HeadphoneKind.Headset,
             HeadphoneConnection = HeadphoneConnection.Wired,
             HeadphoneNoiseCancelling = true,
@@ -3441,7 +3443,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Headphone",
             Identifier = "SHOULD-NOT-CHANGE",
-            Price = product.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = product.Price,
             HeadphoneKind = (HeadphoneKind)999,
         });
         Assert.False(invalid.Succeeded);
@@ -3480,7 +3483,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = product.Id,
             Type = "Tablet",
             Identifier = product.Barcode,
-            Price = 21_000_000,
+            PaidPrice = 20_000_000,
+            FinishedPrice = 21_000_000,
             ColorId = color.Id,
             IsSecondHand = true,
             GuaranteeCorporation = "AppleCare",
@@ -3691,7 +3695,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = unit1.Price,
             Notes = "Initial",
             CompatibleModels = [phone1.Id],
         });
@@ -3703,7 +3708,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = unit1.Price,
             CompatibleModels = [],
         });
         Assert.False(emptyReject.Succeeded);
@@ -3714,7 +3720,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = unit1.Price,
             CompatibleModels = [appleIdModel.Id],
         });
         Assert.False(nonPhoneReject.Succeeded);
@@ -3726,7 +3733,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = unit1.Price,
             Notes = "  Updated  ",
             CompatibleModels = [phone2.Id],
         });
@@ -3754,7 +3762,8 @@ public class ProductsDataServiceTests : RepoTestBase
             ProductId = unit1.Id,
             Type = "Camera Lens Protector",
             Identifier = unit1.Barcode,
-            Price = unit1.Price ?? 0L,
+            PaidPrice = 1_000_000,
+            FinishedPrice = unit1.Price,
             Notes = "Updated",
             CompatibleModels = [phone1.Id, phone2.Id],
         });
@@ -4072,5 +4081,205 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Equal(91_000_000, phoneDetails!.Price);
         Assert.Equal(2_400_000, appleIdDetails!.Price);
         Assert.Equal(450_000, glassDetails!.Price);
+    }
+
+    [Fact]
+    public async Task Create_paths_allow_null_price_and_reject_profit_without_paid_price()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var tabletCategory = new Category { Name = "Tablet" };
+        var cableCategory = new Category { Name = "Cable" };
+        Context.Categories.AddRange(tabletCategory, cableCategory);
+        Context.SaveChanges();
+
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var tabletModel = new Model { ManufacturerId = apple.Id, CategoryId = tabletCategory.Id, Name = "iPad Air" };
+        var cableModel = new Model { ManufacturerId = apple.Id, CategoryId = cableCategory.Id, Name = "USB-C Cable" };
+        Context.Models.AddRange(tabletModel, cableModel);
+        Context.SaveChanges();
+
+        Assert.True((await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = phoneModel.Id,
+            IMEI1 = TestDataHelpers.GenerateImei(),
+            Price = null,
+        })).Succeeded);
+
+        Assert.True((await _service.CreateGlassesAsync(new CreateGlassInputModel
+        {
+            SellerId = 1,
+            GlassManufacturerId = apple.Id,
+            CompatibleModelIds = [phoneModel.Id],
+            Price = null,
+            Count = 1,
+        })).Succeeded);
+
+        Assert.True((await _service.CreateCasesAsync(new CreateCaseInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            CompatibleModelIds = [phoneModel.Id],
+            Price = null,
+            Count = 1,
+        })).Succeeded);
+
+        Assert.True((await _service.CreateCameraLensProtectorsAsync(new CreateCameraLensProtectorInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            CompatibleModelIds = [phoneModel.Id],
+            Price = null,
+            Count = 1,
+        })).Succeeded);
+
+        Assert.True((await _service.CreateTabletAsync(new CreateTabletInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = tabletModel.Id,
+            Price = null,
+        })).Succeeded);
+
+        Assert.True((await _service.CreateCablesAsync(new CreateCableInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = cableModel.Id,
+            Connector1Id = ConnectorTestData.UsbC,
+            Connector2Id = ConnectorTestData.UsbC,
+            Length = 1m,
+            Price = null,
+            Count = 1,
+        })).Succeeded);
+
+        Assert.True((await _service.CreateAppleIdAsync(new CreateAppleIdInputModel
+        {
+            SellerId = 1,
+            Email = "unpriced@example.com",
+            Password = "Password123!",
+            Price = null,
+        })).Succeeded);
+
+        Assert.Equal(7, await Context.Products.CountAsync());
+        Assert.All(await Context.Products.ToListAsync(), product => Assert.Null(product.Price));
+        Assert.Equal(7, await Context.Transactions.CountAsync(t => t.Direction == TransactionDirection.Buy));
+        Assert.All(await Context.Transactions.ToListAsync(), buy => Assert.Null(buy.FinishedPrice));
+
+        var withProfitPercent = await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = phoneModel.Id,
+            IMEI1 = TestDataHelpers.GenerateImei(),
+            Price = null,
+            ProfitPercent = 10m,
+        });
+        Assert.False(withProfitPercent.Succeeded);
+        Assert.Equal("Enter a paid price when setting profit.", withProfitPercent.Message);
+        Assert.Equal(nameof(CreatePhoneInputModel.Price), withProfitPercent.ErrorField);
+
+        var withProfitAmount = await _service.CreateCasesAsync(new CreateCaseInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            CompatibleModelIds = [phoneModel.Id],
+            Price = null,
+            ProfitAmount = 5_000,
+        });
+        Assert.False(withProfitAmount.Succeeded);
+        Assert.Equal("Enter a paid price when setting profit.", withProfitAmount.Message);
+        Assert.Equal(nameof(CreateCaseInputModel.Price), withProfitAmount.ErrorField);
+    }
+
+    [Fact]
+    public async Task UpdateProductAsync_edits_paid_and_finished_prices_separately_and_enforces_buy_transaction_guard()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var created = await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = phoneModel.Id,
+            IMEI1 = TestDataHelpers.GenerateImei(),
+            Price = 10_000_000,
+            ProfitAmount = 2_000_000,
+        });
+        Assert.True(created.Succeeded);
+
+        var phone = await Context.Phones.AsNoTracking().SingleAsync(p => p.Id == created.EntityId);
+        var product = await Context.Products.AsNoTracking().SingleAsync(p => p.Id == phone.ProductId);
+
+        // Edit PaidPrice only -> FinishedPrice remains 12_000_000
+        var paidOnly = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = product.Id,
+            Type = "Phone",
+            Identifier = product.Barcode,
+            IMEI1 = phone.IMEI1,
+            PaidPrice = 9_500_000,
+            FinishedPrice = 12_000_000,
+        });
+        Assert.True(paidOnly.Succeeded);
+        Assert.True(paidOnly.Changed);
+
+        var afterPaidEdit = await Context.Products.AsNoTracking().Include(p => p.Transactions).SingleAsync(p => p.Id == product.Id);
+        Assert.Equal(12_000_000, afterPaidEdit.Price);
+        Assert.Equal(9_500_000, afterPaidEdit.Transactions.Single(t => t.Direction == TransactionDirection.Buy).FinishedPrice);
+
+        // Edit FinishedPrice only (even below PaidPrice) -> PaidPrice remains 9_500_000
+        var finishedOnly = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = product.Id,
+            Type = "Phone",
+            Identifier = product.Barcode,
+            IMEI1 = phone.IMEI1,
+            PaidPrice = 9_500_000,
+            FinishedPrice = 9_000_000,
+        });
+        Assert.True(finishedOnly.Succeeded);
+        Assert.True(finishedOnly.Changed);
+
+        var afterFinishedEdit = await Context.Products.AsNoTracking().Include(p => p.Transactions).SingleAsync(p => p.Id == product.Id);
+        Assert.Equal(9_000_000, afterFinishedEdit.Price);
+        Assert.Equal(9_500_000, afterFinishedEdit.Transactions.Single(t => t.Direction == TransactionDirection.Buy).FinishedPrice);
+
+        // Clear FinishedPrice to null -> PaidPrice still preserved
+        var clearedFinished = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = product.Id,
+            Type = "Phone",
+            Identifier = product.Barcode,
+            IMEI1 = phone.IMEI1,
+            PaidPrice = 9_500_000,
+            FinishedPrice = null,
+        });
+        Assert.True(clearedFinished.Succeeded);
+        Assert.True(clearedFinished.Changed);
+        var detailsAfterClear = await _service.GetDetailsAsync(product.Id, "phone");
+        Assert.Null(detailsAfterClear!.Price);
+        Assert.Equal(9_500_000, detailsAfterClear.PaidPrice);
+
+        var inventoryRow = Assert.Single(await _service.GetInventoryRowsAsync("phone"));
+        Assert.Null(inventoryRow.SuggestedPrice);
+
+        // Product without a Buy transaction rejects non-null PaidPrice cleanly
+        var orphanProduct = TestDataHelpers.CreateProduct(Context);
+        Context.Tablets.Add(new Tablet { ProductId = orphanProduct.Id });
+        await Context.SaveChangesAsync();
+
+        var rejectedPaid = await _service.UpdateProductAsync(new EditProductInputModel
+        {
+            ProductId = orphanProduct.Id,
+            Type = "Tablet",
+            Identifier = orphanProduct.Barcode,
+            PaidPrice = 5_000_000,
+            FinishedPrice = orphanProduct.Price,
+        });
+        Assert.False(rejectedPaid.Succeeded);
+        Assert.Equal(nameof(EditProductInputModel.PaidPrice), rejectedPaid.ErrorField);
+        Assert.Equal("This product has no purchase transaction to attach a paid price to.", rejectedPaid.Message);
     }
 }
