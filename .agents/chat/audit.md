@@ -1,11 +1,20 @@
-# Audit — Job B — Step 3.2 — Unit tests for `SearchInventoryAsync` and `GetDetailsAsync` catalog price, plus Stage 3 validation
+# Audit — Reviewer Job A
 
-**PASS** — verified commit `9acf579` against Step 3.2 and Stage 3 Definition of Done in `plan.md`: `ProductsDataServiceTests` adds 6 facts verifying empty query/filter return, matching across IMEI2/Barcode/Email/PartNumber/Color, multi-token + compatible-model queries, type/availability filtering + available-first ordering + `TotalCount` vs `take`, soft-delete exclusion + `SuggestedPrice`, and `GetDetailsAsync` catalog `Price`; `ProductsDataServiceSqliteTests` verifies real SQLite EF translation for `""`, `"all"`, all 13 type keys, and `"sold"` filter; `Action: #836` `Build and test` passed (`success`); no unrelated files touched; Conventional Commits used.
+## Verdict
+Status: APPROVED
 
-# Audit — Job B — Step 4.1 — Dashboard Quick Inventory Search UI, `IndexModel` handlers, `DashboardProductDetailsViewModel`, and `dashboard-inventory-search.js`
+## Verification Summary
+- Audited Steps 1–8 in `.agents/chat/plan.md` and the 4 ordered stages in `.agents/TODO.md` against `.agents/project.md`, `.agents/roles/planner.md`, `.agents/roles/reviewer.md`, and the codebase.
+- Verified all HIGH-risk and MEDIUM-confidence claims against real repository files:
+  - Entity & migration constraints (`Product.cs`, `Transaction.cs`, `ProductConfiguration.cs`, `TransactionConfiguration.cs`, `MigrationChainTests.cs`, `LegacyMoneyUpgradeTests.cs`)
+  - All purchase creation paths, edit path, inventory/details queries, and sell gating (`ProductsDataService.cs`, `TransactionsDataService.cs`, `ReportsDataService.cs`, `QuestPdfGenerator.cs`)
+  - Web UI, CSS, and client JS hooks (`Products/Edit.cshtml(.cs)`, `Products/Details.cshtml`, `Products/Index.cshtml(.cs)`, `Transactions/Sell.cshtml(.cs)`, `create-product-pricing.js`, `products-bulk-select.js`, `product-picker.js`, `site.js`, `controls.css`, `surfaces.css`)
+- Confirmed every requirement and prior audit correction is resolved in `plan.md`:
+  - All 6 purchase creation paths share `TryResolvePurchasePrices` to support blank `Price` cleanly.
+  - `Products/Details.cshtml`, `GetDetailsAsync`, and `EditModel.MapToEditModel` filter `!IsDeleted` Buy transactions, avoid falling back `PaidPrice` to `Product.Price`, and edit/display `PaidPrice` and `FinishedPrice` separately.
+  - `RecordSellAsync` loads `Product` to block unpriced sales (`Price is null`), and `SellModel.OnPostAsync` forwards `result.ErrorField`.
+  - `BulkEdit` input contracts cleanly cover all 13 product types atomically (`Update*` toggles, `ClearGuarantee`, `StorageCapacityId`, derived `PowerBank.PortCount`, explicit `Phone` SIM capabilities, excluded unit-unique fields), and `.status-chip--unpriced` + `[data-finished-price]` CSS/JS normalizers are scheduled with their owning steps.
+  - `TODO.md` matches the 4 approved dependency-ordered stages; `act.md` is cleared for the next Actor pass.
 
-**PASS** — verified commits `6f3c39f` and `d3e7f1c` against Step 4.1 in `plan.md`: `DashboardProductDetailsViewModel.cs` adds the specs/transactions/details records without local `using`s; `IndexModel` injects `(IHomeDataService, IProductsDataService)`, keeps `DashboardStockSummary`, adds `Q`, `Type`, `Availability`, `TypeOptions` (all 13 types), `AvailabilityOptions`, `ToTypeKey`, GET search fallback, `OnGetSearchInventoryAsync` JSON handler, and `OnGetProductDetailsAsync` with `BuildSpecs` covering all 13 product profiles (`ToToman()`, `ToJalaliDateString()`); `Index.cshtml` adds `#quick-inventory-search`, `#dashboardInventorySearchForm`, `#dashboardSearchResults`, `#dashboardSearchEmpty`, and `#dashboardProductDetailsModal`; `dashboard-inventory-search.js` uses 220ms debounced live search, `AbortController` + monotonic request IDs, and strictly `createElement`/`textContent` with zero `innerHTML`; `Action: #838` `Build and test` passed (`success`); scope and Conventional Commits clean.
-
-# Audit — Job B — Step 4.2 — `IndexModelTests`, `DatabaseMigrator` `v0.3.0` upgrade verification, `README.md`, and final validation
-
-**PASS** — verified commits `c88d200` and `f17a46e` against Step 4.2, Stage 4 Definition of Done, and Global Definition of Done in `plan.md`: `IndexModelTests` covers all 5 required facts (`OnGetAsync` skip/run, `OnGetSearchInventoryAsync` JSON formatting, `OnGetProductDetailsAsync` 404 + specs/Jalali dates/Toman prices) without local `using`s; `DatabaseMigratorTests.V030_database_with_employees_and_inventory_upgrades_cleanly_without_data_loss` verifies `v0.3.0` (`20261130100000_AddCameraLensProtectors`) migration and `EnsureCurrent` data preservation across `People`, active/inactive `Employees`, `Products`, `Phones`, and `Transactions`; `README.md` documents Dashboard quick search and distribution employee management; `Action: #840` passed across all 4 workflow jobs (`Build and test`, `ubuntu-24.04`, `windows-2025`, `macos-latest`); zero migrations added and zero out-of-scope edits (`src/MobileShop.Api`, `src/MobileShop.Scripts`, `.github/`, `Dal/Migrations/` untouched); Conventional Commits used.
+## Next Role
+Actor — execute Stage 1, Step 1 (`Make Product.Price and Transaction.FinishedPrice nullable with migration and consumer null safety`).
