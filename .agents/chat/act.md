@@ -1,0 +1,6 @@
+- Commit: `4addf81` — `feat(models,dal): make product and transaction prices nullable`
+- Verification: `Action: #841 — Build and test Success` (0 warnings/errors, 736 passed / 0 failed / 736 total; `Log utility (ubuntu-24.04)` & `(windows-2025)` Success; `Log utility (macos-latest)` infra-cancelled/queued with 0 steps on GitHub macOS pool, unrelated to `.NET` changes). Local `dotnet build src/MobileShop.slnx --no-restore --nologo` succeeded (0 warnings, 0 errors).
+- Limitations: None (`Edit.cshtml.cs`, `EditModelTests.cs`, and `ProductsDataServiceTests.cs` have minimal `?? 0L` casts at `EditProductInputModel.Price` sites until Step 2 replaces `Price` with `PaidPrice`/`FinishedPrice`).
+- Friction noted: `dotnet test` locally inside the container timed out earlier (`RPC::DEADLINE_EXCEEDED`); per `AGENTS.md` CI is used as the authoritative test gate.
+- Problems: None
+- Status: COMPLETE
