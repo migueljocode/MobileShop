@@ -102,7 +102,7 @@ public class IndexModel(IHomeDataService dataService, IProductsDataService produ
                 identifier = item.Identifier,
                 partNumberLabel = item.PartNumberLabel,
                 color = string.IsNullOrWhiteSpace(item.Color) ? "N/A" : item.Color,
-                priceLabel = item.SuggestedPrice.ToToman(),
+                priceLabel = item.SuggestedPrice.ToTomanOrPlaceholder(),
                 isSold = item.IsSold,
                 isSecondHand = item.IsSecondHand
             })
@@ -126,7 +126,7 @@ public class IndexModel(IHomeDataService dataService, IProductsDataService produ
             TypeKey: ToTypeKey(details.Type),
             Title: title,
             Identifier: details.Identifier,
-            PriceLabel: details.Price.ToToman(),
+            PriceLabel: details.Price.ToTomanOrPlaceholder(),
             Color: string.IsNullOrWhiteSpace(details.Color) ? "N/A" : details.Color,
             OwnerLabel: details.OwnerLabel,
             IsSold: isSold,
@@ -138,7 +138,7 @@ public class IndexModel(IHomeDataService dataService, IProductsDataService produ
                 .Select(t => new DashboardProductTransactionItem(
                     t.Date.ToJalaliDateString(),
                     t.Direction.ToString(),
-                    t.FinishedPrice.ToToman(),
+                    t.FinishedPrice.ToTomanOrPlaceholder(),
                     t.SellerLabel,
                     t.CustomerLabel))
                 .ToList());

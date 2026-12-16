@@ -60,6 +60,7 @@
                 <label asp-for="Input.Price" class="form-label">Paid price (Toman)</label>
                 <input asp-for="Input.Price" class="form-control" data-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
                 <span asp-validation-for="Input.Price" class="text-danger"></span>
+                <span class="form-text text-muted">Optional — leave blank if not priced yet.</span>
             </div>
 
             <div class="col-md-3">

@@ -1,15 +1,20 @@
-// Shared pricing behaviour for the Create Phone and Create Apple ID pages.
+// Shared pricing behaviour for Create, Edit, and Bulk Edit product pages.
 //
-// Keeps the existing percent <-> amount two-way link (editing one updates the other) and shows a
-// read-only finished price so the operator can see what the server will store. The server remains
-// the source of truth for the persisted finished price (amount-first rule, see
-// ProductsDataService.ComputeFinishedPrice); this display-only figure never posts a competing value.
+// In Create mode (read-only [data-finished-price], no [data-separate-pricing]),
+// keeps percent <-> amount linked and previews finished price (leaving it blank
+// when Paid price and Profit inputs are all blank).
+//
+// In Separate Pricing mode (form/container has [data-separate-pricing] or
+// writable [data-finished-price]), Paid price and Finished price are edited
+// independently: changing either price only refreshes the Profit helper readouts
+// and NEVER overwrites the other price field. Editing Profit % or Profit amount
+// computes Finished price = Paid price + profit without touching Paid price.
 //
 // Hooks:
-//   [data-price]           paid price input (binds to Input.Price)
-//   [data-percent]         profit % input (binds to Input.ProfitPercent)
-//   [data-amount]          profit Toman input (binds to Input.ProfitAmount)
-//   [data-finished-price]  read-only finished price display element (not posted)
+//   [data-price]           paid price input
+//   [data-percent]         profit % input
+//   [data-amount]          profit Toman input
+//   [data-finished-price]  finished price display (Create) or input (Edit / Bulk Edit)
 document.addEventListener('DOMContentLoaded', function () {
     const priceEl = document.querySelector('[data-price]');
     const percentEl = document.querySelector('[data-percent]');
@@ -18,8 +23,47 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!priceEl || !percentEl || !amountEl) return;
 
+    const formEl = priceEl.closest('form');
+    const isSeparateMode = Boolean(
+        (formEl && formEl.hasAttribute('data-separate-pricing')) ||
+        priceEl.closest('[data-separate-pricing]') ||
+        (finishedEl && 'readOnly' in finishedEl && !finishedEl.readOnly)
+    );
+
     function parseMoney(input) {
         return window.parseMoneyInput(input.value);
+    }
+
+    function setFinishedDisplay(value, notifyChange) {
+        if (!finishedEl) return;
+
+        const text = value === '' ? '' : Math.floor(value).toString();
+        if ('value' in finishedEl) {
+            finishedEl.value = text;
+            window.formatMoneyInput(finishedEl);
+            if (notifyChange) {
+                finishedEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } else {
+            finishedEl.textContent = text;
+        }
+    }
+
+    function syncProfitFromPrices() {
+        if (!finishedEl) return;
+
+        const price = parseMoney(priceEl);
+        const finished = parseMoney(finishedEl);
+        if (isNaN(price) || isNaN(finished) || finished < price) {
+            amountEl.value = '';
+            percentEl.value = '';
+            return;
+        }
+
+        const profit = finished - price;
+        amountEl.value = Math.floor(profit).toString();
+        window.formatMoneyInput(amountEl);
+        percentEl.value = price > 0 ? (profit / price * 100).toFixed(2) : '';
     }
 
     function updateFromPercent() {
@@ -27,17 +71,34 @@ document.addEventListener('DOMContentLoaded', function () {
         const percent = parseFloat(percentEl.value);
         if (isNaN(price) || price === 0 || isNaN(percent)) {
             amountEl.value = '';
-            updateFinished();
+            if (!isSeparateMode) updateFinished();
             return;
         }
+
         amountEl.value = Math.floor(price * percent / 100).toString();
         window.formatMoneyInput(amountEl);
-        updateFinished();
+        if (isSeparateMode) {
+            const finished = Math.max(0, price * (1 + percent / 100));
+            setFinishedDisplay(finished, true);
+        } else {
+            updateFinished();
+        }
     }
 
     function updateFromAmount() {
         const price = parseMoney(priceEl);
         const amount = parseMoney(amountEl);
+        if (isSeparateMode) {
+            if (isNaN(amount)) {
+                percentEl.value = '';
+                return;
+            }
+            percentEl.value = !isNaN(price) && price > 0 ? (amount / price * 100).toFixed(2) : '';
+            const finished = Math.max(0, (isNaN(price) ? 0 : price) + amount);
+            setFinishedDisplay(finished, true);
+            return;
+        }
+
         if (isNaN(price) || price === 0 || isNaN(amount)) {
             percentEl.value = '';
             updateFinished();
@@ -47,13 +108,18 @@ document.addEventListener('DOMContentLoaded', function () {
         updateFinished();
     }
 
-    // Mirrors the server's finished-price rule: amount wins if present, else percent, else paid.
+    // Mirrors the server's finished-price rule in Create mode: amount wins if present, else percent, else paid.
     function updateFinished() {
-        if (!finishedEl) return;
+        if (!finishedEl || isSeparateMode) return;
 
         const price = parseMoney(priceEl);
         const amount = parseMoney(amountEl);
         const percent = parseFloat(percentEl.value);
+
+        if (isNaN(price) && isNaN(amount) && isNaN(percent)) {
+            setFinishedDisplay('', false);
+            return;
+        }
 
         let finished;
         if (!isNaN(amount)) {
@@ -65,19 +131,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (finished < 0) finished = 0;
-
-        // Must set .value on <input>; textContent does not update the input display.
-        const text = Math.floor(finished).toString();
-        if ('value' in finishedEl) {
-            finishedEl.value = text;
-            window.formatMoneyInput(finishedEl);
-        } else {
-            finishedEl.textContent = text;
-        }
+        setFinishedDisplay(finished, false);
     }
 
-    // When paid price changes, re-link percent/amount then refresh finished (same live feel as profit fields).
+    // In Create mode, re-link percent/amount and refresh finished preview;
+    // in Separate mode, only update profit readouts without modifying Finished price.
     function onPaidPriceInput() {
+        if (isSeparateMode) {
+            syncProfitFromPrices();
+            return;
+        }
+
         const percent = parseFloat(percentEl.value);
         const amount = parseMoney(amountEl);
         if (!isNaN(percent)) {
@@ -93,6 +157,10 @@ document.addEventListener('DOMContentLoaded', function () {
     amountEl.addEventListener('input', updateFromAmount);
     priceEl.addEventListener('input', onPaidPriceInput);
 
-    // Populate the read-only figure for any value restored on a validation round-trip.
-    updateFinished();
+    if (isSeparateMode && finishedEl) {
+        finishedEl.addEventListener('input', syncProfitFromPrices);
+    } else {
+        // Populate the read-only figure for any value restored on a validation round-trip.
+        updateFinished();
+    }
 });

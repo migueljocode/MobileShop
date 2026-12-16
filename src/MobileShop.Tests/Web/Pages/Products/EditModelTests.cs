@@ -798,4 +798,127 @@ public class EditModelTests : RepoTestBase
         Assert.IsType<PageResult>(await invalidOtherFieldPage.OnPostAsync());
         Assert.Contains(invalidOtherFieldPage.SelectedGlassFits, fit => fit.Id == phoneModel.Id);
     }
+
+    [Fact]
+    public async Task Edit_post_updates_paid_and_finished_prices_independently_including_loss_and_clearing()
+    {
+        var (product, _) = await CreateProductForTypeAsync("Tablet");
+        product.Price = 8000;
+        var buyTx = new Transaction
+        {
+            ProductId = product.Id,
+            SellerId = 1,
+            CustomerId = 1,
+            FinishedPrice = 5000,
+            Date = new DateTime(2026, 2, 1),
+            Direction = TransactionDirection.Buy
+        };
+        Context.Transactions.Add(buyTx);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        var paidOnlyPage = new EditModel(_service)
+        {
+            TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>()),
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Tablet",
+                Identifier = product.Barcode,
+                PaidPrice = 6200,
+                FinishedPrice = 8000,
+                HasBuyTransaction = true,
+                Notes = "original note"
+            }
+        };
+        Assert.IsType<RedirectToPageResult>(await paidOnlyPage.OnPostAsync());
+        Context.ChangeTracker.Clear();
+
+        var afterPaidEdit = await Context.Products.AsNoTracking().Include(p => p.Transactions).SingleAsync(p => p.Id == product.Id);
+        Assert.Equal(8000, afterPaidEdit.Price);
+        Assert.Equal(6200, afterPaidEdit.Transactions.Single(t => t.Id == buyTx.Id).FinishedPrice);
+
+        var lossPage = new EditModel(_service)
+        {
+            TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>()),
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Tablet",
+                Identifier = product.Barcode,
+                PaidPrice = 6200,
+                FinishedPrice = 4500,
+                HasBuyTransaction = true,
+                Notes = "original note"
+            }
+        };
+        Assert.IsType<RedirectToPageResult>(await lossPage.OnPostAsync());
+        Context.ChangeTracker.Clear();
+
+        var afterLossEdit = await Context.Products.AsNoTracking().Include(p => p.Transactions).SingleAsync(p => p.Id == product.Id);
+        Assert.Equal(4500, afterLossEdit.Price);
+        Assert.Equal(6200, afterLossEdit.Transactions.Single(t => t.Id == buyTx.Id).FinishedPrice);
+
+        var clearFinishedPage = new EditModel(_service)
+        {
+            TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>()),
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Tablet",
+                Identifier = product.Barcode,
+                PaidPrice = 6200,
+                FinishedPrice = null,
+                HasBuyTransaction = true,
+                Notes = "original note"
+            }
+        };
+        Assert.IsType<RedirectToPageResult>(await clearFinishedPage.OnPostAsync());
+        Context.ChangeTracker.Clear();
+
+        var afterClear = await Context.Products.AsNoTracking().Include(p => p.Transactions).SingleAsync(p => p.Id == product.Id);
+        Assert.Null(afterClear.Price);
+        Assert.Equal(6200, afterClear.Transactions.Single(t => t.Id == buyTx.Id).FinishedPrice);
+    }
+
+    [Fact]
+    public async Task Edit_get_ignores_soft_deleted_buy_transaction_and_post_rejects_paid_price_without_buy()
+    {
+        var (product, _) = await CreateProductForTypeAsync("Tablet");
+        product.Price = 9000;
+        Context.Transactions.Add(new Transaction
+        {
+            ProductId = product.Id,
+            SellerId = 1,
+            CustomerId = 1,
+            FinishedPrice = 4000,
+            Date = new DateTime(2026, 2, 1),
+            Direction = TransactionDirection.Buy,
+            IsDeleted = true
+        });
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        var getPage = new EditModel(_service);
+        Assert.IsType<PageResult>(await getPage.OnGetAsync(product.Id, "Tablet"));
+        Assert.False(getPage.Product.HasBuyTransaction);
+        Assert.Null(getPage.Product.PaidPrice);
+        Assert.Equal(9000, getPage.Product.FinishedPrice);
+
+        var postPage = new EditModel(_service)
+        {
+            Product = new EditProductInputModel
+            {
+                ProductId = product.Id,
+                Type = "Tablet",
+                Identifier = product.Barcode,
+                PaidPrice = 5000,
+                FinishedPrice = 9000,
+                HasBuyTransaction = false,
+                Notes = "original note"
+            }
+        };
+        Assert.IsType<PageResult>(await postPage.OnPostAsync());
+        Assert.True(postPage.ModelState.ContainsKey(nameof(EditProductInputModel.PaidPrice)));
+    }
 }

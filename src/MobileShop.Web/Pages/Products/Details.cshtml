@@ -54,6 +54,10 @@
             }
             <dt class="col-sm-4 text-muted">Color</dt>
             <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Product.Color) ? "N/A" : Model.Product.Color)</dd>
+            <dt class="col-sm-4 text-muted">Paid price</dt>
+            <dd class="col-sm-8 num">@Model.Product.PaidPrice.ToIrrOrPlaceholder()</dd>
+            <dt class="col-sm-4 text-muted">Finished price</dt>
+            <dd class="col-sm-8 num">@Model.Product.Price.ToIrrOrPlaceholder()</dd>
             <dt class="col-sm-4 text-muted">Owner</dt>
             <dd class="col-sm-8"><span class="status-chip status-chip--@(isSold ? "sold" : "available")">@Model.Product.OwnerLabel</span></dd>
             <dt class="col-sm-4 text-muted">Second-hand</dt>
@@ -184,7 +188,7 @@
                         <tr>
                             <td>@transaction.Date.ToJalaliDateString()</td>
                             <td>@transaction.Direction</td>
-                            <td class="num">@transaction.FinishedPrice.ToIrr()</td>
+                            <td class="num">@transaction.FinishedPrice.ToIrrOrPlaceholder()</td>
                             <td>@transaction.SellerLabel</td>
                             <td>@transaction.CustomerLabel</td>
                         </tr>

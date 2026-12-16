@@ -115,7 +115,7 @@
 
 ## Stage 2 — Record Buy, Product Edit, and Record Sell UI
 
-## [ ] Step 3 — Wire optional Buy pricing on Create pages, separate Paid/Finished UI on Edit/Details, and update pricing JS/CSS
+## ~~[x] Step 3 — Wire optional Buy pricing on Create pages, separate Paid/Finished UI on Edit/Details, and update pricing JS/CSS~~
 - Files:
   - inspect: `src/MobileShop.Web/Pages/Products/Create*.cshtml`, `src/MobileShop.Web/Pages/Shared/_ProductCreate*Form.cshtml`, `src/MobileShop.Web/Pages/Products/Edit.cshtml`, `src/MobileShop.Web/Pages/Products/Edit.cshtml.cs`, `src/MobileShop.Web/Pages/Products/Details.cshtml`, `src/MobileShop.Web/Pages/Index.cshtml.cs`, `src/MobileShop.Web/Pages/Transactions/Index.cshtml`, `src/MobileShop.Web/Pages/Transactions/Details.cshtml`, `src/MobileShop.Web/wwwroot/js/create-product-pricing.js`, `src/MobileShop.Web/wwwroot/js/site.js`, `src/MobileShop.Web/wwwroot/css/controls.css`, `src/MobileShop.Tests/Web/Pages/Products/EditModelTests.cs`
   - modify:

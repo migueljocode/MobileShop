@@ -136,7 +136,7 @@
                             <td>@transaction.Date.ToJalaliDateTimeString()</td>
                             <td>@transaction.Direction</td>
                             <td>@transaction.ProductLabel</td>
-                            <td class="num">@transaction.FinishedPrice.ToIrr()</td>
+                            <td class="num">@transaction.FinishedPrice.ToIrrOrPlaceholder()</td>
                             <td>@transaction.SellerLabel</td>
                             <td>@transaction.CustomerLabel</td>
                             <td class="table-actions">

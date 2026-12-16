@@ -485,4 +485,27 @@ public class CreatePhoneModelTests : RepoTestBase
         Assert.Single(_model.Corporations);
         Assert.Contains(_model.Corporations, c => c == "Apple");
     }
+
+    [Fact]
+    public async Task OnPostAsync_AllowsEmptyPrice_AndStoresNullProductAndBuyPrices()
+    {
+        var apple = Context.Manufacturers.First(m => m.Name == "Apple");
+        var phoneCategory = Context.Categories.First(c => c.Name == "Phone");
+        var model = new Model { ManufacturerId = apple.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16 Pro" };
+        Context.Models.Add(model);
+        Context.SaveChanges();
+
+        _model.Input = ValidInput(apple.Id, model.Id);
+        _model.Input.Price = null;
+        _model.Input.ProfitAmount = null;
+        _model.Input.ProfitPercent = null;
+
+        var result = await _model.OnPostAsync();
+
+        Assert.IsType<RedirectToPageResult>(result);
+        var createdProduct = Context.Products.Single();
+        var buyTransaction = Context.Transactions.Single(t => t.ProductId == createdProduct.Id && t.Direction == TransactionDirection.Buy);
+        Assert.Null(createdProduct.Price);
+        Assert.Null(buyTransaction.FinishedPrice);
+    }
 }

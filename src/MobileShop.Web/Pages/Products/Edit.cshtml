@@ -13,11 +13,12 @@
         </div>
     </div>
 
-    <form method="post" class="row g-3" id="productEditForm">
+    <form method="post" class="row g-3" id="productEditForm" data-separate-pricing>
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Product.ProductId" />
         <input type="hidden" asp-for="Product.Type" />
         <input type="hidden" asp-for="Product.ModelId" />
+        <input type="hidden" asp-for="Product.HasBuyTransaction" />
 
         @if (!ViewData.ModelState.IsValid)
         {
@@ -57,9 +58,26 @@
         <div class="form-section col-12">
             <h2 class="form-section__title">Pricing</h2>
             <div class="row g-3">
+                @if (!Model.Product.FinishedPrice.HasValue)
+                {
+                    <div class="col-12">
+                        <div class="alert alert-warning mb-0" role="alert">
+                            Unpriced — set Finished price to make available for sale.
+                        </div>
+                    </div>
+                }
+
                 <div class="col-md-3">
                     <label asp-for="Product.PaidPrice" class="form-label">Paid price (Toman)</label>
-                    <input asp-for="Product.PaidPrice" class="form-control" data-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                    @if (Model.Product.HasBuyTransaction)
+                    {
+                        <input asp-for="Product.PaidPrice" class="form-control" data-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                    }
+                    else
+                    {
+                        <input asp-for="Product.PaidPrice" class="form-control" data-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" disabled />
+                        <span class="form-text text-muted">No purchase transaction recorded for this product.</span>
+                    }
                     <span asp-validation-for="Product.PaidPrice" class="text-danger"></span>
                 </div>
 
@@ -82,9 +100,13 @@
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label" for="finished-price">Finished price (Toman)</label>
-                    <input type="text" class="form-control" id="finished-price" data-finished-price readonly aria-readonly="true" tabindex="-1" />
-                    <span class="form-text text-muted">Server-stored price (paid + profit).</span>
+                    <label asp-for="Product.FinishedPrice" class="form-label">Finished price (Toman)</label>
+                    <input asp-for="Product.FinishedPrice" class="form-control" data-finished-price inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                    <span asp-validation-for="Product.FinishedPrice" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <span class="form-text text-muted">Paid price and Finished price save independently.</span>
                 </div>
             </div>
         </div>

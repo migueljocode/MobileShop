@@ -274,4 +274,30 @@ public class CreateAccessoryModelTests : RepoTestBase
         Assert.Contains("Phone 16", json);
         Assert.DoesNotContain(protectorModel.Name, json);
     }
+
+    [Fact]
+    public async Task Cable_Create_AllowsEmptyPrice_AndStoresNullPrices()
+    {
+        var (m, model) = Seed("Cable");
+        var page = new CreateCableModel(Service())
+        {
+            Input = new CreateCableInputModel
+            {
+                SellerId = 1,
+                ManufacturerId = m.Id,
+                ModelId = model.Id,
+                Connector1Id = ConnectorTestData.UsbC,
+                Connector2Id = ConnectorTestData.Hdmi,
+                Length = 1.5m,
+                Price = null,
+                Count = 2
+            }
+        };
+
+        var result = Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
+        Assert.Null(result.PageName);
+        Assert.Equal(2, Context.Products.Count());
+        Assert.All(Context.Products, product => Assert.Null(product.Price));
+        Assert.All(Context.Transactions.Where(t => t.Direction == TransactionDirection.Buy), tx => Assert.Null(tx.FinishedPrice));
+    }
 }

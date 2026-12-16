@@ -141,7 +141,7 @@ label {
   background-color: var(--surface-inset);
 }
 
-.form-control[data-finished-price] {
+.form-control[data-finished-price][readonly] {
   color: var(--text-1);
   background-color: color-mix(in srgb, var(--surface-inset) 60%, black);
   opacity: 1;

@@ -167,4 +167,22 @@ public class CreateGlassModelTests : RepoTestBase
         Assert.IsType<PageResult>(result);
         Assert.Equal(new[] { "Samsung Galaxy S24", "Apple iPhone 16" }, _model.SelectedFits.Select(fit => fit.Name));
     }
+
+    [Fact]
+    public async Task OnPostAsync_AllowsEmptyPrice_AndStoresNullPrices()
+    {
+        var (_, model) = SeedModel();
+        _model.Input = ValidInput(model.Id, Context.Manufacturers.First(m => m.Name == "Samsung").Id);
+        _model.Input.Price = null;
+        _model.Input.ProfitPercent = null;
+        _model.Input.ProfitAmount = null;
+        _model.Input.Count = 2;
+
+        var result = await _model.OnPostAsync();
+
+        Assert.IsType<RedirectToPageResult>(result);
+        Assert.Equal(2, Context.Products.Count());
+        Assert.All(Context.Products, product => Assert.Null(product.Price));
+        Assert.All(Context.Transactions.Where(t => t.Direction == TransactionDirection.Buy), tx => Assert.Null(tx.FinishedPrice));
+    }
 }
