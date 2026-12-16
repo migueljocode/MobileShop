@@ -1,6 +1,6 @@
-- Commit: `4addf81` — `feat(models,dal): make product and transaction prices nullable`
-- Verification: `Action: #841 — Build and test Success` (0 warnings/errors, 736 passed / 0 failed / 736 total; `Log utility (ubuntu-24.04)` & `(windows-2025)` Success; `Log utility (macos-latest)` infra-cancelled/queued with 0 steps on GitHub macOS pool, unrelated to `.NET` changes). Local `dotnet build src/MobileShop.slnx --no-restore --nologo` succeeded (0 warnings, 0 errors).
-- Limitations: None (`Edit.cshtml.cs`, `EditModelTests.cs`, and `ProductsDataServiceTests.cs` have minimal `?? 0L` casts at `EditProductInputModel.Price` sites until Step 2 replaces `Price` with `PaidPrice`/`FinishedPrice`).
-- Friction noted: `dotnet test` locally inside the container timed out earlier (`RPC::DEADLINE_EXCEEDED`); per `AGENTS.md` CI is used as the authoritative test gate.
+- Commit: `c3326a8` — `feat(services): allow optional buy pricing, separate edit prices, and sell guard`
+- Verification: `Action: #842 — Build and test Success` (0 warnings/errors, 739 passed / 0 failed / 739 total; `Log utility` on ubuntu-24.04, windows-2025, and macos-latest all Success). Local `dotnet build src/MobileShop.slnx --no-restore --nologo` succeeded (0 warnings, 0 errors).
+- Limitations: None (`Edit.cshtml` and `Edit.cshtml.cs` received only minimal compile-compatibility updates; full writable FinishedPrice UI and separate-pricing JS arrive in Step 3).
+- Friction noted: None
 - Problems: None
 - Status: COMPLETE
