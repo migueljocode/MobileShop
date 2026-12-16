@@ -1,4 +1,4 @@
-- [x] ~~Stage 1 — Add Employee management (Add, Change, Delete) to Reports service layer and tests~~
-- [x] ~~Stage 2 — Wire Employee management UI into Reports > Distribution panel and PageModel tests~~
-- [x] ~~Stage 3 — Add Quick Inventory Search and price-populated Details to Products service layer and tests~~
-- [x] ~~Stage 4 — Add Dashboard Quick Inventory Search bar, on-demand details modal, PageModel tests, upgrade verification, and docs~~
+- [ ] Stage 1 — Nullable pricing schema, optional Buy pricing, separate Edit Paid/Finished prices, and Unpriced Sell gating (DAL/Services)
+- [ ] Stage 2 — Optional Buy pricing, separate Edit pricing, and Mandatory Sell pricing Web UI and tests
+- [ ] Stage 3 — Same-type Bulk Edit for shared properties and separate pricing (Service, Web UI, and tests)
+- [ ] Stage 4 — End-to-end SQLite workflow tests, migration checks, and solution-wide quality verification
