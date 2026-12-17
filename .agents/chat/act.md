@@ -1,4 +1,4 @@
-- Commit: `b1bacbc` — `feat(products): add same-type bulk edit data contracts and service operations`
+- Commit: `9b9630c` — `feat(products): add bulk edit UI and PageModel tests`
 - Verification: `dotnet build src/MobileShop.slnx --disable-build-servers -p:UseSharedCompilation=false -nr:false --artifacts-path /tmp/ms-art --nologo` -> Build succeeded (0 Warning(s), 0 Error(s)); `Action: deferred` (full CI test run scheduled after committing all stages per user instruction).
 - Limitations: None.
 - Friction noted: None.
