@@ -1,5 +1,5 @@
-- Commit: `9b9630c` — `feat(products): add bulk edit UI and PageModel tests`
-- Verification: `dotnet build src/MobileShop.slnx --disable-build-servers -p:UseSharedCompilation=false -nr:false --artifacts-path /tmp/ms-art --nologo` -> Build succeeded (0 Warning(s), 0 Error(s)); `Action: deferred` (full CI test run scheduled after committing all stages per user instruction).
+- Commit: `d103d3d` — `test(sqlite): add unpriced-to-sold lifecycle and migration upgrade tests`
+- Verification: `dotnet build src/MobileShop.slnx --disable-build-servers -p:UseSharedCompilation=false -nr:false --artifacts-path /tmp/ms-art --nologo` -> Build succeeded (0 Warning(s), 0 Error(s)); `Action: deferred` (full CI verification follows Step 8).
 - Limitations: None.
 - Friction noted: None.
 - Problems: None.
