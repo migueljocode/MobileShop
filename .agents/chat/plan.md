@@ -246,7 +246,7 @@
 
 ## Stage 4 — End-to-End SQLite Verification & Quality Gate
 
-## [ ] Step 7 — Add end-to-end SQLite & upgrade integration tests covering unpriced-to-sold lifecycle
+## ~~[x] Step 7 — Add end-to-end SQLite & upgrade integration tests covering unpriced-to-sold lifecycle~~
 - Files:
   - inspect: `src/MobileShop.Tests/Services/DataServices/Dal/ProductsDataServiceSqliteTests.cs`, `src/MobileShop.Tests/Dal/Initialization/DatabaseMigratorTests.cs`
   - modify: `src/MobileShop.Tests/Services/DataServices/Dal/ProductsDataServiceSqliteTests.cs`, `src/MobileShop.Tests/Dal/Initialization/DatabaseMigratorTests.cs`

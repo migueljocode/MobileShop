@@ -455,6 +455,78 @@ public sealed class DatabaseMigratorTests : IDisposable
         Assert.Single(verifyContext.Transactions.Where(t => t.FinishedPrice == 84_500_000L && t.Direction == TransactionDirection.Sell));
     }
 
+    [Fact]
+    public void PreNullable_database_upgrades_cleanly_preserving_prices_and_allowing_null_prices()
+    {
+        var databaseFile = DatabaseFile();
+        using var context = CreateContext(databaseFile);
+        context.Database.Migrate("20261130100000_AddCameraLensProtectors");
+
+        var person = new Person { FirstName = "Legacy", LastName = "Party", PhoneNumber = "09120000099" };
+        context.People.Add(person);
+        context.SaveChanges();
+        var seller = new Seller { PersonId = person.Id, EntityType = SellerEntityType.Real };
+        var customer = new Customer { PersonId = person.Id, NationalId = "1112223334" };
+        var manufacturer = new Manufacturer { Name = "Apple" };
+        var category = new Category { Name = "Charger" };
+        context.Sellers.Add(seller);
+        context.Customers.Add(customer);
+        context.Manufacturers.Add(manufacturer);
+        context.Categories.Add(category);
+        context.SaveChanges();
+
+        var model = new Model { ManufacturerId = manufacturer.Id, CategoryId = category.Id, Name = "20W USB-C" };
+        context.Models.Add(model);
+        context.SaveChanges();
+
+        var pricedProduct = new Product { ModelId = model.Id, Barcode = "LEGACY-PRICED", Price = 75_000_000L };
+        context.Products.Add(pricedProduct);
+        context.SaveChanges();
+        context.Transactions.Add(new Transaction
+        {
+            ProductId = pricedProduct.Id,
+            SellerId = seller.Id,
+            CustomerId = customer.Id,
+            FinishedPrice = 65_000_000L,
+            Date = new DateTime(2026, 1, 10, 12, 0, 0, DateTimeKind.Utc),
+            Direction = TransactionDirection.Buy,
+        });
+        context.SaveChanges();
+
+        var migrateResult = DatabaseMigrator.Migrate(context, databaseFile, NullLogger.Instance);
+        Assert.Equal(DatabaseMigrationStatus.Upgraded, migrateResult.Status);
+        Assert.NotNull(migrateResult.BackupPath);
+        Assert.True(File.Exists(migrateResult.BackupPath));
+
+        using var verifyContext = CreateContext(databaseFile);
+        Assert.Empty(verifyContext.Database.GetPendingMigrations());
+        Assert.Equal(0L, Scalar<long>(verifyContext, "SELECT \"notnull\" FROM pragma_table_info('Products') WHERE name = 'Price'"));
+        Assert.Equal(0L, Scalar<long>(verifyContext, "SELECT \"notnull\" FROM pragma_table_info('Transactions') WHERE name = 'FinishedPrice'"));
+
+        var preserved = verifyContext.Products.Single(p => p.Barcode == "LEGACY-PRICED");
+        Assert.Equal(75_000_000L, preserved.Price);
+        var preservedBuy = verifyContext.Transactions.Single(t => t.ProductId == preserved.Id);
+        Assert.Equal(65_000_000L, preservedBuy.FinishedPrice);
+
+        var unpricedProduct = new Product { ModelId = model.Id, Barcode = "POST-UPGRADE-NULL", Price = null };
+        verifyContext.Products.Add(unpricedProduct);
+        verifyContext.SaveChanges();
+        verifyContext.Transactions.Add(new Transaction
+        {
+            ProductId = unpricedProduct.Id,
+            SellerId = seller.Id,
+            CustomerId = customer.Id,
+            FinishedPrice = null,
+            Date = new DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc),
+            Direction = TransactionDirection.Buy,
+        });
+        verifyContext.SaveChanges();
+
+        var reloaded = verifyContext.Products.AsNoTracking().Include(p => p.Transactions).Single(p => p.Id == unpricedProduct.Id);
+        Assert.Null(reloaded.Price);
+        Assert.Null(Assert.Single(reloaded.Transactions).FinishedPrice);
+    }
+
     private AppDbContext CreateContext(string databaseFile)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
