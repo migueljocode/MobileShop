@@ -267,7 +267,7 @@
 - Risk: MEDIUM
 - Confidence: HIGH
 
-## [ ] Step 8 — Full validation, GlobalUsings & CSS/JS audit, and graphify update
+## ~~[x] Step 8 — Full validation, GlobalUsings & CSS/JS audit, and graphify update~~
 - Files:
   - inspect: all files modified or created across Stages 1–3
   - modify: `graphify-out/*` (via `graphify update .`), minor cleanup if any redundant `using` or UI/a11y defect is spotted
