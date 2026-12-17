@@ -1,6 +1,6 @@
-- Commit: `3136565` — `feat(web): wire separate Edit/Details pricing and optional Create pricing UI`
-- Verification: `Action: #843 — Build and test Success` (0 warnings/errors, 744 passed / 0 failed / 744 total; `Log utility` on ubuntu-24.04, windows-2025, and macos-latest all Success). Local `dotnet build src/MobileShop.slnx --nologo` succeeded (0 warnings, 0 errors).
+- Commit: `6a2270b` — `feat(web): enforce mandatory Sell price and unpriced blocking`
+- Verification: Local `dotnet build src/MobileShop.slnx --disable-build-servers -p:UseSharedCompilation=false -nr:false --nologo` succeeded (0 warnings, 0 errors); `Action: Pending (end-of-stages CI check requested by user; local testhost crashes sandbox container)`.
 - Limitations: None
-- Friction noted: None
+- Friction noted: `dotnet test` (`testhost`) stalls the container filesystem; test suite execution deferred to end-of-stages CI check per user instruction.
 - Problems: None
 - Status: COMPLETE
