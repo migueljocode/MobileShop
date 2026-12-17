@@ -128,4 +128,12 @@ public interface IProductsDataService
     /// <summary>Gets a product entity by ID with all navigation properties loaded for editing.</summary>
     /// <param name="id">The product identifier.</param>
     Task<Product?> GetProductForEditAsync(int id);
+
+    /// <summary>Loads selected products for same-type bulk editing, rejecting missing or mixed-type selections.</summary>
+    /// <param name="productIds">The selected product identifiers.</param>
+    Task<BulkEditProductContextViewModel> GetProductsForBulkEditAsync(IReadOnlyCollection<int> productIds);
+
+    /// <summary>Atomically applies shared property and pricing updates across multiple same-type products.</summary>
+    /// <param name="input">The bulk edit submission.</param>
+    Task<ServiceResult> BulkUpdateProductsAsync(BulkEditProductsInputModel input);
 }

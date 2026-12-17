@@ -4282,4 +4282,448 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.Equal(nameof(EditProductInputModel.PaidPrice), rejectedPaid.ErrorField);
         Assert.Equal("This product has no purchase transaction to attach a paid price to.", rejectedPaid.Message);
     }
+
+    // ── Bulk Edit ─────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetProductsForBulkEditAsync_rejects_empty_missing_and_mixed_types()
+    {
+        SeedCatalog(out var phoneModel, out _);
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+
+        var phoneResult = await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = phoneModel.Id,
+            IMEI1 = TestDataHelpers.GenerateImei(),
+            Price = 50_000_000,
+        });
+        Assert.True(phoneResult.Succeeded);
+        var phoneProductId = (await Context.Phones.AsNoTracking().SingleAsync(p => p.Id == phoneResult.EntityId)).ProductId;
+
+        var appleIdResult = await _service.CreateAppleIdAsync(new CreateAppleIdInputModel
+        {
+            SellerId = 1,
+            Email = "mixed-check@example.com",
+            Password = "Password123!",
+            Price = 1_500_000,
+        });
+        Assert.True(appleIdResult.Succeeded);
+        var appleIdProductId = (await Context.AppleIds.AsNoTracking().SingleAsync(a => a.Id == appleIdResult.EntityId)).ProductId;
+
+        var empty = await _service.GetProductsForBulkEditAsync([]);
+        Assert.False(empty.Succeeded);
+
+        var missing = await _service.GetProductsForBulkEditAsync([phoneProductId, 999999]);
+        Assert.False(missing.Succeeded);
+
+        var mixed = await _service.GetProductsForBulkEditAsync([phoneProductId, appleIdProductId]);
+        Assert.False(mixed.Succeeded);
+        Assert.Equal("Select products of the same type to edit them in bulk.", mixed.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task BulkUpdateProductsAsync_phones_same_model_vs_different_models_preserves_unique_fields()
+    {
+        SeedCatalog(out var iphone16, out _);
+        var phoneCategory = Context.Categories.Single(c => c.Name == "Phone");
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var iphone16Pro = new Model { ManufacturerId = apple.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16 Pro" };
+        Context.Models.Add(iphone16Pro);
+        var black = new MobileShop.Models.Entities.Color { Name = "Black" };
+        var silver = new MobileShop.Models.Entities.Color { Name = "Silver" };
+        Context.Colors.AddRange(black, silver);
+        await Context.SaveChangesAsync();
+
+        var pn16A = new PartNumber { ModelId = iphone16.Id, Code = "ZAA" };
+        var pn16B = new PartNumber { ModelId = iphone16.Id, Code = "LL/A" };
+        Context.PartNumbers.AddRange(pn16A, pn16B);
+        await Context.SaveChangesAsync();
+
+        var imei1A = "111111111111101";
+        var imei2A = "222222222222201";
+        var imei1B = "111111111111102";
+        var imei1C = "111111111111103";
+
+        var createA = await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = iphone16.Id,
+            ColorId = black.Id,
+            PartNumberId = pn16A.Id,
+            IMEI1 = imei1A,
+            IMEI2 = imei2A,
+            SupportsDualSim = true,
+            SupportsEsim = false,
+            Price = 50_000_000,
+            ProfitAmount = 5_000_000,
+        });
+        var createB = await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = iphone16.Id,
+            ColorId = silver.Id,
+            PartNumberId = pn16A.Id,
+            IMEI1 = imei1B,
+            SupportsDualSim = false,
+            SupportsEsim = true,
+            Price = 52_000_000,
+            ProfitAmount = 5_000_000,
+        });
+        var createC = await _service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = iphone16Pro.Id,
+            ColorId = silver.Id,
+            IMEI1 = imei1C,
+            Price = 70_000_000,
+        });
+        Assert.True(createA.Succeeded && createB.Succeeded && createC.Succeeded);
+
+        var phoneA = await Context.Phones.AsNoTracking().Include(p => p.ProductNavigation).SingleAsync(p => p.Id == createA.EntityId);
+        var phoneB = await Context.Phones.AsNoTracking().Include(p => p.ProductNavigation).SingleAsync(p => p.Id == createB.EntityId);
+        var phoneC = await Context.Phones.AsNoTracking().Include(p => p.ProductNavigation).SingleAsync(p => p.Id == createC.EntityId);
+        var origBarcodeA = phoneA.ProductNavigation.Barcode;
+        var origBarcodeB = phoneB.ProductNavigation.Barcode;
+
+        // Same-model context detects SharedModelId and mixed vs common states accurately
+        var sameContext = await _service.GetProductsForBulkEditAsync([phoneA.ProductId, phoneB.ProductId]);
+        Assert.True(sameContext.Succeeded);
+        Assert.Equal("Phone", sameContext.Type);
+        Assert.Equal(iphone16.Id, sameContext.SharedModelId);
+        Assert.True(sameContext.AllHaveBuyTransaction);
+        Assert.True(sameContext.ColorId.IsMixed);
+        Assert.False(sameContext.PartNumberId.IsMixed);
+        Assert.Equal(pn16A.Id, sameContext.PartNumberId.Value);
+        Assert.True(sameContext.PaidPrice.IsMixed);
+        Assert.True(sameContext.SupportsDualSim.IsMixed);
+
+        // Same-model bulk update edits PartNumber, SIMs, Guarantee, Notes while keeping IMEIs & Barcodes untouched
+        var expiry = new DateTime(2028, 6, 15);
+        var updateSame = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = [phoneA.ProductId, phoneB.ProductId],
+            Type = "Phone",
+            UpdatePartNumberId = true,
+            PartNumberId = pn16B.Id,
+            UpdateSupportsDualSim = true,
+            SupportsDualSim = true,
+            UpdateSupportsEsim = true,
+            SupportsEsim = true,
+            UpdateGuarantee = true,
+            GuaranteeCorporation = "Shop Care",
+            GuaranteeExpiry = expiry,
+            GuaranteeNotes = "1 year",
+            UpdateNotes = true,
+            Notes = "Batch verified",
+        });
+        Assert.True(updateSame.Succeeded);
+        Assert.True(updateSame.Changed);
+
+        // Re-submitting identical state reports no changes
+        var noOp = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = [phoneA.ProductId, phoneB.ProductId],
+            Type = "Phone",
+            UpdatePartNumberId = true,
+            PartNumberId = pn16B.Id,
+            UpdateSupportsDualSim = true,
+            SupportsDualSim = true,
+            UpdateSupportsEsim = true,
+            SupportsEsim = true,
+            UpdateGuarantee = true,
+            GuaranteeCorporation = "Shop Care",
+            GuaranteeExpiry = expiry,
+            GuaranteeNotes = "1 year",
+            UpdateNotes = true,
+            Notes = "Batch verified",
+        });
+        Assert.True(noOp.Succeeded);
+        Assert.False(noOp.Changed);
+        Assert.Equal("No changes were made.", noOp.Message);
+
+        var reloadedA = await Context.Products.AsNoTracking()
+            .Include(p => p.PhoneProfile)
+            .Include(p => p.GuaranteeProfile)
+            .SingleAsync(p => p.Id == phoneA.ProductId);
+        var reloadedB = await Context.Products.AsNoTracking()
+            .Include(p => p.PhoneProfile)
+            .Include(p => p.GuaranteeProfile)
+            .SingleAsync(p => p.Id == phoneB.ProductId);
+
+        Assert.Equal(origBarcodeA, reloadedA.Barcode);
+        Assert.Equal(origBarcodeB, reloadedB.Barcode);
+        Assert.Equal(imei1A, reloadedA.PhoneProfile!.IMEI1);
+        Assert.Equal(imei2A, reloadedA.PhoneProfile.IMEI2);
+        Assert.Equal(imei1B, reloadedB.PhoneProfile!.IMEI1);
+        Assert.Equal(pn16B.Id, reloadedA.PhoneProfile.PartNumberId);
+        Assert.Equal(pn16B.Id, reloadedB.PhoneProfile.PartNumberId);
+        Assert.True(reloadedA.PhoneProfile.SupportsDualSim);
+        Assert.True(reloadedA.PhoneProfile.SupportsEsim);
+        Assert.True(reloadedB.PhoneProfile.SupportsDualSim);
+        Assert.True(reloadedB.PhoneProfile.SupportsEsim);
+        Assert.Equal(black.Id, reloadedA.ColorId);
+        Assert.Equal(silver.Id, reloadedB.ColorId);
+        Assert.Equal("Shop Care", reloadedA.GuaranteeProfile!.Corporation);
+        Assert.Equal("Shop Care", reloadedB.GuaranteeProfile!.Corporation);
+        Assert.Equal("Batch verified", reloadedA.PhoneProfile.Notes);
+        Assert.Equal("Batch verified", reloadedB.PhoneProfile.Notes);
+
+        // Cross-model phones -> SharedModelId is null and UpdatePartNumberId is rejected atomically
+        var crossContext = await _service.GetProductsForBulkEditAsync([phoneA.ProductId, phoneC.ProductId]);
+        Assert.True(crossContext.Succeeded);
+        Assert.Null(crossContext.SharedModelId);
+
+        var crossPartNumberReject = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = [phoneA.ProductId, phoneC.ProductId],
+            Type = "Phone",
+            UpdatePartNumberId = true,
+            PartNumberId = pn16A.Id,
+            UpdateNotes = true,
+            Notes = "Should roll back",
+        });
+        Assert.False(crossPartNumberReject.Succeeded);
+        Assert.Equal(nameof(BulkEditProductsInputModel.PartNumberId), crossPartNumberReject.ErrorField);
+        Assert.Equal("Batch verified", (await Context.Phones.AsNoTracking().SingleAsync(p => p.Id == phoneA.Id)).Notes);
+
+        // Clear guarantee removes GuaranteeProfile cleanly
+        var clearGuarantee = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = [phoneA.ProductId, phoneB.ProductId],
+            Type = "Phone",
+            ClearGuarantee = true,
+        });
+        Assert.True(clearGuarantee.Succeeded);
+        Assert.True(clearGuarantee.Changed);
+        Assert.Null((await Context.Products.AsNoTracking().Include(p => p.GuaranteeProfile).SingleAsync(p => p.Id == phoneA.ProductId)).GuaranteeProfile);
+        Assert.Null((await Context.Products.AsNoTracking().Include(p => p.GuaranteeProfile).SingleAsync(p => p.Id == phoneB.ProductId)).GuaranteeProfile);
+    }
+
+    [Fact]
+    public async Task BulkUpdateProductsAsync_glasses_updates_fits_and_rebuilds_model_names()
+    {
+        SeedCatalog(out var phone1, out _);
+        var phoneCategory = Context.Categories.Single(c => c.Name == "Phone");
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var phone2 = new Model { ManufacturerId = apple.Id, CategoryId = phoneCategory.Id, Name = "iPhone 16 Pro" };
+        Context.Models.Add(phone2);
+        await Context.SaveChangesAsync();
+
+        var created = await _service.CreateGlassesAsync(new CreateGlassInputModel
+        {
+            SellerId = 1,
+            GlassManufacturerId = apple.Id,
+            CompatibleModelIds = [phone1.Id],
+            Price = 400_000,
+            Count = 2,
+        });
+        Assert.True(created.Succeeded);
+
+        var glassIds = await Context.Products
+            .AsNoTracking()
+            .Where(p => p.GlassProfile != null)
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync();
+        Assert.Equal(2, glassIds.Count);
+
+        var update = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = glassIds,
+            Type = "Glass",
+            UpdateCompatibleModels = true,
+            CompatibleModels = [phone1.Id, phone2.Id],
+            UpdateNotes = true,
+            Notes = "Matte privacy",
+        });
+        Assert.True(update.Succeeded);
+        Assert.True(update.Changed);
+
+        var updatedGlasses = await Context.Products
+            .AsNoTracking()
+            .Include(p => p.ModelNavigation)
+            .Include(p => p.GlassProfile!).ThenInclude(g => g.ModelFits)
+            .Where(p => glassIds.Contains(p.Id))
+            .ToListAsync();
+
+        Assert.All(updatedGlasses, glass =>
+        {
+            Assert.Equal("iPhone 16 / iPhone 16 Pro Glass", glass.ModelNavigation.Name);
+            Assert.Equal("Matte privacy", glass.GlassProfile!.Notes);
+            var fitModelIds = glass.GlassProfile.ModelFits.Where(f => !f.IsDeleted).Select(f => f.ModelId).OrderBy(id => id).ToArray();
+            Assert.Equal(new[] { phone1.Id, phone2.Id }.OrderBy(id => id).ToArray(), fitModelIds);
+        });
+    }
+
+    [Fact]
+    public async Task BulkUpdateProductsAsync_power_banks_updates_ports_and_derives_port_count()
+    {
+        SeedCatalog(out _, out _);
+        var pbCategory = new Category { Name = "PowerBank" };
+        Context.Categories.Add(pbCategory);
+        await Context.SaveChangesAsync();
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var pbModel = new Model { ManufacturerId = apple.Id, CategoryId = pbCategory.Id, Name = "Anker 20K" };
+        Context.Models.Add(pbModel);
+        await Context.SaveChangesAsync();
+
+        var created = await _service.CreatePowerBanksAsync(new CreatePowerBankInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = pbModel.Id,
+            CapacityMah = 20000,
+            MaxWattage = 30,
+            Pd = false,
+            PortCount = 1,
+            PortTypes = [ConnectorTestData.UsbA],
+            Price = 2_000_000,
+            Count = 2,
+        });
+        Assert.True(created.Succeeded);
+
+        var pbIds = await Context.Products
+            .AsNoTracking()
+            .Where(p => p.PowerBankProfile != null)
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync();
+        Assert.Equal(2, pbIds.Count);
+
+        var update = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = pbIds,
+            Type = "Power Bank",
+            UpdateMaxWattage = true,
+            MaxWattage = 65,
+            UpdatePd = true,
+            Pd = true,
+            UpdatePortTypes = true,
+            PortTypes = [ConnectorTestData.UsbC, ConnectorTestData.UsbC, ConnectorTestData.UsbA],
+        });
+        Assert.True(update.Succeeded);
+        Assert.True(update.Changed);
+
+        var updated = await Context.Products
+            .AsNoTracking()
+            .Include(p => p.PowerBankProfile!).ThenInclude(pb => pb.Ports)
+            .Where(p => pbIds.Contains(p.Id))
+            .ToListAsync();
+
+        Assert.All(updated, product =>
+        {
+            Assert.Equal(20000, product.PowerBankProfile!.CapacityMah);
+            Assert.Equal(65, product.PowerBankProfile.MaxWattage);
+            Assert.True(product.PowerBankProfile.Pd);
+            Assert.Equal(3, product.PowerBankProfile.PortCount);
+            var orderedConnectors = product.PowerBankProfile.Ports.OrderBy(pt => pt.PortNumber).Select(pt => pt.ConnectorId).ToArray();
+            Assert.Equal([ConnectorTestData.UsbC, ConnectorTestData.UsbC, ConnectorTestData.UsbA], orderedConnectors);
+        });
+    }
+
+    [Fact]
+    public async Task BulkUpdateProductsAsync_accessories_edits_paid_and_finished_separately_and_rolls_back_atomically_on_error()
+    {
+        SeedCatalog(out _, out _);
+        var cableCategory = new Category { Name = "Cable" };
+        Context.Categories.Add(cableCategory);
+        await Context.SaveChangesAsync();
+        var apple = Context.Manufacturers.Single(m => m.Name == "Apple");
+        var cableModel = new Model { ManufacturerId = apple.Id, CategoryId = cableCategory.Id, Name = "USB-C Pro Cable" };
+        Context.Models.Add(cableModel);
+        await Context.SaveChangesAsync();
+
+        var created = await _service.CreateCablesAsync(new CreateCableInputModel
+        {
+            SellerId = 1,
+            ManufacturerId = apple.Id,
+            ModelId = cableModel.Id,
+            Connector1Id = ConnectorTestData.UsbC,
+            Connector2Id = ConnectorTestData.UsbA,
+            Length = 1.0m,
+            Price = 300_000,
+            ProfitAmount = 100_000,
+            Count = 2,
+        });
+        Assert.True(created.Succeeded);
+
+        var cableIds = await Context.Products
+            .AsNoTracking()
+            .Where(p => p.CableProfile != null)
+            .OrderBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync();
+        Assert.Equal(2, cableIds.Count);
+
+        // Update PaidPrice only -> FinishedPrice remains 400_000
+        var paidUpdate = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = cableIds,
+            Type = "Cable",
+            UpdatePaidPrice = true,
+            PaidPrice = 280_000,
+            UpdateCableLength = true,
+            CableLength = 2.0m,
+        });
+        Assert.True(paidUpdate.Succeeded);
+        Assert.True(paidUpdate.Changed);
+
+        var afterPaid = await Context.Products.AsNoTracking().Include(p => p.Transactions).Include(p => p.CableProfile)
+            .Where(p => cableIds.Contains(p.Id)).ToListAsync();
+        Assert.All(afterPaid, item =>
+        {
+            Assert.Equal(400_000, item.Price);
+            Assert.Equal(280_000, item.Transactions.Single(t => t.Direction == TransactionDirection.Buy).FinishedPrice);
+            Assert.Equal(2.0m, item.CableProfile!.Length);
+        });
+
+        // Clear FinishedPrice to null only -> PaidPrice remains 280_000
+        var clearFinished = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = cableIds,
+            Type = "Cable",
+            UpdateFinishedPrice = true,
+            FinishedPrice = null,
+        });
+        Assert.True(clearFinished.Succeeded);
+        Assert.True(clearFinished.Changed);
+
+        var afterClear = await Context.Products.AsNoTracking().Include(p => p.Transactions)
+            .Where(p => cableIds.Contains(p.Id)).ToListAsync();
+        Assert.All(afterClear, item =>
+        {
+            Assert.Null(item.Price);
+            Assert.Equal(280_000, item.Transactions.Single(t => t.Direction == TransactionDirection.Buy).FinishedPrice);
+        });
+
+        // Add an orphan Cable without Buy transaction -> PaidPrice update is rejected atomically (first two keep old PaidPrice & Length)
+        var orphanCable = TestDataHelpers.CreateProduct(Context);
+        orphanCable.ModelId = cableModel.Id;
+        orphanCable.Price = 500_000;
+        Context.Cables.Add(new Cable { ProductId = orphanCable.Id, Connector1Id = ConnectorTestData.UsbC, Connector2Id = ConnectorTestData.UsbA, Length = 1.0m });
+        await Context.SaveChangesAsync();
+
+        var atomicReject = await _service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = [cableIds[0], orphanCable.Id],
+            Type = "Cable",
+            UpdatePaidPrice = true,
+            PaidPrice = 999_000,
+            UpdateFinishedPrice = true,
+            FinishedPrice = 1_100_000,
+        });
+        Assert.False(atomicReject.Succeeded);
+        Assert.Equal(nameof(BulkEditProductsInputModel.PaidPrice), atomicReject.ErrorField);
+
+        var untouchedFirst = await Context.Products.AsNoTracking().Include(p => p.Transactions).SingleAsync(p => p.Id == cableIds[0]);
+        var untouchedOrphan = await Context.Products.AsNoTracking().SingleAsync(p => p.Id == orphanCable.Id);
+        Assert.Null(untouchedFirst.Price);
+        Assert.Equal(280_000, untouchedFirst.Transactions.Single(t => t.Direction == TransactionDirection.Buy).FinishedPrice);
+        Assert.Equal(500_000, untouchedOrphan.Price);
+    }
 }

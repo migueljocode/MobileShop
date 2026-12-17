@@ -176,7 +176,7 @@
 
 ## Stage 3 — Same-Type Bulk Edit for Shared Properties & Pricing
 
-## [ ] Step 5 — Implement same-type Bulk Edit data contracts and atomic service operations
+## ~~[x] Step 5 — Implement same-type Bulk Edit data contracts and atomic service operations~~
 - Files:
   - inspect: `src/MobileShop.Services/DataServices/Interfaces/IProductsDataService.cs`, `src/MobileShop.Services/DataServices/Api/ApiProductsDataService.cs`, `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs`
   - create: `src/MobileShop.Models/ViewModels/Web/BulkEditProductContextViewModel.cs`, `src/MobileShop.Models/ViewModels/Web/BindModels/BulkEditProductsInputModel.cs`

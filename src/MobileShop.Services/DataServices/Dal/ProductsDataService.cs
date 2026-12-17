@@ -40,9 +40,12 @@ public class ProductsDataService(
         "SecondHandProfile",
         "GuaranteeProfile",
         "PhoneProfile",
+        "PhoneProfile.PartNumberNavigation",
         "TabletProfile",
         "SmartWatchProfile",
         "LaptopProfile",
+        "LaptopProfile.CpuNavigation",
+        "LaptopProfile.GpuNavigation",
         "AppleIdProfile",
         "CableProfile",
         "ChargerProfile",
@@ -2045,6 +2048,746 @@ public class ProductsDataService(
         return new ServiceResult(true, "Product updated successfully.", null, input.ProductId) { Changed = true };
     }
 
+    /// <inheritdoc />
+    public async Task<BulkEditProductContextViewModel> GetProductsForBulkEditAsync(IReadOnlyCollection<int> productIds)
+    {
+        if (productIds is null || productIds.Count == 0)
+            return BulkEditProductContextViewModel.Failure("Select at least one product to edit in bulk.");
+
+        if (productIds.Any(id => id <= 0))
+            return BulkEditProductContextViewModel.Failure("Select valid products to edit in bulk.");
+
+        var distinctIds = productIds.Distinct().ToList();
+        var loaded = new List<Product>(distinctIds.Count);
+        foreach (var id in distinctIds)
+        {
+            var product = await products.FindWithIncludesAsync(id, EditIncludes);
+            if (product is null)
+                return BulkEditProductContextViewModel.Failure("One or more selected products could not be found.");
+            loaded.Add(product);
+        }
+
+        var types = loaded.Select(GetProductType).ToList();
+        if (types.Any(type => type is null))
+            return BulkEditProductContextViewModel.Failure("One or more selected products have an unsupported type.");
+
+        var distinctTypes = types.Select(type => type!).Distinct(StringComparer.Ordinal).ToList();
+        if (distinctTypes.Count != 1)
+            return BulkEditProductContextViewModel.Failure("Select products of the same type to edit them in bulk.");
+
+        var canonicalType = distinctTypes[0];
+        var distinctModelIds = loaded.Select(product => product.ModelId).Distinct().ToList();
+        int? sharedModelId = distinctModelIds.Count == 1 ? distinctModelIds[0] : null;
+        string? sharedManufacturerName = sharedModelId.HasValue
+            ? loaded[0].ModelNavigation.ManufacturerNavigation.Name
+            : null;
+        string? sharedModelName = sharedModelId.HasValue
+            ? loaded[0].ModelNavigation.Name
+            : null;
+
+        var latestBuys = loaded.Select(GetLatestBuyTransaction).ToList();
+        var allHaveBuy = latestBuys.All(buy => buy is not null);
+        var anyHasBuy = latestBuys.Any(buy => buy is not null);
+
+        var summaries = loaded.Select((product, index) =>
+        {
+            var buy = latestBuys[index];
+            return new BulkEditProductSummary(
+                product.Id,
+                canonicalType,
+                BuildBulkSummaryTitle(product, canonicalType),
+                BuildBulkSummaryIdentifier(product, canonicalType),
+                buy?.FinishedPrice,
+                product.Price,
+                buy is not null);
+        }).ToList().AsReadOnly();
+
+        var paidPriceState = allHaveBuy
+            ? ComputeNullableValueFieldState(latestBuys, buy => buy!.FinishedPrice)
+            : new BulkFieldState<long?>(null, anyHasBuy);
+
+        var finishedPriceState = ComputeNullableValueFieldState(loaded, product => product.Price);
+        var notesState = ComputeReferenceFieldState(loaded, product => GetProfileNotes(product, canonicalType), StringComparer.Ordinal);
+
+        var isDeviceType = IsDeviceType(canonicalType);
+        var supportsColorAndGuarantee = SupportsColorAndGuarantee(canonicalType);
+
+        return new BulkEditProductContextViewModel
+        {
+            Succeeded = true,
+            Type = canonicalType,
+            SharedModelId = sharedModelId,
+            SharedManufacturerName = sharedManufacturerName,
+            SharedModelName = sharedModelName,
+            AllHaveBuyTransaction = allHaveBuy,
+            AnyHasBuyTransaction = anyHasBuy,
+            IsDeviceType = isDeviceType,
+            SupportsColorAndGuarantee = supportsColorAndGuarantee,
+            ProductIds = distinctIds.AsReadOnly(),
+            SelectedProducts = summaries,
+            PaidPrice = paidPriceState,
+            FinishedPrice = finishedPriceState,
+            Notes = notesState,
+            ColorId = supportsColorAndGuarantee
+                ? ComputeNullableValueFieldState(loaded, product => product.ColorId)
+                : BulkFieldState<int?>.Empty,
+            IsSecondHand = isDeviceType
+                ? ComputeNullableValueFieldState(loaded, product => (bool?)(product.SecondHandProfile is not null))
+                : BulkFieldState<bool?>.Empty,
+            HasGuarantee = supportsColorAndGuarantee
+                ? ComputeNullableValueFieldState(loaded, product => (bool?)(product.GuaranteeProfile is not null))
+                : BulkFieldState<bool?>.Empty,
+            GuaranteeCorporation = supportsColorAndGuarantee
+                ? ComputeReferenceFieldState(loaded, product => product.GuaranteeProfile?.Corporation, StringComparer.Ordinal)
+                : BulkFieldState<string?>.Empty,
+            GuaranteeExpiry = supportsColorAndGuarantee
+                ? ComputeNullableValueFieldState(loaded, product => product.GuaranteeProfile?.ExpirationDate)
+                : BulkFieldState<DateTime?>.Empty,
+            GuaranteeNotes = supportsColorAndGuarantee
+                ? ComputeReferenceFieldState(loaded, product => product.GuaranteeProfile?.Notes, StringComparer.Ordinal)
+                : BulkFieldState<string?>.Empty,
+            PartNumberId = canonicalType == "Phone" && sharedModelId.HasValue
+                ? ComputeNullableValueFieldState(loaded, product => product.PhoneProfile?.PartNumberId)
+                : BulkFieldState<int?>.Empty,
+            SupportsDualSim = canonicalType == "Phone"
+                ? ComputeNullableValueFieldState(loaded, product => product.PhoneProfile?.SupportsDualSim)
+                : BulkFieldState<bool?>.Empty,
+            SupportsEsim = canonicalType == "Phone"
+                ? ComputeNullableValueFieldState(loaded, product => product.PhoneProfile?.SupportsEsim)
+                : BulkFieldState<bool?>.Empty,
+            Cpu = canonicalType == "Laptop"
+                ? ComputeReferenceFieldState(loaded, product => product.LaptopProfile?.CpuNavigation?.Name, StringComparer.Ordinal)
+                : BulkFieldState<string?>.Empty,
+            Gpu = canonicalType == "Laptop"
+                ? ComputeReferenceFieldState(loaded, product => product.LaptopProfile?.GpuNavigation?.Name, StringComparer.Ordinal)
+                : BulkFieldState<string?>.Empty,
+            DisplaySize = canonicalType == "Laptop"
+                ? ComputeNullableValueFieldState(loaded, product => (decimal?)product.LaptopProfile?.DisplaySize)
+                : BulkFieldState<decimal?>.Empty,
+            Connector1Id = canonicalType == "Cable"
+                ? ComputeNullableValueFieldState(loaded, product => (int?)product.CableProfile?.Connector1Id)
+                : BulkFieldState<int?>.Empty,
+            Connector2Id = canonicalType == "Cable"
+                ? ComputeNullableValueFieldState(loaded, product => (int?)product.CableProfile?.Connector2Id)
+                : BulkFieldState<int?>.Empty,
+            CableLength = canonicalType == "Cable"
+                ? ComputeNullableValueFieldState(loaded, product => (decimal?)product.CableProfile?.Length)
+                : BulkFieldState<decimal?>.Empty,
+            Wattage = canonicalType == "Charger"
+                ? ComputeNullableValueFieldState(loaded, product => (int?)product.ChargerProfile?.Wattage)
+                : BulkFieldState<int?>.Empty,
+            Pd = canonicalType switch
+            {
+                "Charger" => ComputeNullableValueFieldState(loaded, product => (bool?)product.ChargerProfile?.Pd),
+                "Power Bank" => ComputeNullableValueFieldState(loaded, product => (bool?)product.PowerBankProfile?.Pd),
+                _ => BulkFieldState<bool?>.Empty,
+            },
+            PortCount = canonicalType switch
+            {
+                "Charger" => ComputeNullableValueFieldState(loaded, product => (int?)product.ChargerProfile?.PortCount),
+                "Power Bank" => ComputeNullableValueFieldState(loaded, product => (int?)product.PowerBankProfile?.PortCount),
+                _ => BulkFieldState<int?>.Empty,
+            },
+            CapacityMah = canonicalType == "Power Bank"
+                ? ComputeNullableValueFieldState(loaded, product => (int?)product.PowerBankProfile?.CapacityMah)
+                : BulkFieldState<int?>.Empty,
+            MaxWattage = canonicalType == "Power Bank"
+                ? ComputeNullableValueFieldState(loaded, product => (int?)product.PowerBankProfile?.MaxWattage)
+                : BulkFieldState<int?>.Empty,
+            PortTypes = canonicalType == "Power Bank"
+                ? ComputeSequenceFieldState(loaded, product => product.PowerBankProfile?.Ports
+                    .OrderBy(port => port.PortNumber)
+                    .Select(port => port.ConnectorId)
+                    .ToList() ?? [])
+                : new BulkFieldState<IReadOnlyList<int>>([], false),
+            StorageKind = canonicalType == "Portable Storage"
+                ? ComputeNullableValueFieldState(loaded, product => (StorageKind?)product.PortableStorageProfile?.Kind)
+                : BulkFieldState<StorageKind?>.Empty,
+            StorageCapacityId = canonicalType == "Portable Storage"
+                ? ComputeNullableValueFieldState(loaded, product => (int?)product.PortableStorageProfile?.StorageCapacityId)
+                : BulkFieldState<int?>.Empty,
+            Speed = canonicalType == "Portable Storage"
+                ? ComputeNullableValueFieldState(loaded, product => product.PortableStorageProfile?.Speed)
+                : BulkFieldState<int?>.Empty,
+            HeadphoneKind = canonicalType == "Headphone"
+                ? ComputeNullableValueFieldState(loaded, product => (HeadphoneKind?)product.HeadphoneProfile?.Kind)
+                : BulkFieldState<HeadphoneKind?>.Empty,
+            HeadphoneConnection = canonicalType == "Headphone"
+                ? ComputeNullableValueFieldState(loaded, product => (HeadphoneConnection?)product.HeadphoneProfile?.Connection)
+                : BulkFieldState<HeadphoneConnection?>.Empty,
+            HeadphoneNoiseCancelling = canonicalType == "Headphone"
+                ? ComputeNullableValueFieldState(loaded, product => (bool?)product.HeadphoneProfile?.NoiseCancelling)
+                : BulkFieldState<bool?>.Empty,
+            HeadphoneConnectorId = canonicalType == "Headphone"
+                ? ComputeNullableValueFieldState(loaded, product => product.HeadphoneProfile?.ConnectorId)
+                : BulkFieldState<int?>.Empty,
+            HeadphoneHasMicrophone = canonicalType == "Headphone"
+                ? ComputeNullableValueFieldState(loaded, product => product.HeadphoneProfile?.HasMicrophone)
+                : BulkFieldState<bool?>.Empty,
+            CompatibleModels = canonicalType is "Case" or "Glass" or "Camera Lens Protector"
+                ? ComputeSequenceFieldState(loaded, product => GetCompatibleModelIds(product, canonicalType))
+                : new BulkFieldState<IReadOnlyList<int>>([], false),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<ServiceResult> BulkUpdateProductsAsync(BulkEditProductsInputModel input)
+    {
+        if (input.ProductIds is null || input.ProductIds.Count == 0)
+            return new ServiceResult(false, "Select at least one product to edit in bulk.", nameof(input.ProductIds), null);
+
+        if (input.ProductIds.Any(id => id <= 0))
+            return new ServiceResult(false, "Select valid products to edit in bulk.", nameof(input.ProductIds), null);
+
+        var validationResults = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+                input, new System.ComponentModel.DataAnnotations.ValidationContext(input), validationResults, validateAllProperties: true))
+        {
+            var failure = validationResults[0];
+            return new ServiceResult(false, failure.ErrorMessage ?? "The submitted bulk edit data is invalid.",
+                failure.MemberNames.FirstOrDefault(), null);
+        }
+
+        var distinctIds = input.ProductIds.Distinct().ToList();
+        var loadedProducts = new List<Product>(distinctIds.Count);
+        foreach (var id in distinctIds)
+        {
+            var product = await products.FindTrackedWithIncludesAsync(id, EditIncludes);
+            if (product is null)
+                return new ServiceResult(false, "One or more selected products could not be found.", nameof(input.ProductIds), null);
+            loadedProducts.Add(product);
+        }
+
+        var types = loadedProducts.Select(GetProductType).ToList();
+        if (types.Any(type => type is null))
+            return new ServiceResult(false, "One or more selected products have an unsupported type.", nameof(input.Type), null);
+
+        var distinctTypes = types.Select(type => type!).Distinct(StringComparer.Ordinal).ToList();
+        if (distinctTypes.Count != 1)
+            return new ServiceResult(false, "Select products of the same type to edit them in bulk.", nameof(input.ProductIds), null);
+
+        var actualType = distinctTypes[0];
+        if (!string.Equals(NormalizeProductType(input.Type), NormalizeProductType(actualType), StringComparison.Ordinal))
+            return new ServiceResult(false, "The submitted product type does not match the selected products.", nameof(input.Type), null);
+
+        var latestBuys = loadedProducts.ToDictionary(product => product.Id, GetLatestBuyTransaction);
+        if (input.UpdatePaidPrice && input.PaidPrice.HasValue && loadedProducts.Any(product => latestBuys[product.Id] is null))
+            return new ServiceResult(false, "Every selected product must have a purchase transaction to attach a paid price.", nameof(input.PaidPrice), null);
+
+        var supportsColorAndGuarantee = SupportsColorAndGuarantee(actualType);
+        var isDeviceType = IsDeviceType(actualType);
+
+        if (supportsColorAndGuarantee && input.UpdateColorId && input.ColorId is > 0 && await colors.FindAsync(input.ColorId.Value) is null)
+            return new ServiceResult(false, "Selected color not found.", nameof(input.ColorId), null);
+
+        if (isDeviceType && input.UpdateIsSecondHand && !input.IsSecondHand.HasValue)
+            return new ServiceResult(false, "Select Yes or No for second-hand status.", nameof(input.IsSecondHand), null);
+
+        if (input.UpdateGuarantee && input.ClearGuarantee)
+            return new ServiceResult(false, "Cannot both update and clear guarantee in the same request.", nameof(input.ClearGuarantee), null);
+
+        if (supportsColorAndGuarantee && input.UpdateGuarantee && input.GuaranteeExpiry.HasValue &&
+            (input.GuaranteeExpiry.Value.Year < 2000 || input.GuaranteeExpiry.Value.Year > 2100))
+            return new ServiceResult(false, "Guarantee expiry must be between 2000 and 2100.", nameof(input.GuaranteeExpiry), null);
+
+        var sharedModelId = loadedProducts.Select(product => product.ModelId).Distinct().Count() == 1
+            ? loadedProducts[0].ModelId
+            : (int?)null;
+
+        if (actualType == "Phone")
+        {
+            if (input.UpdatePartNumberId)
+            {
+                if (!sharedModelId.HasValue)
+                    return new ServiceResult(false, "Part number can only be edited when all selected phones share the same model.", nameof(input.PartNumberId), null);
+
+                if (input.PartNumberId is > 0)
+                {
+                    var partNumber = await partNumbers.FindAsync(input.PartNumberId.Value);
+                    if (partNumber is null || partNumber.ModelId != sharedModelId.Value)
+                        return new ServiceResult(false, "Selected part number does not belong to the shared phone model.", nameof(input.PartNumberId), null);
+                }
+            }
+
+            if (input.UpdateSupportsDualSim && !input.SupportsDualSim.HasValue)
+                return new ServiceResult(false, "Select Yes or No for Dual SIM support.", nameof(input.SupportsDualSim), null);
+            if (input.UpdateSupportsEsim && !input.SupportsEsim.HasValue)
+                return new ServiceResult(false, "Select Yes or No for eSIM support.", nameof(input.SupportsEsim), null);
+        }
+
+        Cpu? selectedCpu = null;
+        Gpu? selectedGpu = null;
+        if (actualType == "Laptop")
+        {
+            if (input.UpdateCpu)
+            {
+                if (string.IsNullOrWhiteSpace(input.Cpu))
+                    return new ServiceResult(false, "Select a valid CPU.", nameof(input.Cpu), null);
+                selectedCpu = await cpus.FindAsync(cpu => cpu.Name == input.Cpu.Trim());
+                if (selectedCpu is null)
+                    return new ServiceResult(false, "Selected CPU was not found.", nameof(input.Cpu), null);
+            }
+
+            if (input.UpdateGpu && !string.IsNullOrWhiteSpace(input.Gpu))
+            {
+                selectedGpu = await gpus.FindAsync(gpu => gpu.Name == input.Gpu.Trim());
+                if (selectedGpu is null)
+                    return new ServiceResult(false, "Selected GPU was not found.", nameof(input.Gpu), null);
+            }
+
+            if (input.UpdateDisplaySize && (!input.DisplaySize.HasValue || input.DisplaySize <= 0))
+                return new ServiceResult(false, "Display size must be greater than 0.", nameof(input.DisplaySize), null);
+        }
+
+        IReadOnlyList<DropdownOptionViewModel>? liveConnectors = null;
+        if (actualType == "Cable")
+        {
+            if (input.UpdateConnector1Id || input.UpdateConnector2Id)
+                liveConnectors = await GetConnectorsAsync();
+
+            if (input.UpdateConnector1Id && (!input.Connector1Id.HasValue || !IsLiveConnector(liveConnectors!, input.Connector1Id.Value)))
+                return new ServiceResult(false, "Select a valid connector for Connector 1.", nameof(input.Connector1Id), null);
+            if (input.UpdateConnector2Id && (!input.Connector2Id.HasValue || !IsLiveConnector(liveConnectors!, input.Connector2Id.Value)))
+                return new ServiceResult(false, "Select a valid connector for Connector 2.", nameof(input.Connector2Id), null);
+            if (input.UpdateCableLength && (!input.CableLength.HasValue || input.CableLength < 0))
+                return new ServiceResult(false, "Cable length cannot be negative.", nameof(input.CableLength), null);
+        }
+
+        if (actualType == "Charger")
+        {
+            if (input.UpdateWattage && (!input.Wattage.HasValue || input.Wattage < 0))
+                return new ServiceResult(false, "Charger wattage must be non-negative.", nameof(input.Wattage), null);
+            if (input.UpdatePd && !input.Pd.HasValue)
+                return new ServiceResult(false, "Select Yes or No for PD.", nameof(input.Pd), null);
+            if (input.UpdatePortCount && (!input.PortCount.HasValue || input.PortCount <= 0))
+                return new ServiceResult(false, "Port count must be at least 1.", nameof(input.PortCount), null);
+        }
+
+        List<int> parsedPortTypes = [];
+        if (actualType == "Power Bank")
+        {
+            if (input.UpdateCapacityMah && (!input.CapacityMah.HasValue || input.CapacityMah < 0))
+                return new ServiceResult(false, "Power Bank capacity must be non-negative.", nameof(input.CapacityMah), null);
+            if (input.UpdateMaxWattage && (!input.MaxWattage.HasValue || input.MaxWattage < 0))
+                return new ServiceResult(false, "Power Bank max wattage must be non-negative.", nameof(input.MaxWattage), null);
+            if (input.UpdatePd && !input.Pd.HasValue)
+                return new ServiceResult(false, "Select Yes or No for PD.", nameof(input.Pd), null);
+            if (input.UpdatePortTypes)
+            {
+                if (input.PortTypes is null || input.PortTypes.Count == 0)
+                    return new ServiceResult(false, "Add at least one port connector.", nameof(input.PortTypes), null);
+
+                liveConnectors ??= await GetConnectorsAsync();
+                foreach (var portType in input.PortTypes)
+                {
+                    if (!IsLiveConnector(liveConnectors, portType))
+                        return new ServiceResult(false, "Select a valid connector for every port.", nameof(input.PortTypes), null);
+                    parsedPortTypes.Add(portType);
+                }
+            }
+        }
+
+        if (actualType == "Portable Storage")
+        {
+            if (input.UpdateStorageKind && (!input.StorageKind.HasValue || !Enum.IsDefined(input.StorageKind.Value)))
+                return new ServiceResult(false, "Select a valid storage kind.", nameof(input.StorageKind), null);
+            if (input.UpdateStorageCapacityId &&
+                (!input.StorageCapacityId.HasValue || await storageCapacities.FindAsync(input.StorageCapacityId.Value) is null))
+                return new ServiceResult(false, "Select a valid storage capacity.", nameof(input.StorageCapacityId), null);
+            if (input.UpdateSpeed && input.Speed is < 0)
+                return new ServiceResult(false, "Storage speed cannot be negative.", nameof(input.Speed), null);
+        }
+
+        if (actualType == "Headphone")
+        {
+            if (input.UpdateHeadphoneKind && (!input.HeadphoneKind.HasValue || !Enum.IsDefined(input.HeadphoneKind.Value)))
+                return new ServiceResult(false, "Select a valid headphone kind.", nameof(input.HeadphoneKind), null);
+            if (input.UpdateHeadphoneConnection && (!input.HeadphoneConnection.HasValue || !Enum.IsDefined(input.HeadphoneConnection.Value)))
+                return new ServiceResult(false, "Select a valid headphone connection.", nameof(input.HeadphoneConnection), null);
+            if (input.UpdateHeadphoneNoiseCancelling && !input.HeadphoneNoiseCancelling.HasValue)
+                return new ServiceResult(false, "Select Yes or No for noise cancelling.", nameof(input.HeadphoneNoiseCancelling), null);
+            if (input.UpdateHeadphoneConnectorId && input.HeadphoneConnectorId.HasValue)
+            {
+                liveConnectors ??= await GetConnectorsAsync();
+                if (!IsLiveConnector(liveConnectors, input.HeadphoneConnectorId.Value))
+                    return new ServiceResult(false, "Select a valid connector.", nameof(input.HeadphoneConnectorId), null);
+            }
+        }
+
+        List<Model>? selectedCompatibleModels = null;
+        Category? derivedFitCategory = null;
+        if (actualType is "Case" or "Glass" or "Camera Lens Protector" && input.UpdateCompatibleModels)
+        {
+            if (actualType is "Glass" or "Camera Lens Protector" && (input.CompatibleModels is null || input.CompatibleModels.Count == 0))
+                return new ServiceResult(false, "Add at least one compatible phone.", nameof(input.CompatibleModels), null);
+
+            selectedCompatibleModels = [];
+            var selectedIds = new HashSet<int>();
+            foreach (var modelId in input.CompatibleModels ?? [])
+            {
+                if (modelId <= 0 || !selectedIds.Add(modelId))
+                    return new ServiceResult(false, "Compatible model IDs must be positive and distinct.", nameof(input.CompatibleModels), null);
+                var model = await models.FindAsync(item => item.Id == modelId && item.CategoryNavigation.Name == PhoneCategoryName);
+                if (model is null)
+                    return new ServiceResult(false, "Every compatible model must be an existing phone model.", nameof(input.CompatibleModels), null);
+                selectedCompatibleModels.Add(model);
+            }
+
+            if (actualType == "Glass")
+            {
+                derivedFitCategory = await GetOrCreateCategoryAsync("Glass");
+                if (derivedFitCategory is null)
+                    return new ServiceResult(false, "The 'Glass' category could not be saved.", nameof(input.CompatibleModels), null);
+            }
+            else if (actualType == "Camera Lens Protector")
+            {
+                derivedFitCategory = await GetOrCreateCategoryAsync("CameraLensProtector");
+                if (derivedFitCategory is null)
+                    return new ServiceResult(false, "The 'CameraLensProtector' category could not be saved.", nameof(input.CompatibleModels), null);
+            }
+        }
+
+        var beforeStates = loadedProducts.Select(product => CaptureEditableState(product, actualType)).ToList();
+        var resolvedDerivedModelsByManufacturer = new Dictionary<int, Model>();
+
+        foreach (var product in loadedProducts)
+        {
+            if (input.UpdateFinishedPrice)
+                product.Price = input.FinishedPrice;
+
+            if (input.UpdatePaidPrice)
+            {
+                var latestBuy = latestBuys[product.Id];
+                if (latestBuy is not null)
+                    latestBuy.FinishedPrice = input.PaidPrice;
+            }
+
+            if (supportsColorAndGuarantee && input.UpdateColorId)
+                product.ColorId = input.ColorId is > 0 ? input.ColorId.Value : null;
+
+            if (isDeviceType && input.UpdateIsSecondHand)
+            {
+                if (input.IsSecondHand!.Value)
+                {
+                    if (product.SecondHandProfile is not null)
+                    {
+                        product.SecondHandProfile.IsDeleted = false;
+                    }
+                    else
+                    {
+                        product.SecondHandProfile = new SecondHand
+                        {
+                            ProductId = product.Id,
+                            TestPeriodDays = 30,
+                            UsedDurationDays = 0,
+                        };
+                    }
+                }
+                else if (product.SecondHandProfile is not null)
+                {
+                    product.SecondHandProfile.IsDeleted = true;
+                }
+            }
+
+            if (supportsColorAndGuarantee)
+            {
+                if (input.ClearGuarantee)
+                {
+                    if (product.GuaranteeProfile is not null)
+                        product.GuaranteeProfile.IsDeleted = true;
+                }
+                else if (input.UpdateGuarantee)
+                {
+                    if (product.GuaranteeProfile is not null)
+                        product.GuaranteeProfile.IsDeleted = false;
+                    product.GuaranteeProfile ??= new Guarantee { ProductId = product.Id, StartDate = DateTime.Today };
+                    product.GuaranteeProfile.Corporation = string.IsNullOrWhiteSpace(input.GuaranteeCorporation)
+                        ? "Shop Warranty"
+                        : input.GuaranteeCorporation.Trim();
+                    product.GuaranteeProfile.ExpirationDate = input.GuaranteeExpiry ?? DateTime.Today.AddYears(1);
+                    product.GuaranteeProfile.Notes = NormalizeNote(input.GuaranteeNotes);
+                }
+            }
+
+            if (input.UpdateNotes)
+                SetProfileNotes(product, actualType, NormalizeNote(input.Notes));
+
+            switch (actualType)
+            {
+                case "Phone":
+                    if (input.UpdatePartNumberId)
+                        product.PhoneProfile!.PartNumberId = input.PartNumberId is > 0 ? input.PartNumberId.Value : null;
+                    if (input.UpdateSupportsDualSim)
+                        product.PhoneProfile!.SupportsDualSim = input.SupportsDualSim!.Value;
+                    if (input.UpdateSupportsEsim)
+                        product.PhoneProfile!.SupportsEsim = input.SupportsEsim!.Value;
+                    break;
+
+                case "Laptop":
+                    if (input.UpdateCpu && selectedCpu is not null)
+                        product.LaptopProfile!.CpuId = selectedCpu.Id;
+                    if (input.UpdateGpu)
+                        product.LaptopProfile!.GpuId = selectedGpu?.Id;
+                    if (input.UpdateDisplaySize)
+                        product.LaptopProfile!.DisplaySize = input.DisplaySize!.Value;
+                    break;
+
+                case "Cable":
+                    if (input.UpdateConnector1Id)
+                        product.CableProfile!.Connector1Id = input.Connector1Id!.Value;
+                    if (input.UpdateConnector2Id)
+                        product.CableProfile!.Connector2Id = input.Connector2Id!.Value;
+                    if (input.UpdateCableLength)
+                        product.CableProfile!.Length = input.CableLength!.Value;
+                    break;
+
+                case "Charger":
+                    if (input.UpdateWattage)
+                        product.ChargerProfile!.Wattage = input.Wattage!.Value;
+                    if (input.UpdatePd)
+                        product.ChargerProfile!.Pd = input.Pd!.Value;
+                    if (input.UpdatePortCount)
+                        product.ChargerProfile!.PortCount = input.PortCount!.Value;
+                    break;
+
+                case "Power Bank":
+                    if (input.UpdateCapacityMah)
+                        product.PowerBankProfile!.CapacityMah = input.CapacityMah!.Value;
+                    if (input.UpdateMaxWattage)
+                        product.PowerBankProfile!.MaxWattage = input.MaxWattage!.Value;
+                    if (input.UpdatePd)
+                        product.PowerBankProfile!.Pd = input.Pd!.Value;
+                    if (input.UpdatePortTypes)
+                    {
+                        product.PowerBankProfile!.PortCount = parsedPortTypes.Count;
+                        product.PowerBankProfile.Ports.Clear();
+                        for (var index = 0; index < parsedPortTypes.Count; index++)
+                        {
+                            product.PowerBankProfile.Ports.Add(new PowerBankPort
+                            {
+                                PowerBankNavigation = product.PowerBankProfile,
+                                PortNumber = index + 1,
+                                ConnectorId = parsedPortTypes[index],
+                            });
+                        }
+                    }
+                    break;
+
+                case "Portable Storage":
+                    if (input.UpdateStorageKind)
+                        product.PortableStorageProfile!.Kind = input.StorageKind!.Value;
+                    if (input.UpdateStorageCapacityId)
+                        product.PortableStorageProfile!.StorageCapacityId = input.StorageCapacityId!.Value;
+                    if (input.UpdateSpeed)
+                        product.PortableStorageProfile!.Speed = input.Speed;
+                    break;
+
+                case "Headphone":
+                    if (input.UpdateHeadphoneKind)
+                        product.HeadphoneProfile!.Kind = input.HeadphoneKind!.Value;
+                    if (input.UpdateHeadphoneConnection)
+                        product.HeadphoneProfile!.Connection = input.HeadphoneConnection!.Value;
+                    if (input.UpdateHeadphoneNoiseCancelling)
+                        product.HeadphoneProfile!.NoiseCancelling = input.HeadphoneNoiseCancelling!.Value;
+                    if (input.UpdateHeadphoneConnectorId)
+                        product.HeadphoneProfile!.ConnectorId = input.HeadphoneConnectorId is > 0 ? input.HeadphoneConnectorId.Value : null;
+                    if (input.UpdateHeadphoneHasMicrophone)
+                        product.HeadphoneProfile!.HasMicrophone = input.HeadphoneHasMicrophone;
+                    break;
+
+                case "Case":
+                    if (selectedCompatibleModels is not null)
+                        SynchronizeCaseModelFits(product.CaseProfile!, selectedCompatibleModels);
+                    break;
+
+                case "Glass":
+                    if (selectedCompatibleModels is not null)
+                    {
+                        SynchronizeGlassModelFits(product.GlassProfile!, selectedCompatibleModels);
+                        var glassModelName = GlassModelNaming.Build(selectedCompatibleModels.Select(model => model.Name).ToList());
+                        if (!string.Equals(product.ModelNavigation.Name, glassModelName, StringComparison.Ordinal))
+                        {
+                            var targetModel = await ResolveOrCreateDerivedModelAsync(
+                                product.ModelNavigation.ManufacturerId,
+                                derivedFitCategory!.Id,
+                                glassModelName,
+                                resolvedDerivedModelsByManufacturer);
+                            product.ModelId = targetModel.Id;
+                            product.ModelNavigation = targetModel;
+                        }
+                    }
+                    break;
+
+                case "Camera Lens Protector":
+                    if (selectedCompatibleModels is not null)
+                    {
+                        SynchronizeCameraLensProtectorModelFits(product.CameraLensProtectorProfile!, selectedCompatibleModels);
+                        var protectorModelName = GlassModelNaming.Build(selectedCompatibleModels.Select(model => model.Name).ToList(), " Camera Lens Protector");
+                        if (!string.Equals(product.ModelNavigation.Name, protectorModelName, StringComparison.Ordinal))
+                        {
+                            var targetModel = await ResolveOrCreateDerivedModelAsync(
+                                product.ModelNavigation.ManufacturerId,
+                                derivedFitCategory!.Id,
+                                protectorModelName,
+                                resolvedDerivedModelsByManufacturer);
+                            product.ModelId = targetModel.Id;
+                            product.ModelNavigation = targetModel;
+                        }
+                    }
+                    break;
+            }
+        }
+
+        var hasAnyChange = loadedProducts
+            .Select((product, index) => !string.Equals(beforeStates[index], CaptureEditableState(product, actualType), StringComparison.Ordinal))
+            .Any(changed => changed);
+
+        if (!hasAnyChange)
+            return new ServiceResult(true, "No changes were made.", null, loadedProducts[0].Id) { Changed = false };
+
+        await products.SaveChangesAsync();
+        Logger.LogInformation("Bulk updated {Count} {Type} products: {Ids}", loadedProducts.Count, actualType, string.Join(",", distinctIds));
+        return new ServiceResult(true, $"Updated {loadedProducts.Count} products successfully.", null, loadedProducts[0].Id) { Changed = true };
+    }
+
+    private async Task<Model> ResolveOrCreateDerivedModelAsync(
+        int manufacturerId,
+        int categoryId,
+        string modelName,
+        IDictionary<int, Model> cache)
+    {
+        if (cache.TryGetValue(manufacturerId, out var cached))
+            return cached;
+
+        var existing = await models.FindAsync(model =>
+            model.ManufacturerId == manufacturerId &&
+            model.CategoryId == categoryId &&
+            model.Name == modelName);
+
+        if (existing is not null)
+        {
+            cache[manufacturerId] = existing;
+            return existing;
+        }
+
+        var created = new Model
+        {
+            ManufacturerId = manufacturerId,
+            CategoryId = categoryId,
+            Name = modelName,
+        };
+        await models.AddAsync(created, persist: false);
+        cache[manufacturerId] = created;
+        return created;
+    }
+
+    private static Transaction? GetLatestBuyTransaction(Product product) =>
+        product.Transactions
+            .Where(transaction => !transaction.IsDeleted && transaction.Direction == TransactionDirection.Buy)
+            .OrderByDescending(transaction => transaction.Date)
+            .ThenByDescending(transaction => transaction.Id)
+            .FirstOrDefault();
+
+    private static BulkFieldState<T?> ComputeNullableValueFieldState<TSource, T>(
+        IReadOnlyList<TSource> items,
+        Func<TSource, T?> selector) where T : struct
+    {
+        var first = selector(items[0]);
+        for (var i = 1; i < items.Count; i++)
+        {
+            if (!EqualityComparer<T?>.Default.Equals(first, selector(items[i])))
+                return new BulkFieldState<T?>(null, true);
+        }
+
+        return new BulkFieldState<T?>(first, false);
+    }
+
+    private static BulkFieldState<T?> ComputeReferenceFieldState<TSource, T>(
+        IReadOnlyList<TSource> items,
+        Func<TSource, T?> selector,
+        IEqualityComparer<T?> comparer) where T : class
+    {
+        var first = selector(items[0]);
+        for (var i = 1; i < items.Count; i++)
+        {
+            if (!comparer.Equals(first, selector(items[i])))
+                return new BulkFieldState<T?>(null, true);
+        }
+
+        return new BulkFieldState<T?>(first, false);
+    }
+
+    private static BulkFieldState<IReadOnlyList<int>> ComputeSequenceFieldState(
+        IReadOnlyList<Product> items,
+        Func<Product, IReadOnlyList<int>> selector)
+    {
+        var first = selector(items[0]);
+        for (var i = 1; i < items.Count; i++)
+        {
+            if (!first.SequenceEqual(selector(items[i])))
+                return new BulkFieldState<IReadOnlyList<int>>([], true);
+        }
+
+        return new BulkFieldState<IReadOnlyList<int>>(first, false);
+    }
+
+    private static IReadOnlyList<int> GetCompatibleModelIds(Product product, string type) => type switch
+    {
+        "Case" => product.CaseProfile?.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToList() ?? [],
+        "Glass" => product.GlassProfile?.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToList() ?? [],
+        "Camera Lens Protector" => product.CameraLensProtectorProfile?.ModelFits.Where(fit => !fit.IsDeleted).Select(fit => fit.ModelId).OrderBy(id => id).ToList() ?? [],
+        _ => [],
+    };
+
+    private static string BuildBulkSummaryTitle(Product product, string type) => type == "Apple ID"
+        ? "Apple ID"
+        : $"{product.ModelNavigation.ManufacturerNavigation.Name} {product.ModelNavigation.Name}";
+
+    private static string BuildBulkSummaryIdentifier(Product product, string type) => type switch
+    {
+        "Phone" => "IMEI: " + (product.PhoneProfile?.IMEI1 ?? product.Barcode),
+        "Apple ID" => product.AppleIdProfile?.Email ?? product.Barcode,
+        _ => "Barcode: " + product.Barcode,
+    };
+
+    private static string? GetProfileNotes(Product product, string type) => type switch
+    {
+        "Phone" => product.PhoneProfile?.Notes,
+        "Tablet" => product.TabletProfile?.Notes,
+        "Smart Watch" => product.SmartWatchProfile?.Notes,
+        "Laptop" => product.LaptopProfile?.Notes,
+        "Apple ID" => product.AppleIdProfile?.Notes,
+        "Cable" => product.CableProfile?.Notes,
+        "Charger" => product.ChargerProfile?.Notes,
+        "Power Bank" => product.PowerBankProfile?.Notes,
+        "Portable Storage" => product.PortableStorageProfile?.Notes,
+        "Headphone" => product.HeadphoneProfile?.Notes,
+        "Case" => product.CaseProfile?.Notes,
+        "Glass" => product.GlassProfile?.Notes,
+        "Camera Lens Protector" => product.CameraLensProtectorProfile?.Notes,
+        _ => null,
+    };
+
+    private static void SetProfileNotes(Product product, string type, string? notes)
+    {
+        switch (type)
+        {
+            case "Phone": product.PhoneProfile!.Notes = notes; break;
+            case "Tablet": product.TabletProfile!.Notes = notes; break;
+            case "Smart Watch": product.SmartWatchProfile!.Notes = notes; break;
+            case "Laptop": product.LaptopProfile!.Notes = notes; break;
+            case "Apple ID": product.AppleIdProfile!.Notes = notes; break;
+            case "Cable": product.CableProfile!.Notes = notes; break;
+            case "Charger": product.ChargerProfile!.Notes = notes; break;
+            case "Power Bank": product.PowerBankProfile!.Notes = notes; break;
+            case "Portable Storage": product.PortableStorageProfile!.Notes = notes; break;
+            case "Headphone": product.HeadphoneProfile!.Notes = notes; break;
+            case "Case": product.CaseProfile!.Notes = notes; break;
+            case "Glass": product.GlassProfile!.Notes = notes; break;
+            case "Camera Lens Protector": product.CameraLensProtectorProfile!.Notes = notes; break;
+        }
+    }
+
 
     private static void SynchronizeCaseModelFits(Case profile, IReadOnlyCollection<Model> selectedModels)
     {
@@ -2110,7 +2853,15 @@ public class ProductsDataService(
     {
         object? typeSpecific = type switch
         {
-            "Phone" => new { product.PhoneProfile!.IMEI1, product.PhoneProfile.IMEI2, product.PhoneProfile.PartNumberId, product.PhoneProfile.Notes },
+            "Phone" => new
+            {
+                product.PhoneProfile!.IMEI1,
+                product.PhoneProfile.IMEI2,
+                product.PhoneProfile.PartNumberId,
+                product.PhoneProfile.SupportsDualSim,
+                product.PhoneProfile.SupportsEsim,
+                product.PhoneProfile.Notes
+            },
             "Tablet" => new { product.TabletProfile!.Notes },
             "Smart Watch" => new { product.SmartWatchProfile!.Notes },
             "Laptop" => new { product.LaptopProfile!.CpuId, product.LaptopProfile.GpuId, product.LaptopProfile.DisplaySize, product.LaptopProfile.Notes },
@@ -2150,8 +2901,8 @@ public class ProductsDataService(
             _ => null
         };
 
-        var secondHand = IsDeviceType(type) && product.SecondHandProfile is not null;
-        var guarantee = SupportsColorAndGuarantee(type) && product.GuaranteeProfile is not null
+        var secondHand = IsDeviceType(type) && product.SecondHandProfile is { IsDeleted: false };
+        var guarantee = SupportsColorAndGuarantee(type) && product.GuaranteeProfile is { IsDeleted: false }
             ? new { product.GuaranteeProfile.StartDate, product.GuaranteeProfile.ExpirationDate, product.GuaranteeProfile.Corporation, product.GuaranteeProfile.Notes }
             : null;
 
