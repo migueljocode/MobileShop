@@ -1,4 +1,4 @@
 - [x] ~~Stage 1 — Nullable pricing schema, optional Buy pricing, separate Edit Paid/Finished prices, and Unpriced Sell gating (DAL/Services)~~
 - [x] ~~Stage 2 — Optional Buy pricing, separate Edit pricing, and Mandatory Sell pricing Web UI and tests~~
 - [x] ~~Stage 3 — Same-type Bulk Edit for shared properties and separate pricing (Service, Web UI, and tests)~~
-- [ ] Stage 4 — End-to-end SQLite workflow tests, migration checks, and solution-wide quality verification
+- [x] ~~Stage 4 — End-to-end SQLite workflow tests, migration checks, and solution-wide quality verification~~
