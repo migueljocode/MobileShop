@@ -151,7 +151,7 @@
 - Risk: MEDIUM
 - Confidence: HIGH
 
-## [ ] Step 4 — Enforce mandatory Sell price and unpriced blocking in Transactions/Sell UI and PageModel tests
+## ~~[x] Step 4 — Enforce mandatory Sell price and unpriced blocking in Transactions/Sell UI and PageModel tests~~
 - Files:
   - inspect: `src/MobileShop.Web/Pages/Transactions/Sell.cshtml`, `src/MobileShop.Web/Pages/Transactions/Sell.cshtml.cs`, `src/MobileShop.Web/wwwroot/js/product-picker.js`, `src/MobileShop.Tests/Web/Pages/Transactions/RecordModelTests.cs`
   - modify: `src/MobileShop.Web/Pages/Transactions/Sell.cshtml`, `src/MobileShop.Web/Pages/Transactions/Sell.cshtml.cs`, `src/MobileShop.Web/wwwroot/js/product-picker.js`, `src/MobileShop.Tests/Web/Pages/Transactions/RecordModelTests.cs`

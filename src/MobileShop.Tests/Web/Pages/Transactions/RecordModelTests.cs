@@ -159,6 +159,81 @@ public class RecordModelTests : RepoTestBase
         Assert.NotNull(sellModel.Message);
     }
 
+    [Fact]
+    public async Task Sell_null_price_is_rejected_by_model_validation_and_service_guard()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var customer = AddCustomer("Sara", "Ahmadi");
+        var product = TestDataHelpers.CreateProduct(Context);
+
+        var annotatedModel = new SellModel(CreateService(), null!)
+        {
+            Input = new SellInputModel { ProductId = product.Id, CustomerId = customer.Id, Price = null }
+        };
+        ValidateInput(annotatedModel);
+        Assert.IsType<PageResult>(await annotatedModel.OnPostAsync());
+        Assert.False(annotatedModel.ModelState.IsValid);
+        Assert.Contains(annotatedModel.ModelState["Input.Price"]!.Errors, e => e.ErrorMessage == "Finished price is required.");
+
+        var serviceGuardedModel = new SellModel(CreateService(), null!)
+        {
+            Input = new SellInputModel { ProductId = product.Id, CustomerId = customer.Id, Price = null }
+        };
+        Assert.IsType<PageResult>(await serviceGuardedModel.OnPostAsync());
+        Assert.Contains(serviceGuardedModel.ModelState["Input.Price"]!.Errors, e => e.ErrorMessage == "Finished price is required.");
+        Assert.Empty(Context.Transactions);
+    }
+
+    [Fact]
+    public async Task Sell_unpriced_product_is_excluded_from_picker_and_rejected_on_post()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var customer = AddCustomer("Sara", "Ahmadi");
+        var unpriced = TestDataHelpers.CreateProduct(Context);
+        unpriced.Price = null;
+        Context.Phones.Add(new Phone { ProductId = unpriced.Id, IMEI1 = "123456789012345" });
+        await Context.SaveChangesAsync();
+
+        var getModel = new SellModel(CreateService(), null!);
+        Assert.IsType<PageResult>(await getModel.OnGetAsync());
+        Assert.DoesNotContain(getModel.Products, p => p.ProductId == unpriced.Id);
+
+        var postModel = new SellModel(CreateService(), null!)
+        {
+            Input = new SellInputModel { ProductId = unpriced.Id, CustomerId = customer.Id, Price = 250 }
+        };
+        Assert.IsType<PageResult>(await postModel.OnPostAsync());
+        Assert.Contains(
+            postModel.ModelState["Input.ProductId"]!.Errors,
+            e => e.ErrorMessage == "This product has no price yet. Edit the product to set a finished price before selling.");
+        Assert.Empty(Context.Transactions);
+    }
+
+    [Fact]
+    public async Task Sell_zero_price_product_stays_selectable_and_completes_sale()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var customer = AddCustomer("Sara", "Ahmadi");
+        var zeroPriced = TestDataHelpers.CreateProduct(Context);
+        zeroPriced.Price = 0;
+        Context.Phones.Add(new Phone { ProductId = zeroPriced.Id, IMEI1 = "987654321098765" });
+        await Context.SaveChangesAsync();
+
+        var getModel = new SellModel(CreateService(), null!);
+        Assert.IsType<PageResult>(await getModel.OnGetAsync());
+        var item = Assert.Single(getModel.Products, p => p.ProductId == zeroPriced.Id);
+        Assert.Equal(0L, item.SuggestedPrice);
+
+        var postModel = new SellModel(CreateService(), null!)
+        {
+            Input = new SellInputModel { ProductId = zeroPriced.Id, CustomerId = customer.Id, Price = 0 }
+        };
+        ValidateInput(postModel);
+        Assert.IsType<PageResult>(await postModel.OnPostAsync());
+        Assert.True(postModel.ModelState.IsValid);
+        Assert.Equal("Sale recorded successfully.", postModel.Message);
+    }
+
     /// <summary>
     /// Runs data-annotation validation against the Input property the way MVC's model binder
     /// would, populating ModelState so attribute-driven errors can be asserted.

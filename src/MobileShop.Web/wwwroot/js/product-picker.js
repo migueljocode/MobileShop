@@ -170,10 +170,12 @@ document.addEventListener('DOMContentLoaded', function () {
             closeResults();
 
             clearSuggestedPrice();
-            var price = option.suggestedPrice ?? option.SuggestedPrice;
-            var suggested = price == null || !Number.isFinite(Number(price)) ? '' : String(price);
+            var rawPrice = option.suggestedPrice ?? option.SuggestedPrice;
+            var suggested = rawPrice === null || rawPrice === undefined || String(rawPrice).trim() === '' || !Number.isFinite(Number(rawPrice))
+                ? ''
+                : String(Number(rawPrice));
             selectedSuggestedPrice = suggested;
-            if (suggested) {
+            if (suggested !== '') {
                 priceInput.value = suggested;
                 window.formatMoneyInput(priceInput);
             }

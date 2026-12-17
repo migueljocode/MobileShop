@@ -24,7 +24,12 @@ public class SellModel(
         var result = await dataService.RecordSellAsync(Input);
         if (!result.Succeeded)
         {
-            ModelState.AddModelError(string.Empty, result.Message!);
+            var key = string.IsNullOrWhiteSpace(result.ErrorField)
+                ? string.Empty
+                : result.ErrorField.StartsWith("Input.", StringComparison.Ordinal)
+                    ? result.ErrorField
+                    : $"Input.{result.ErrorField}";
+            ModelState.AddModelError(key, result.Message!);
             return Page();
         }
         ModelState.Clear();
