@@ -1,6 +1,6 @@
-- Commit: `c3326a8` — `feat(services): allow optional buy pricing, separate edit prices, and sell guard`
-- Verification: `Action: #842 — Build and test Success` (0 warnings/errors, 739 passed / 0 failed / 739 total; `Log utility` on ubuntu-24.04, windows-2025, and macos-latest all Success). Local `dotnet build src/MobileShop.slnx --no-restore --nologo` succeeded (0 warnings, 0 errors).
-- Limitations: None (`Edit.cshtml` and `Edit.cshtml.cs` received only minimal compile-compatibility updates; full writable FinishedPrice UI and separate-pricing JS arrive in Step 3).
+- Commit: `3136565` — `feat(web): wire separate Edit/Details pricing and optional Create pricing UI`
+- Verification: `Action: #843 — Build and test Success` (0 warnings/errors, 744 passed / 0 failed / 744 total; `Log utility` on ubuntu-24.04, windows-2025, and macos-latest all Success). Local `dotnet build src/MobileShop.slnx --nologo` succeeded (0 warnings, 0 errors).
+- Limitations: None
 - Friction noted: None
 - Problems: None
 - Status: COMPLETE
