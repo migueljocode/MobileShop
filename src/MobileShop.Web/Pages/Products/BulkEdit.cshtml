@@ -1,0 +1,282 @@
+@page
+@model MobileShop.Web.Pages.Products.BulkEditModel
+@{
+    ViewData["Title"] = "Bulk edit products";
+    var backRoute = Model.BuildReturnRouteDictionary();
+}
+
+<div class="page-head">
+    <div>
+        @if (Model.BulkContext.Succeeded)
+        {
+            <h1 class="page-head__title">Bulk edit @Model.BulkContext.Type (@Model.BulkContext.SelectedProducts.Count)</h1>
+            @if (!string.IsNullOrWhiteSpace(Model.BulkContext.SharedManufacturerName) && !string.IsNullOrWhiteSpace(Model.BulkContext.SharedModelName))
+            {
+                <p class="page-head__sub">Shared model: @Model.BulkContext.SharedManufacturerName @Model.BulkContext.SharedModelName</p>
+            }
+            else if (Model.BulkContext.Type != "Apple ID")
+            {
+                <p class="page-head__sub">Across multiple models — unique item fields remain unchanged.</p>
+            }
+        }
+        else
+        {
+            <h1 class="page-head__title">Bulk edit products</h1>
+        }
+    </div>
+    <div class="page-head__actions">
+        <a asp-page="/Products/Index" asp-all-route-data="backRoute" class="btn btn-outline-secondary">Back to products</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.LoadError) || !Model.BulkContext.Succeeded)
+{
+    <div class="alert alert-danger" role="alert">
+        @(Model.LoadError ?? Model.BulkContext.ErrorMessage ?? "Select products of the same type to edit them in bulk.")
+    </div>
+    <a asp-page="/Products/Index" asp-all-route-data="backRoute" class="btn btn-outline-secondary">Back to products</a>
+}
+else
+{
+    <div class="form-section">
+        <h2 class="form-section__title">Selected items (@Model.BulkContext.SelectedProducts.Count)</h2>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Title</th>
+                        <th scope="col">Identifier</th>
+                        <th scope="col" class="num">Paid price</th>
+                        <th scope="col" class="num">Finished price</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.BulkContext.SelectedProducts)
+                    {
+                        <tr>
+                            <td dir="auto">@item.Title</td>
+                            <td dir="auto" class="num">@item.Identifier</td>
+                            <td class="num">@(item.HasBuyTransaction ? (item.PaidPrice.HasValue ? item.PaidPrice.Value.ToIrr() : "Unpriced") : "N/A")</td>
+                            <td class="num">@(item.FinishedPrice.HasValue ? item.FinishedPrice.Value.ToIrr() : "Unpriced")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <form method="post" class="row g-3" id="productBulkEditForm" data-separate-pricing>
+        @Html.AntiForgeryToken()
+        @foreach (var id in Model.BulkContext.ProductIds)
+        {
+            <input type="hidden" name="Input.ProductIds" value="@id" />
+        }
+        <input type="hidden" asp-for="Input.Type" />
+        <input type="hidden" asp-for="Type" />
+        <input type="hidden" asp-for="PartNumberId" />
+        <input type="hidden" asp-for="Availability" />
+        <input type="hidden" asp-for="ManufacturerId" />
+        <input type="hidden" asp-for="ModelId" />
+        <input type="hidden" asp-for="SortBy" />
+        <input type="hidden" asp-for="SortDirection" />
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="col-12">
+                <div class="alert alert-danger" role="alert">
+                    <strong>Could not save bulk changes.</strong> Fix the issues below and try again.
+                    <div asp-validation-summary="All" class="mb-0 mt-2"></div>
+                </div>
+            </div>
+        }
+
+        <div class="form-section col-12">
+            <h2 class="form-section__title">Pricing</h2>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="form-check mb-1">
+                        @if (Model.BulkContext.AllHaveBuyTransaction)
+                        {
+                            <input class="form-check-input" asp-for="Input.UpdatePaidPrice" data-bulk-toggle />
+                        }
+                        else
+                        {
+                            <input class="form-check-input" asp-for="Input.UpdatePaidPrice" data-bulk-toggle disabled />
+                        }
+                        <label class="form-check-label" asp-for="Input.UpdatePaidPrice">Apply paid price</label>
+                    </div>
+                    <label asp-for="Input.PaidPrice" class="form-label">Paid price (Toman)</label>
+                    @if (Model.BulkContext.AllHaveBuyTransaction)
+                    {
+                        <input asp-for="Input.PaidPrice"
+                               class="form-control"
+                               data-price
+                               data-bulk-target="Input_UpdatePaidPrice"
+                               inputmode="numeric"
+                               step="1"
+                               min="0"
+                               max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                        @if (Model.BulkContext.PaidPrice.IsMixed)
+                        {
+                            <span class="form-text text-warning">Mixed values — unchanged unless applied.</span>
+                        }
+                    }
+                    else
+                    {
+                        <input asp-for="Input.PaidPrice"
+                               class="form-control"
+                               data-price
+                               inputmode="numeric"
+                               step="1"
+                               min="0"
+                               max="@MobileShop.Models.Settings.MoneyLimits.MaxRials"
+                               disabled />
+                        <span class="form-text text-muted">At least one selected product has no purchase transaction.</span>
+                    }
+                    <span asp-validation-for="Input.PaidPrice" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-3">
+                    <label for="bulkProfitPercent" class="form-label">Profit %</label>
+                    <div class="input-group mt-4">
+                        <input id="bulkProfitPercent" class="form-control" value="@Model.ProfitPercent" data-percent />
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label for="bulkProfitAmount" class="form-label">Profit amount (Toman)</label>
+                    <div class="input-group mt-4">
+                        <span class="input-group-text">Toman</span>
+                        <input id="bulkProfitAmount" class="form-control" value="@Model.ProfitAmount" data-amount inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" asp-for="Input.UpdateFinishedPrice" data-bulk-toggle />
+                        <label class="form-check-label" asp-for="Input.UpdateFinishedPrice">Apply finished price</label>
+                    </div>
+                    <label asp-for="Input.FinishedPrice" class="form-label">Finished price (Toman)</label>
+                    <input asp-for="Input.FinishedPrice"
+                           class="form-control"
+                           data-finished-price
+                           data-bulk-target="Input_UpdateFinishedPrice"
+                           inputmode="numeric"
+                           step="1"
+                           min="0"
+                           max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" />
+                    @if (Model.BulkContext.FinishedPrice.IsMixed)
+                    {
+                        <span class="form-text text-warning">Mixed values — unchanged unless applied.</span>
+                    }
+                    <span asp-validation-for="Input.FinishedPrice" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <span class="form-text text-muted">Paid price and Finished price update independently. Leave Finished price empty and check "Apply finished price" to mark items unpriced.</span>
+                </div>
+            </div>
+        </div>
+
+        <partial name="/Pages/Shared/_ProductBulkEditForm.cshtml" model="Model" />
+
+        <div class="col-12">
+            <div class="action-bar action-bar--static">
+                <button type="submit" class="btn btn-primary">Apply bulk changes</button>
+                <a asp-page="/Products/Index" asp-all-route-data="backRoute" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/create-product-pricing.js" asp-append-version="true"></script>
+    @if (Model.BulkContext.Succeeded && Model.BulkContext.Type is "Glass" or "Camera Lens Protector")
+    {
+        <script src="~/js/create-glass-fits.js" asp-append-version="true"></script>
+    }
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('productBulkEditForm');
+            if (!form) return;
+
+            function checkToggle(toggleId) {
+                if (!toggleId) return;
+                const toggle = document.getElementById(toggleId);
+                if (toggle && !toggle.disabled) {
+                    toggle.checked = true;
+                }
+            }
+
+            form.addEventListener('input', function (event) {
+                const target = event.target.closest('[data-bulk-target]');
+                if (target) {
+                    checkToggle(target.getAttribute('data-bulk-target'));
+                }
+            });
+
+            form.addEventListener('change', function (event) {
+                const target = event.target.closest('[data-bulk-target]');
+                if (target) {
+                    checkToggle(target.getAttribute('data-bulk-target'));
+                }
+            });
+
+            const updateGuarantee = document.getElementById('Input_UpdateGuarantee');
+            const clearGuarantee = document.getElementById('Input_ClearGuarantee');
+            if (updateGuarantee && clearGuarantee) {
+                updateGuarantee.addEventListener('change', function () {
+                    if (updateGuarantee.checked) clearGuarantee.checked = false;
+                });
+                clearGuarantee.addEventListener('change', function () {
+                    if (clearGuarantee.checked) updateGuarantee.checked = false;
+                });
+                form.querySelectorAll('[data-bulk-target="Input_UpdateGuarantee"]').forEach(function (field) {
+                    field.addEventListener('input', function () { clearGuarantee.checked = false; });
+                    field.addEventListener('change', function () { clearGuarantee.checked = false; });
+                });
+            }
+
+            const rows = document.getElementById('powerBankPortRows');
+            const count = document.getElementById('Input_PortCount');
+            const add = document.getElementById('addPowerBankPort');
+            const template = document.getElementById('powerBankPortTemplate');
+            const portsToggle = document.getElementById('Input_UpdatePortTypes');
+            if (rows && add && template) {
+                function syncRows() {
+                    const portRows = Array.from(rows.querySelectorAll('[data-port-row]'));
+                    if (count) count.value = String(portRows.length);
+                    portRows.forEach(function (row, index) {
+                        const label = row.querySelector('[data-port-label]');
+                        const select = row.querySelector('[data-port-select]');
+                        label.textContent = 'Port ' + (index + 1) + ' connector';
+                        label.htmlFor = 'Input_PortTypes_' + index;
+                        select.id = label.htmlFor;
+                        select.name = 'Input.PortTypes';
+                        row.querySelector('[data-remove-port]').disabled = portRows.length <= 1;
+                    });
+                }
+                add.addEventListener('click', function () {
+                    rows.appendChild(template.content.firstElementChild.cloneNode(true));
+                    if (portsToggle) portsToggle.checked = true;
+                    syncRows();
+                });
+                rows.addEventListener('click', function (event) {
+                    const remove = event.target.closest('[data-remove-port]');
+                    if (!remove || rows.querySelectorAll('[data-port-row]').length <= 1) return;
+                    remove.closest('[data-port-row]').remove();
+                    if (portsToggle) portsToggle.checked = true;
+                    syncRows();
+                });
+                rows.addEventListener('change', function (event) {
+                    if (event.target.matches('[data-port-select]') && portsToggle) {
+                        portsToggle.checked = true;
+                    }
+                });
+                syncRows();
+            }
+        });
+    </script>
+}

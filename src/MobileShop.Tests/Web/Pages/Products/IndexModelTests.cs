@@ -190,4 +190,74 @@ public class IndexModelTests
         Assert.Null(model.SuccessMessage);
         service.Verify(s => s.SoftDeleteProductsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 0)), Times.Once);
     }
+
+    [Fact]
+    public async Task OnPostEditSelectedAsync_SameTypeRedirectsToBulkEditPreservingFilters()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [10, 20, 10];
+        service.Setup(s => s.GetProductsForBulkEditAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 10, 20 }))))
+            .ReturnsAsync(new BulkEditProductContextViewModel
+            {
+                Succeeded = true,
+                Type = "Phone",
+                ProductIds = [10, 20],
+            });
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostEditSelectedAsync(
+            type: "Phone",
+            partNumberId: 7,
+            availability: "Available",
+            manufacturerId: 3,
+            modelId: 9,
+            sortBy: "Identifier",
+            sortDirection: "desc"));
+
+        Assert.Equal("/Products/BulkEdit", result.PageName);
+        Assert.Equal(new[] { 10, 20 }, Assert.IsType<int[]>(result.RouteValues?["ids"]));
+        Assert.Equal("phone", result.RouteValues?["type"]);
+        Assert.Equal(7, result.RouteValues?["partNumberId"]);
+        Assert.Equal("available", result.RouteValues?["availability"]);
+        Assert.Equal(3, result.RouteValues?["manufacturerId"]);
+        Assert.Equal(9, result.RouteValues?["modelId"]);
+        Assert.Equal("identifier", result.RouteValues?["sortBy"]);
+        Assert.Equal("desc", result.RouteValues?["sortDirection"]);
+        Assert.Null(model.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task OnPostEditSelectedAsync_MixedTypesSetsErrorMessageAndRedirectsToIndex()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [10, 20];
+        service.Setup(s => s.GetProductsForBulkEditAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 10, 20 }))))
+            .ReturnsAsync(BulkEditProductContextViewModel.Failure("Select products of the same type to edit them in bulk."));
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostEditSelectedAsync(
+            type: "all",
+            availability: "sold",
+            sortBy: "status",
+            sortDirection: "asc"));
+
+        Assert.Null(result.PageName);
+        Assert.Equal("all", result.RouteValues?["type"]);
+        Assert.Equal("sold", result.RouteValues?["availability"]);
+        Assert.Equal("status", result.RouteValues?["sortBy"]);
+        Assert.Equal("asc", result.RouteValues?["sortDirection"]);
+        Assert.Equal("Select products of the same type to edit them in bulk.", model.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task OnPostEditSelectedAsync_EmptySelectionSetsErrorMessageWithoutCallingService()
+    {
+        var (service, model) = CreateModel();
+        model.SelectedProductIds = [];
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostEditSelectedAsync(type: "cable"));
+
+        Assert.Null(result.PageName);
+        Assert.Equal("cable", result.RouteValues?["type"]);
+        Assert.Equal("Select at least one product to edit in bulk.", model.ErrorMessage);
+        service.Verify(s => s.GetProductsForBulkEditAsync(It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
+    }
 }

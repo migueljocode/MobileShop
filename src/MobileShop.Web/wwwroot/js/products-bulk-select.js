@@ -7,9 +7,11 @@
 
         var selectAll = document.getElementById('selectAllProducts');
         var countLabel = document.getElementById('selectedProductsCount');
+        var editButton = document.getElementById('bulkEditProductsBtn');
         var deleteButton = document.getElementById('bulkDeleteProductsBtn');
         var soldHint = document.getElementById('soldProductsHint');
         var soldHeadline = document.getElementById('soldProductsHeadline');
+        var mixedHint = document.getElementById('mixedTypesHint');
         var checkboxes = Array.from(form.querySelectorAll('.js-product-select'));
 
         function getCheckedBoxes() {
@@ -25,12 +27,26 @@
                 return checkbox.dataset.sold === 'true';
             }).length;
 
+            var distinctTypes = new Set(
+                checked
+                    .map(function (checkbox) { return (checkbox.dataset.productType || '').trim(); })
+                    .filter(function (type) { return type.length > 0; })
+            );
+
             if (countLabel) {
                 countLabel.textContent = count + ' selected';
             }
 
+            if (editButton) {
+                editButton.disabled = !(count >= 1 && distinctTypes.size === 1);
+            }
+
             if (deleteButton) {
                 deleteButton.disabled = count === 0;
+            }
+
+            if (mixedHint) {
+                mixedHint.hidden = distinctTypes.size <= 1;
             }
 
             if (selectAll) {
@@ -71,6 +87,14 @@
             var count = checked.length;
             if (count === 0) {
                 event.preventDefault();
+                return;
+            }
+
+            if (editButton && event.submitter === editButton) {
+                return;
+            }
+
+            if (deleteButton && event.submitter && event.submitter !== deleteButton) {
                 return;
             }
 

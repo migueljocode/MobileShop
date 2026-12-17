@@ -149,28 +149,7 @@ public class IndexModel(
         string? sortBy = null,
         string? sortDirection = null)
     {
-        var normalizedType = string.IsNullOrWhiteSpace(type) ? "all" : type.ToLowerInvariant();
-        var normalizedAvailability = availability?.Trim().ToLowerInvariant();
-        var routeAvailability = normalizedAvailability is "available" or "sold" ? normalizedAvailability : null;
-        var normalizedPartNumberId = partNumberId is > 0 ? partNumberId : null;
-        var normalizedManufacturerId = manufacturerId is > 0 ? manufacturerId : null;
-        var normalizedModelId = modelId is > 0 ? modelId : null;
-        var normalizedSortBy = NormalizeSortBy(sortBy);
-        var normalizedSortDirection = sortDirection?.Trim().Equals("desc", StringComparison.OrdinalIgnoreCase) == true
-            ? "desc"
-            : "asc";
-
-        var routeValues = new
-        {
-            type = normalizedType,
-            partNumberId = normalizedPartNumberId,
-            availability = routeAvailability,
-            manufacturerId = normalizedManufacturerId,
-            modelId = normalizedModelId,
-            sortBy = normalizedSortBy,
-            sortDirection = normalizedSortDirection,
-        };
-
+        var routeValues = BuildFilterRouteValues(type, partNumberId, availability, manufacturerId, modelId, sortBy, sortDirection);
         var distinctIds = SelectedProductIds.Where(id => id > 0).Distinct().ToList();
         var result = await dataService.SoftDeleteProductsAsync(SelectedProductIds);
         if (!result.Succeeded)
@@ -183,6 +162,79 @@ public class IndexModel(
             ? "1 product removed."
             : $"{distinctIds.Count} products removed.";
         return RedirectToPage(routeValues);
+    }
+
+    public async Task<IActionResult> OnPostEditSelectedAsync(
+        string? type = null,
+        int? partNumberId = null,
+        string? availability = null,
+        int? manufacturerId = null,
+        int? modelId = null,
+        string? sortBy = null,
+        string? sortDirection = null)
+    {
+        var routeValues = BuildFilterRouteValues(type, partNumberId, availability, manufacturerId, modelId, sortBy, sortDirection);
+        var distinctIds = SelectedProductIds.Where(id => id > 0).Distinct().ToList();
+        if (distinctIds.Count == 0)
+        {
+            ErrorMessage = "Select at least one product to edit in bulk.";
+            return RedirectToPage(routeValues);
+        }
+
+        var context = await dataService.GetProductsForBulkEditAsync(distinctIds);
+        if (!context.Succeeded)
+        {
+            ErrorMessage = context.ErrorMessage ?? "Select products of the same type to edit them in bulk.";
+            return RedirectToPage(routeValues);
+        }
+
+        var normalizedType = string.IsNullOrWhiteSpace(type) ? "all" : type.ToLowerInvariant();
+        var normalizedAvailability = availability?.Trim().ToLowerInvariant();
+        var routeAvailability = normalizedAvailability is "available" or "sold" ? normalizedAvailability : null;
+
+        return RedirectToPage("/Products/BulkEdit", new
+        {
+            ids = context.ProductIds.ToArray(),
+            type = normalizedType,
+            partNumberId = partNumberId is > 0 ? partNumberId : null,
+            availability = routeAvailability,
+            manufacturerId = manufacturerId is > 0 ? manufacturerId : null,
+            modelId = modelId is > 0 ? modelId : null,
+            sortBy = NormalizeSortBy(sortBy),
+            sortDirection = sortDirection?.Trim().Equals("desc", StringComparison.OrdinalIgnoreCase) == true ? "desc" : "asc",
+        });
+    }
+
+    private object BuildFilterRouteValues(
+        string? type,
+        int? partNumberId,
+        string? availability,
+        int? manufacturerId,
+        int? modelId,
+        string? sortBy,
+        string? sortDirection)
+    {
+        var normalizedType = string.IsNullOrWhiteSpace(type) ? "all" : type.ToLowerInvariant();
+        var normalizedAvailability = availability?.Trim().ToLowerInvariant();
+        var routeAvailability = normalizedAvailability is "available" or "sold" ? normalizedAvailability : null;
+        var normalizedPartNumberId = partNumberId is > 0 ? partNumberId : null;
+        var normalizedManufacturerId = manufacturerId is > 0 ? manufacturerId : null;
+        var normalizedModelId = modelId is > 0 ? modelId : null;
+        var normalizedSortBy = NormalizeSortBy(sortBy);
+        var normalizedSortDirection = sortDirection?.Trim().Equals("desc", StringComparison.OrdinalIgnoreCase) == true
+            ? "desc"
+            : "asc";
+
+        return new
+        {
+            type = normalizedType,
+            partNumberId = normalizedPartNumberId,
+            availability = routeAvailability,
+            manufacturerId = normalizedManufacturerId,
+            modelId = normalizedModelId,
+            sortBy = normalizedSortBy,
+            sortDirection = normalizedSortDirection,
+        };
     }
 
     private string NormalizeSortBy(string? sortBy)

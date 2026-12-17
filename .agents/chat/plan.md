@@ -213,7 +213,7 @@
 - Risk: HIGH
 - Confidence: MEDIUM
 
-## [ ] Step 6 — Add Bulk Edit UI on Products/Index and Products/BulkEdit page with PageModel tests
+## ~~[x] Step 6 — Add Bulk Edit UI on Products/Index and Products/BulkEdit page with PageModel tests~~
 - Files:
   - inspect: `src/MobileShop.Web/Pages/Products/Index.cshtml`, `src/MobileShop.Web/Pages/Products/Index.cshtml.cs`, `src/MobileShop.Web/wwwroot/js/products-bulk-select.js`, `src/MobileShop.Web/wwwroot/css/surfaces.css`, `src/MobileShop.Web/Pages/Products/Edit.cshtml`, `src/MobileShop.Web/Pages/Shared/_ProductEditForm.cshtml`
   - create: `src/MobileShop.Web/Pages/Products/BulkEdit.cshtml`, `src/MobileShop.Web/Pages/Products/BulkEdit.cshtml.cs`, `src/MobileShop.Web/Pages/Shared/_ProductBulkEditForm.cshtml`, `src/MobileShop.Tests/Web/Pages/Products/BulkEditModelTests.cs` (and extend `IndexModelTests.cs`)

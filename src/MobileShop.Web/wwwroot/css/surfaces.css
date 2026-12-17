@@ -311,6 +311,11 @@ th.num {
   color: var(--warn);
 }
 
+.status-chip--unpriced {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
 .alert {
   border-radius: var(--radius-lg);
   color: var(--text-1);

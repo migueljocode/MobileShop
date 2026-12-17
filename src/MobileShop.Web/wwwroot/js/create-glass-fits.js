@@ -3,7 +3,8 @@
     'use strict';
 
     document.addEventListener('DOMContentLoaded', function () {
-        var form = document.getElementById('productCreateForm') || document.getElementById('productEditForm');
+        var form = document.getElementById('productCreateForm') || document.getElementById('productEditForm') || document.getElementById('productBulkEditForm');
+        var bulkToggle = document.getElementById('Input_UpdateCompatibleModels');
         var list = document.getElementById('glassFitList');
         var template = document.getElementById('glassFitTemplate');
         var emptyText = document.getElementById('glassFitEmpty');
@@ -81,6 +82,7 @@
             remove.setAttribute('aria-label', 'Remove ' + label);
             remove.title = 'Remove ' + label;
             list.appendChild(fragment);
+            if (bulkToggle) bulkToggle.checked = true;
             refreshEmpty();
             setValidation('');
             announce(label + ' added');
@@ -132,6 +134,7 @@
             var label = item.querySelector('[data-fit-label]').textContent;
             var index = items().indexOf(item);
             item.remove();
+            if (bulkToggle) bulkToggle.checked = true;
             refreshEmpty();
 
             var remaining = items();
@@ -249,6 +252,10 @@
         });
 
         form.addEventListener('submit', function (event) {
+            if (bulkToggle && !bulkToggle.checked) {
+                setValidation('');
+                return;
+            }
             if (items().length > 0) {
                 setValidation('');
                 return;

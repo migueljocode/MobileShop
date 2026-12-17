@@ -135,9 +135,11 @@ else
         <input type="hidden" name="sortDirection" value="@Model.SortDirection" />
         <div class="bulk-actions-bar">
             <span id="selectedProductsCount" class="text-muted">0 selected</span>
+            <button type="submit" id="bulkEditProductsBtn" asp-page-handler="EditSelected" class="btn btn-outline-primary btn-sm" disabled>Edit selected</button>
             <button type="submit" id="bulkDeleteProductsBtn" class="btn btn-outline-danger btn-sm" disabled>Remove selected</button>
         </div>
         <div id="soldProductsHint" class="alert alert-warning" role="alert" hidden><strong id="soldProductsHeadline"></strong> @ProductRemovalMessages.SoldWarning</div>
+        <div id="mixedTypesHint" class="alert alert-warning" role="alert" hidden>Select products of the same type to edit them in bulk.</div>
         <div class="table-responsive">
         <table class="data-table">
             <thead>
@@ -156,7 +158,7 @@ else
                 @foreach (var p in Model.Products)
                 {
                     <tr>
-                        <td class="table-select-col"><input type="checkbox" class="form-check-input js-product-select" name="SelectedProductIds" value="@p.ProductId" data-sold="@(p.IsSold ? "true" : "false")" aria-label="Select @p.Name (@p.Identifier)" /></td>
+                        <td class="table-select-col"><input type="checkbox" class="form-check-input js-product-select" name="SelectedProductIds" value="@p.ProductId" data-sold="@(p.IsSold ? "true" : "false")" data-product-type="@p.Type" aria-label="Select @p.Name (@p.Identifier)" /></td>
                         <td>@p.Type</td>
                         <td dir="auto">@p.Name</td>
                         <td dir="auto" class="@(!string.IsNullOrEmpty(p.Identifier) && p.Identifier.All(char.IsDigit) ? "num" : null)">@p.Identifier</td>
@@ -165,6 +167,10 @@ else
                         <td>
                             <div class="status-chips">
                                 <span class="status-chip status-chip--@(p.IsSold ? "sold" : "available")">@(p.IsSold ? "Sold" : "Available")</span>
+                                @if (!p.SuggestedPrice.HasValue)
+                                {
+                                    <span class="status-chip status-chip--unpriced">Unpriced</span>
+                                }
                                 @if (p.IsSecondHand)
                                 {
                                     <span class="status-chip status-chip--used">Second-hand</span>
