@@ -1,5 +1,5 @@
-- Commit: `d103d3d` — `test(sqlite): add unpriced-to-sold lifecycle and migration upgrade tests`
-- Verification: `dotnet build src/MobileShop.slnx --disable-build-servers -p:UseSharedCompilation=false -nr:false --artifacts-path /tmp/ms-art --nologo` -> Build succeeded (0 Warning(s), 0 Error(s)); `Action: deferred` (full CI verification follows Step 8).
+- Commit: `8f5d768` — `chore(graphify): audit solution and update code graph`
+- Verification: `Action: #846 — Success` (`Build succeeded: 0 Warning(s), 0 Error(s)`; `Passed! - Failed: 0, Passed: 762, Skipped: 0, Total: 762`); `graphify update .` -> `5478 nodes, 14299 edges, 315 communities`.
 - Limitations: None.
 - Friction noted: None.
 - Problems: None.
