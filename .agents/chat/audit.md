@@ -1,69 +1,37 @@
-# Audit — full implementation review of plan.md (Steps 1–8, `aa48095..98c3e15`)
+# Audit — Job A review of plan.md (Stage 5 / Step 1: bulk clear/re-add + Sell date span)
 
-**FAIL — Step 5.** One HIGH finding. The Actor can fix it directly; no replanning is needed. Static review only: no `dotnet` was run, so CI is the only build/test evidence.
+**APPROVED WITH CORRECTIONS.** One HIGH finding, narrow: the plan's core mechanism ("set the navigation to null = real DELETE") is unproven in this repo and, per EF Core's orphan rules, very likely throws on `SaveChangesAsync` with the current FK config. Same architecture; the Planner only has to pick and specify the deletion mechanism. Static review only (no `dotnet`; EF Core 10.0.12 source/binaries not on this box).
 
 ## Findings
 
-### HIGH — Step 5: bulk clear soft-deletes guarantee and second-hand rows, so re-adding fails
-- **Location:** `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs`, `BulkUpdateProductsAsync`, lines ~2470–2511.
-- **Problem:** `ClearGuarantee` and `IsSecondHand = false` set `IsDeleted = true` on the profile row. The plan says "removes `GuaranteeProfile`", and single edit hard-deletes (`product.SecondHandProfile = null`, line 1851). No `EntityState.Deleted` to soft-delete conversion exists in `src`.
+### HIGH — Step 1, Change 1–2: nulling the navigation is not a hard delete here, and the plan leaves the real mechanism undecided
+- **Location:** plan.md Step 1 "Change" items 1–2 and "Verified in code" bullet 3 ("nulling them deletes the row").
+- **Problem:** Both relationships are required (`SecondHand.ProductId` / `Guarantee.ProductId` are non-nullable `int`) and configured `.OnDelete(DeleteBehavior.NoAction)` (`SecondHandConfiguration.cs`, `GuaranteeConfiguration.cs`; snapshot also `NoAction`). EF Core only auto-deletes an orphaned dependent when the required FK is `Cascade`/`ClientCascade` (`InternalEntityEntry.HandleConceptualNulls` selects the "cascade FK" by that behavior). With `NoAction`, severing a required relationship leaves a conceptual-null FK and EF throws `InvalidOperationException: The association between entity types 'Product' and 'SecondHand' ... has been severed ... configure the relationship to use cascade deletes`. This is change-tracker behavior, so InMemory would throw too.
 - **Evidence:**
-  - `ModelBuilderExtensions.cs` applies a global `!IsDeleted` query filter to every `BaseEntity`, so the include loads `null` for the soft-deleted row.
-  - Setting the guarantee or second-hand status again therefore runs `GuaranteeProfile ??= new Guarantee{...}` / `SecondHandProfile = new SecondHand{...}`, inserting a second row.
-  - `Guarantees.ProductId` and `SecondHands.ProductId` are plain unique indexes (`AppDbContextModelSnapshot.cs` lines 628 and 1106), so the insert should throw `DbUpdateException` (HTTP 500).
-  - The `IsDeleted = false` revive branches (lines ~2474 and ~2502) are unreachable.
-  - The clear test (`ProductsDataServiceTests` ~4495) only asserts `Null` through the same filter, and those tests run on InMemory, which does not enforce unique indexes.
-- **Fix (Actor, one step):**
-  1. In `BulkUpdateProductsAsync`, replace the two soft-deletes with `product.SecondHandProfile = null;` and `product.GuaranteeProfile = null;`.
-  2. Delete the dead `IsDeleted = false` branches.
-  3. Add a clear-then-re-add test (guarantee and second-hand) in `ProductsDataServiceSqliteTests` on real SQLite.
-  4. Fold in the Sell date regression below, since it is a one-line Razor change.
+  - Nothing in the repo proves otherwise. The single edit's `product.SecondHandProfile = null` (`ProductsDataService.cs:1851`) is not covered by any test that clears an existing profile (the Headphone edit test at `ProductsDataServiceTests.cs` ~3335–3372 passes `IsSecondHand = true` for a non-device type and never had a profile), and nothing runs it on SQLite. So "mirrors behavior the single edit already has" is an unverified claim; the single edit may have the same latent defect.
+  - No hard-delete path exists in the codebase: `grep` of `src` (non-test) finds no `.Remove(`/`EntityState.Deleted`; `BaseRepo.Delete*` all soft-delete (`IsDeleted = true`); `IBaseRepo` exposes neither `Context` nor a remove/ignore-filters API; `ProductsDataService` injects only `IBaseRepo<…>` (no `SecondHand` repo, no `AppDbContext`). Soft delete is the project convention (e.g. model fits at `ProductsDataService.cs:2795`).
+  - The plan forbids a migration/snapshot change and any `BaseRepo`/`ModelBuilderExtensions` change, which rules out the two obvious routes (switch FK to `Cascade`/`ClientCascade`, or add a repo hard-delete) without the Planner saying so. As written, the Actor would hit the exception in its own new SQLite test at phase b and have to invent the fix: an architectural decision.
+- **Fix (Planner decides, then specifies exactly):** choose one mechanism that works under these constraints and name the exact calls, e.g.
+  1. keep soft-delete but make re-add reuse the row: load the soft-deleted profile ignoring the filter (needs a defined, minimal API, since `IBaseRepo` has none) and set `IsDeleted = false` instead of inserting; or
+  2. add a minimal hard-delete (new `IBaseRepo` method or a narrow DAL helper) and call it for the profile row, stating the layer, name and the unit-test/DI impact; or
+  3. change the FK to `ClientCascade`/`Cascade` with the snapshot (and a migration if `MigrationChainTests` or pending-model checks require it), lifting the "no migration/snapshot" constraint explicitly (Constraints + Files list + Definition of Done, "five files" count).
+  Whichever is chosen, say also whether the single edit's `= null` is left alone (OUT OF SCOPE) or corrected, and drop the "nulling deletes the row" claim and the "no `IsDeleted` text remains" Verify check if option 1 is chosen. Lower Confidence to MEDIUM until the SQLite test has shown it.
 
 ## MEDIUM
-- **Step 4 regression, future sale date shows no message.** `Sell.cshtml.cs` maps `ErrorField` to `Input.<Field>`. `RecordSellAsync` returns `nameof(SellInputModel.Date)` for a future date (`TransactionsDataService.cs:338`), but `Sell.cshtml` has no `asp-validation-for="Input.Date"` span and the summary is `ModelOnly` (line 13). Fix: add the span.
-- Bulk-edit tests cover only Phone, Glass, PowerBank and Cable. Tablet, SmartWatch, Laptop, AppleId, Charger, PortableStorage, Headphone, Case and CameraLensProtector are untested, and nothing asserts Apple ID password and answers stay untouched.
-- Bulk selection travels as `?ids=...` (model-binding cap 1024 items, URL length). Products are loaded one by one with ~30 includes each, and `OnPostAsync` loads them twice (`ProductsDataService.cs` ~2064 and ~2257).
-- `UpdateProductAsync` (`ProductsDataService.cs:1829–1831`) sets `latestBuy.FinishedPrice = input.PaidPrice` whenever a Buy row exists, so a missing `PaidPrice` wipes it. The Edit form is safe (it disables the input only when there is no Buy), but nothing tests it.
-- Reports count an unpriced Buy as cost 0, so selling it books the full sale price as profit. This matches the plan's "coalesce to 0L", but nothing in the UI flags those rows.
+- Plan item 1 (`??=` on an existing second-hand profile) also drops the old `IsDeleted = false` revive for a profile loaded through the include; harmless (filter hides soft-deleted rows), but under option 1 above that branch becomes the point of the fix.
+- `ProductsDataServiceTests` ~1302 `IsSecondHand = false` is a create test, not a bulk one; the plan's conditional ("if the `IsSecondHand = false` bulk path is already covered…") resolves to "no": there is no InMemory bulk `IsSecondHand` test, so say "skip" outright.
+- Test step (c)/(d) call `CreatePhoneAsync` twice with unique IMEIs; follow `Unpriced_to_sold_lifecycle...` (lines 60–110) for the required input fields, and `CreateService()` (line 5) is a private instance method (usable as described).
 
 ## LOW
-- `Pages/Index.cshtml:160` still uses `.ToIrr()` (blank for null instead of "Not priced"); factor totals silently count null lines as 0.
-- `EditModel` stores the service's `PaidPrice` error under the bare key `PaidPrice`, which no validation span matches (shown only in the summary), and the test locks that in. Eight Create pages (Cable, Charger, Headphone, Laptop, PortableStorage, PowerBank, SmartWatch, Tablet) have no `Input.Price` validation span (pre-existing).
-- `products-bulk-select.js:93-99`: with a null `event.submitter` (older Safari), "Edit selected" also shows the delete confirm.
-- `20261216185328_MakeProductAndBuyPricesNullable.Down()` turns NULL prices into 0, so unpriced rows would become free and sellable. The plan calls the migration forward-only and nothing tests `Down()`.
-- Narrow tests:
-  - PDF tests do not assert the "Not priced" text.
-  - The legacy upgrade test does not assert pre-upgrade `notnull = 1` or that the filtered unique Barcode index survives the table rebuild.
-  - Nothing covers a soft-deleted Buy being ignored or the Date/Id tiebreak.
-  - The Sell-selection test covers 4 of 13 types and the profit-without-paid rejection 2 of 7 paths, although the code is correct for all.
-- `GetProductsForBulkEditAsync` rejects ids `<= 0` instead of ignoring them (plan says "deduplicates positive IDs"). Direct `?ids=0` errors cleanly.
+- Verified as claimed: bulk loader uses `FindTrackedWithIncludesAsync(id, EditIncludes)`; `EditIncludes` has both profile names (lines 40–41); blocks at 2468–2511 with `IsDeleted = true` and two `IsDeleted = false` branches (~2474, ~2502); `UpdateGuarantee && ClearGuarantee` rejection at 2287 (plan says ~2286); `CaptureEditableState` / `hasAnyChange` / "No changes were made." path (2450, 2642) unaffected by either mechanism's null/absent semantics; no `BaseRepo`/DbContext/interceptor converts `Deleted` to soft delete (none overrides `SaveChanges`).
+- Sell parts are correct: `Sell.cshtml:13` is `ModelOnly`; line 40 is the Price span (`asp-validation-for="Input.Price"`), line 41 the Date input with no span; `Sell.cshtml.cs` prefixes `ErrorField` with `Input.`; `TransactionsDataService.cs:335–338` returns exactly "The sale date cannot be in the future." with `nameof(SellInputModel.Date)`. `RecordModelTests` helpers (`TestDataHelpers.SeedShopSentinels`, `CreateProduct`, `AddCustomer`, `CreateService`) exist as used. The one-line span fix and its PageModel test are sound.
 
-## Verified correct
-- **Step 1:** `long?` entities and view models; check constraints keep their names and allow `IS NULL`; Designer matches snapshot; migration is ordered after `20261130100000`; `MigrationChainTests` lists it last; `ReportsDataService` coalesces in memory (no EF translation risk); PDF invoice and factor null branches exist.
-- **Step 2:**
-  - All 13 inputs are `long?`; all 7 purchase paths use `TryResolvePurchasePrices` with the plan's semantics.
-  - `UpdateProductAsync` writes `product.Price` directly and picks the latest non-deleted Buy (Date desc, Id desc).
-  - `GetSelectableProductsAsync(Sell)` filters `Price != null` for all 13 types.
-  - `RecordSellAsync` guards use the exact messages and `ErrorField` names.
-- **Steps 3–4:** the pricing JS never overwrites the other price in separate mode; `site.js` and `controls.css` scoping; Edit, Details and Create pages (all 13 optional-price); Sell price is `[Required]` and `required`; `"0"` autofills.
-- **Steps 5–6:** all validation completes before any mutation, with a single `SaveChangesAsync` and the "No changes were made." path; mixed types, cross-model part numbers and unique fields handled; Apple ID password stays plaintext; all 13 types handled; `RedirectToPage` with encoded values (no open redirect); button, hint and JS enabling match the plan.
-- **Step 7:** the lifecycle tests run on real temp SQLite and cover all six listed points; the upgrade fixture is a real pre-nullable DB (`AddCameraLensProtectors`); `-wal`/`-shm` cleanup is in `Dispose`; no vacuous asserts.
-- **Step 8 and project rules:**
-  - `src/MobileShop.Api` untouched (only the two `NotImplementedException` stubs in `ApiProductsDataService`).
-  - `sample-data.json` untouched.
-  - No redundant `using`s in changed production files.
-  - No tracked `.db`/`.patch`/bin/obj.
-  - All 24 commits use Conventional Commits.
-  - Every step heading is struck and `TODO.md` is fully ticked.
-  - `graph.json` `built_at_commit` is `a534abd`, with no `src` changes after it.
+## Missing Implementation Details
+- Exact mechanism (and layer/API signature) for removing the profile row, plus whether `IsDeleted`-hidden legacy rows are handled (A1 stays an assumption).
+- Whether "five files" in the Global Definition of Done still holds after the mechanism is chosen (options 2/3 add files).
 
-## CI evidence
-Taken from the public Actions page and matched to commits by title, not by `head_sha` through the API.
-- Step 1 (`4addf81`): `Action: #841 — Success`
-- Step 2 (`c3326a8`): `Action: #842 — Success`
-- Step 3 (`3136565`): `Action: #843 — Success`
-- Steps 4–7 (`6a2270b`, `b1bacbc`, `9b9630c`, `d103d3d`): `Action: unavailable`. These commits have no run of their own; `#844` (Stage 2 sign-off) and `#845` (Stage 3 sign-off) were Cancelled.
-- Step 8 (`8f5d768`): `Action: #846 — Success` (762 passed per `act.md`, not independently confirmed). It covers the cumulative tree; `98c3e15` is docs-only.
+## Scope / format
+One `## [ ] Step 1` header; the single proposed stage is simple and ordered; Risk MEDIUM / Confidence HIGH should become Confidence MEDIUM until the mechanism is fixed. Sell change and tests are in scope and well specified. The SQLite test design (`IgnoreQueryFilters()` row counts across clear → re-add, with `ChangeTracker.Clear()` between phases) would prove the bug (fail before, pass after) and is correct as written.
 
 ## Next
-Planner: `reopen` for a one-step fix plan (HIGH above plus the Sell date span), then Actor, then Job B. Stage sign-offs for Stages 3 and 4 are premature until it passes.
+Planner: fold the correction into `plan.md` (one correction round), then the Actor.
