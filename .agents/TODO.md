@@ -2,4 +2,4 @@
 - [x] ~~Stage 2 — Optional Buy pricing, separate Edit pricing, and Mandatory Sell pricing Web UI and tests~~
 - [x] ~~Stage 3 — Same-type Bulk Edit for shared properties and separate pricing (Service, Web UI, and tests)~~
 - [x] ~~Stage 4 — End-to-end SQLite workflow tests, migration checks, and solution-wide quality verification~~
-- [ ] Stage 5 — Fix bulk clear/re-add of Guarantee and Second-hand profiles and show the Sell future-date error
+- [x] ~~Stage 5 — Fix bulk clear/re-add of Guarantee and Second-hand profiles and show the Sell future-date error~~
