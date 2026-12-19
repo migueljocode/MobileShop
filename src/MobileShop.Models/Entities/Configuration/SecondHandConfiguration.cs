@@ -7,6 +7,6 @@ public class SecondHandConfiguration : IEntityTypeConfiguration<SecondHand>
         builder.HasOne(sh => sh.ProductNavigation)
             .WithOne(product => product.SecondHandProfile)
             .HasForeignKey<SecondHand>(sh => sh.ProductId)
-            .OnDelete(DeleteBehavior.NoAction);
+            .OnDelete(DeleteBehavior.ClientCascade);
     }
 }

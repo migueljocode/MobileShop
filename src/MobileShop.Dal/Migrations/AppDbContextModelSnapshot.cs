@@ -1541,7 +1541,7 @@ namespace MobileShop.Dal.Migrations
                     b.HasOne("MobileShop.Models.Entities.Product", "ProductNavigation")
                         .WithOne("GuaranteeProfile")
                         .HasForeignKey("MobileShop.Models.Entities.Guarantee", "ProductId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
 
                     b.Navigation("ProductNavigation");
@@ -1711,7 +1711,7 @@ namespace MobileShop.Dal.Migrations
                     b.HasOne("MobileShop.Models.Entities.Product", "ProductNavigation")
                         .WithOne("SecondHandProfile")
                         .HasForeignKey("MobileShop.Models.Entities.SecondHand", "ProductId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
 
                     b.Navigation("ProductNavigation");

@@ -2469,23 +2469,16 @@ public class ProductsDataService(
             {
                 if (input.IsSecondHand!.Value)
                 {
-                    if (product.SecondHandProfile is not null)
+                    product.SecondHandProfile ??= new SecondHand
                     {
-                        product.SecondHandProfile.IsDeleted = false;
-                    }
-                    else
-                    {
-                        product.SecondHandProfile = new SecondHand
-                        {
-                            ProductId = product.Id,
-                            TestPeriodDays = 30,
-                            UsedDurationDays = 0,
-                        };
-                    }
+                        ProductId = product.Id,
+                        TestPeriodDays = 30,
+                        UsedDurationDays = 0,
+                    };
                 }
-                else if (product.SecondHandProfile is not null)
+                else
                 {
-                    product.SecondHandProfile.IsDeleted = true;
+                    product.SecondHandProfile = null;
                 }
             }
 
@@ -2493,13 +2486,10 @@ public class ProductsDataService(
             {
                 if (input.ClearGuarantee)
                 {
-                    if (product.GuaranteeProfile is not null)
-                        product.GuaranteeProfile.IsDeleted = true;
+                    product.GuaranteeProfile = null;
                 }
                 else if (input.UpdateGuarantee)
                 {
-                    if (product.GuaranteeProfile is not null)
-                        product.GuaranteeProfile.IsDeleted = false;
                     product.GuaranteeProfile ??= new Guarantee { ProductId = product.Id, StartDate = DateTime.Today };
                     product.GuaranteeProfile.Corporation = string.IsNullOrWhiteSpace(input.GuaranteeCorporation)
                         ? "Shop Warranty"

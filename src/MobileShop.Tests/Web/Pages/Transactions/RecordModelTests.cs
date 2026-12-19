@@ -87,6 +87,26 @@ public class RecordModelTests : RepoTestBase
     }
 
     [Fact]
+    public async Task Sell_OnPost_future_date_adds_the_error_under_Input_Date()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+        var customer = AddCustomer("Sara", "Ahmadi");
+        var product = TestDataHelpers.CreateProduct(Context);
+        var model = new SellModel(CreateService(), null!)
+        {
+            Input = new SellInputModel { ProductId = product.Id, CustomerId = customer.Id, Price = 250, Date = DateTime.Today.AddDays(2) }
+        };
+
+        var result = await model.OnPostAsync();
+
+        Assert.IsType<PageResult>(result);
+        Assert.False(model.ModelState.IsValid);
+        var error = Assert.Single(model.ModelState["Input.Date"]!.Errors);
+        Assert.Equal("The sale date cannot be in the future.", error.ErrorMessage);
+        Assert.Empty(Context.Transactions);
+    }
+
+    [Fact]
     public async Task Sell_OnPost_save_and_add_another_redirects_to_a_clean_form()
     {
         TestDataHelpers.SeedShopSentinels(Context);

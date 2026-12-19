@@ -38,7 +38,7 @@
     <div class="form-section">
         <h2 class="form-section__title">Sale details</h2>
         <label asp-for="Input.Price" class="form-label mt-2"></label><input asp-for="Input.Price" class="form-control" data-finished-price-input inputmode="numeric" step="1" min="0" max="@MobileShop.Models.Settings.MoneyLimits.MaxRials" required /><span asp-validation-for="Input.Price" class="text-danger"></span>
-        <label asp-for="Input.Date" class="form-label mt-2"></label><input asp-for="Input.Date" type="text" class="form-control" data-jalali-datetime placeholder="1405/07/18 14:30" value="@(Model.Input.Date?.ToJalaliDateTimeString())" />
+        <label asp-for="Input.Date" class="form-label mt-2"></label><input asp-for="Input.Date" type="text" class="form-control" data-jalali-datetime placeholder="1405/07/18 14:30" value="@(Model.Input.Date?.ToJalaliDateTimeString())" /><span asp-validation-for="Input.Date" class="text-danger"></span>
     </div>
 </form>
 <div class="action-bar col-md-6 mx-auto">

@@ -4502,6 +4502,7 @@ public class ProductsDataServiceTests : RepoTestBase
         Assert.True(clearGuarantee.Changed);
         Assert.Null((await Context.Products.AsNoTracking().Include(p => p.GuaranteeProfile).SingleAsync(p => p.Id == phoneA.ProductId)).GuaranteeProfile);
         Assert.Null((await Context.Products.AsNoTracking().Include(p => p.GuaranteeProfile).SingleAsync(p => p.Id == phoneB.ProductId)).GuaranteeProfile);
+        Assert.False(await Context.Guarantees.IgnoreQueryFilters().AnyAsync(g => g.ProductId == phoneA.ProductId || g.ProductId == phoneB.ProductId));
     }
 
     [Fact]

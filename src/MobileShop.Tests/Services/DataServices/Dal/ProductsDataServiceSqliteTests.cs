@@ -57,6 +57,129 @@ public class ProductsDataServiceSqliteTests : SqliteRepoTestBase
     }
 
     [Fact]
+    public async Task Bulk_clear_then_re_add_guarantee_and_second_hand_succeeds_on_sqlite()
+    {
+        TestDataHelpers.SeedShopSentinels(Context);
+
+        var supplierPerson = new Person { FirstName = "Ali", LastName = "Supplier", PhoneNumber = "09120001001" };
+        Context.People.Add(supplierPerson);
+        await Context.SaveChangesAsync();
+
+        var supplier = new Seller { PersonId = supplierPerson.Id, EntityType = SellerEntityType.Real };
+        var phoneCategory = new Category { Name = "Phone" };
+        var samsung = new Manufacturer { Name = "Samsung" };
+        Context.Sellers.Add(supplier);
+        Context.Categories.Add(phoneCategory);
+        Context.Manufacturers.Add(samsung);
+        await Context.SaveChangesAsync();
+
+        var phoneModel = new Model { ManufacturerId = samsung.Id, CategoryId = phoneCategory.Id, Name = "Galaxy A55" };
+        Context.Models.Add(phoneModel);
+        await Context.SaveChangesAsync();
+
+        var service = CreateService();
+        var createA = await service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = supplier.Id,
+            ManufacturerId = samsung.Id,
+            ModelId = phoneModel.Id,
+            IMEI1 = "356938035643809",
+        });
+        Assert.True(createA.Succeeded, createA.Message);
+
+        var createB = await service.CreatePhoneAsync(new CreatePhoneInputModel
+        {
+            SellerId = supplier.Id,
+            ManufacturerId = samsung.Id,
+            ModelId = phoneModel.Id,
+            IMEI1 = "490154203237518",
+        });
+        Assert.True(createB.Succeeded, createB.Message);
+
+        Context.ChangeTracker.Clear();
+        var productIds = await Context.Phones.AsNoTracking()
+            .Where(p => p.Id == createA.EntityId || p.Id == createB.EntityId)
+            .Select(p => p.ProductId)
+            .ToListAsync();
+        Assert.Equal(2, productIds.Count);
+
+        // Guarantee: set -> clear -> set again. Counts ignore the soft-delete filter so a soft-deleted row would be seen.
+        var guaranteeOn = await service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = productIds,
+            Type = "Phone",
+            UpdateGuarantee = true,
+            GuaranteeCorporation = "Shop Warranty",
+            GuaranteeExpiry = DateTime.Today.AddYears(1),
+        });
+        Assert.True(guaranteeOn.Succeeded, guaranteeOn.Message);
+        Assert.Equal(2, await CountGuaranteesAsync(productIds));
+
+        var guaranteeOff = await service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = productIds,
+            Type = "Phone",
+            ClearGuarantee = true,
+        });
+        Assert.True(guaranteeOff.Succeeded, guaranteeOff.Message);
+        Assert.Equal(0, await CountGuaranteesAsync(productIds));
+
+        var guaranteeAgain = await service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = productIds,
+            Type = "Phone",
+            UpdateGuarantee = true,
+            GuaranteeCorporation = "Shop Warranty",
+            GuaranteeExpiry = DateTime.Today.AddYears(1),
+        });
+        Assert.True(guaranteeAgain.Succeeded, guaranteeAgain.Message);
+        Assert.Equal(2, await CountGuaranteesAsync(productIds));
+
+        // Second-hand: set -> clear -> set again, same counting rules.
+        var secondHandOn = await service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = productIds,
+            Type = "Phone",
+            UpdateIsSecondHand = true,
+            IsSecondHand = true,
+        });
+        Assert.True(secondHandOn.Succeeded, secondHandOn.Message);
+        Assert.Equal(2, await CountSecondHandsAsync(productIds));
+
+        var secondHandOff = await service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = productIds,
+            Type = "Phone",
+            UpdateIsSecondHand = true,
+            IsSecondHand = false,
+        });
+        Assert.True(secondHandOff.Succeeded, secondHandOff.Message);
+        Assert.Equal(0, await CountSecondHandsAsync(productIds));
+
+        var secondHandAgain = await service.BulkUpdateProductsAsync(new BulkEditProductsInputModel
+        {
+            ProductIds = productIds,
+            Type = "Phone",
+            UpdateIsSecondHand = true,
+            IsSecondHand = true,
+        });
+        Assert.True(secondHandAgain.Succeeded, secondHandAgain.Message);
+        Assert.Equal(2, await CountSecondHandsAsync(productIds));
+    }
+
+    private async Task<int> CountGuaranteesAsync(List<int> productIds)
+    {
+        Context.ChangeTracker.Clear();
+        return await Context.Guarantees.IgnoreQueryFilters().CountAsync(g => productIds.Contains(g.ProductId));
+    }
+
+    private async Task<int> CountSecondHandsAsync(List<int> productIds)
+    {
+        Context.ChangeTracker.Clear();
+        return await Context.SecondHands.IgnoreQueryFilters().CountAsync(s => productIds.Contains(s.ProductId));
+    }
+
+    [Fact]
     public async Task Unpriced_to_sold_lifecycle_succeeds_on_sqlite_with_separate_paid_and_finished_prices_and_bulk_edit()
     {
         TestDataHelpers.SeedShopSentinels(Context);
