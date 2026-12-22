@@ -1,65 +1,39 @@
-# MobileShop Repository Security & Bug Audit
+# MobileShop Repository Bug Audit
 
 - **Repository**: `https://github.com/migueljocode/MobileShop`
-- **Commit Audited**: `4e60aac` (`docs(todo): complete Stage 5`)
-- **Stack**: .NET 10 (ASP.NET Core Razor Pages, EF Core + SQLite, QuestPDF, Serilog, Argon2id, vanilla JS + Bootstrap + Chart.js)
-- **Audit Scope**: Full static review of C# hosts, DAL/migrations, entity configurations, business services, Razor Pages, JavaScript assets, configuration files, installer/CI scripts, plus baseline restore/build/test and transitive NuGet vulnerability scan. (Read-only audit — repository files were not modified.)
+- **Commit**: `b3466f5` (code identical to `4e60aac`, the commit of the earlier audit)
+- **Method**: static review only. Nothing was built, run or tested: `.agents/chatbot.md` forbids `dotnet` in the sandbox. Line numbers marked `~` are approximate.
+- **CI evidence**: `Action: unavailable`
+- **Verdict**: no Critical findings. The High findings should be fixed first.
 
----
+## 1. Summary
 
-## 1. Executive Summary
-
-### Baseline Verification
-| Check | Command | Result |
-| --- | --- | --- |
-| Restore | `dotnet restore MobileShop/src/MobileShop.slnx -m:1` | Passed (exit 0) |
-| Build | `dotnet build MobileShop/src/MobileShop.slnx --no-restore -m:1` | **Succeeded — 0 warnings, 0 errors** |
-| Tests | `dotnet test MobileShop/src/MobileShop.slnx --no-build -m:1` | **764 / 764 passed** (0 failed, 0 skipped; note outdated `Microsoft.NET.Test.Sdk` warning) |
-| Dependency Scan | `dotnet list MobileShop/src/MobileShop.slnx package --vulnerable --include-transitive` | **0 vulnerable packages** across all 6 projects |
-
-### Findings by Severity
-| Severity | Count | Summary |
+| Severity | Count | IDs |
 | --- | ---: | --- |
-| **Critical** | 0 | No RCE, SQL injection, or unauthenticated data breach found in inspected code. |
-| **High** | 10 | Double-sell race, cross-category schema constraint crash, Rials/Toman unit mismatch, P&L profit/trend math bugs, Jalali/Gregorian & days 29–31 chart drop, dashboard stock count bug, stripped second-hand invoice specs, missing web security middleware & cache headers, broken production smoke script, broken product-type filters. |
-| **Medium** | 19 | Unbounded batch `Count` DoS, glass edit/bulk-edit category mismatch, `GetDetailsAsync` null-ref 500s, single-edit data-clearing gaps, incomplete validation, `DatabaseMigrator` fingerprint/path gaps, `PowerBankPort` soft-delete index & `BaseRepo.Delete` graph update, employee-share race, unsynchronized `IOptions` mutation, Zone Mobile coupling, incomplete `ClearData`, `ToSpecKey` omissions, account service gaps, transaction flow bugs, hardcoded PDF footer vs Shop Profile, duplicate/missing create-modal registry entries, global Enter-key collision, config/security hardening, Jalali digit parsing & range validation. |
-| **Low** | 10 | Multi-word name splitting, minor UI/message bugs, JS edge cases, `install.sh` checksum/rollback gaps, lookup dedup/orphan bugs, Apple ID naming inconsistencies, N+1/unbounded queries, architectural/logging nits, nullable migration rollback default, tooling/artifact staleness. |
-| **Total Confirmed Findings** | **39** | Excluding documented intentional design decisions listed in Section 2. |
+| Critical | 0 | |
+| High | 6 | MS-002, MS-004, MS-005, MS-007, MS-040, MS-041 |
+| Medium | 17 | MS-001, MS-006, MS-010, MS-011, MS-012, MS-013, MS-014, MS-015, MS-020, MS-024, MS-025, MS-027, MS-029, MS-042, MS-043, MS-044, MS-045 |
+| Low | 22 | MS-003, MS-008, MS-009, MS-016, MS-017, MS-018, MS-019, MS-021, MS-022, MS-023, MS-026, MS-028, MS-030, MS-031, MS-032, MS-033, MS-034, MS-035, MS-036, MS-037, MS-038, MS-039 |
 
----
+**Total 45**: 22 confirmed, 17 partly confirmed (see each note for what is wrong or unchecked), 6 new.
 
-## 2. Scope, Intentional Design Exclusions & Verified Clean Checks
+**Start with these**
+1. MS-004: cost is counted twice across periodic profit reports.
+2. MS-040: a removed phone's IMEI can never be entered again.
+3. MS-041: removing a customer or seller hides history that still counts in profit.
+4. MS-002: a same-named model in another category crashes the save.
+5. MS-005 and MS-007: chart days disappear, and second-hand invoices lose specs.
 
-### Documented Intentional Design Choices (Not Flagged as Bugs)
-Per `.agents/project.md` and `README.md`:
-1. **Plaintext Apple ID passwords** are stored unencrypted by design so shop staff can retrieve them for customers.
-2. **Destructive Development DB initialization** (`DatabaseInitializer.InitializeForDevelopment` calls `EnsureDeleted` + `EnsureCreated` + seed) is intentional and guarded by `EnsureDevelopmentIsSafe(SolutionPaths.IsPublishedLayout)`.
-3. **Non-production-hardened authentication & default `admin` / `Admin@123`** credentials are explicitly documented in `README.md` (still noted as operational context where missing rate limiting/lockout or forced first-login password change matters).
-4. **`UseApi = true` service stubs** in `MobileShop.Services.DataServices.Api` intentionally throw `NotImplementedException`.
-5. **Soft-deleting a sold product hides its transactions**: `ProductRemovalMessages.SoldWarning` explicitly warns the user before deletion that transactions disappear from lists, reports, and customer/seller views without being erased (though no restore/undelete UI exists and `Transaction.IsDeleted` remains `0`).
+**Money unit**: Toman (owner, 2026-12-22). Open questions are in section 8.
 
-### Verified Non-Issues / Clean Security Checks
-- **Filtered unique indexes**: `.HasFilter("IsDeleted = 0")` *is* properly configured on `Phone`, `Model`, `Product`, `User`, `Manufacturer`, `PartNumber`, `Connector`, `StorageCapacity`, `GlassModelFit`, `CaseModelFit`, and `CameraLensProtectorModelFit` (only `PowerBankPort` is missing it — see `MS-017`).
-- **Chart JSON `@Html.Raw` in `ProfitLoss.cshtml`**: `System.Text.Json.JsonSerializer.Serialize` uses `JavaScriptEncoder.Default`, which escapes `'`, `"`, `<`, `>`, and `&` as `\uXXXX`, preventing HTML attribute breakout XSS.
-- **Dashboard quick search DOM rendering**: `dashboard-inventory-search.js` builds DOM nodes with `textContent`, `replaceChildren`, and `encodeURIComponent` — no DOM XSS found.
-- **Logout CSRF**: `Logout.cshtml.cs` only implements `OnPostAsync`, and `Logout.cshtml` renders an antiforgery-protected POST confirmation form.
-- **NuGet vulnerabilities**: All 6 projects report zero vulnerable packages (direct and transitive).
-- **Sample data PII**: `sample-data.json` uses synthetic phone numbers (`09120000001`–`09120000009`) and `example.com` emails, with placeholder `"passwordHash": "REPLACE_WITH_REAL_HASH"`.
+**Carried over from the earlier audit, not reproduced**: restore and build passed, 764/764 tests passed, 0 vulnerable packages. Those are that agent's local results.
 
----
+**Intentional, not flagged** (`.agents/project.md`, README): plaintext Apple ID passwords; destructive development DB initialization; non-hardened auth with default credentials; API stubs throwing `NotImplementedException`; hiding a removed *sold* product's transactions (the UI warns).
 
-## 3. High Severity Findings
-
-### MS-001 — Non-Atomic Double-Sell Race (TOCTOU) & Missing DB Uniqueness Constraint
-- **Category**: Concurrency / Data Integrity
-- **Location**:
-  - `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs:354-382`
-  - `src/MobileShop.Models/Entities/Configuration/TransactionConfiguration.cs:6-25`
-- **Root Cause**: `RecordSellAsync` reads existing transactions for `input.ProductId`, checks `.Any(t => t.Direction == TransactionDirection.Sell)` in memory, and then inserts a new `Transaction` without a database transaction or unique constraint. `TransactionConfiguration` has no partial unique index on `ProductId` where `Direction = Sell AND IsDeleted = 0`.
-- **Impact**: Two concurrent sell requests (e.g., double-click or two open tabs) can both pass the check and sell the same device twice, corrupting inventory status, invoices, and Profit & Loss totals.
-- **Fix**: Add a SQLite partial unique index on `Transactions(ProductId)` with filter `"Direction = 1 AND IsDeleted = 0"` (matching the enum backing value of `Sell`) via a new migration, and catch `DbUpdateException` in `RecordSellAsync` to return a clean validation failure.
+## 2. High Severity
 
 ### MS-002 — `Model` Unique Index Omits `CategoryId`
+- **Verification**: Confirmed. Also hit by `CreateAppleIdAsync`, which creates model "iPhone" under Apple in category `AppleId` and collides with a Phone-category "iPhone" (and vice versa). `BaseRepo.AddAsync` does not catch it, so the result is a 500.
 - **Category**: Schema / Data Integrity
 - **Location**:
   - `src/MobileShop.Models/Entities/Configuration/ModelConfiguration.cs:8-10`
@@ -68,30 +42,20 @@ Per `.agents/project.md` and `README.md`:
 - **Impact**: Creating two models with the same manufacturer and name in different categories (e.g., a phone and a tablet/accessory sharing a name) passes the app check and crashes with a SQLite `UNIQUE constraint failed` error.
 - **Fix**: Include `CategoryId` in the unique index: `new { m.ManufacturerId, m.CategoryId, m.Name }` with `.HasFilter("IsDeleted = 0")`.
 
-### MS-003 — Pervasive Rials vs. Toman Unit Mismatch & Unchecked `long` Sum Overflow
-- **Category**: Business Logic / Financial
-- **Location**:
-  - `src/MobileShop.Models/Extensions/MoneyExtensions.cs:18-51`
-  - `src/MobileShop.Models/Settings/MoneyLimit.cs:3-8`
-  - `src/MobileShop.Models/ViewModels/Web/BindModels/SellInputModel.cs:13-14`
-  - `src/MobileShop.Dal/Migrations/20261002060000_UseIntegerRialMoney.cs`
-  - `src/MobileShop.Models/ViewModels/Web/TransactionFactorViewModel.cs:14`
-- **Root Cause**: Method names, XML docs, and DB migrations reference Rials (`ToIrr()`, `MaxRials`, `UseIntegerRialMoney`), yet `ToIrr()` literally calls `ToToman()` and appends `" Toman"` with **no ×10 conversion** (in Iran, 1 Toman = 10 Rials). Additionally, `MoneyLimits.MaxRials` is `long.MaxValue`, so summing two or more large prices in unchecked `long` arithmetic silently overflows and wraps negative.
-- **Impact**: Confusion between Rials and Toman risks 10× financial reporting or pricing errors; extreme valid-range inputs can overflow report totals and invoice sums.
-- **Fix**: Standardize on a single canonical storage unit (document and rename `ToIrr`/`MaxRials` if Toman is canonical, or convert explicitly at display boundaries), cap `MoneyLimits` to a safe business ceiling (e.g., `10_000_000_000_000L`), and use `checked` sums or `Int128`/`decimal` for aggregates.
-
 ### MS-004 — Profit & Loss Calculation & Trend Inconsistencies
+- **Verification**: Confirmed. Worse than described: see the replacement text below.
 - **Category**: Business Logic / Financial
-- **Location**: `src/MobileShop.Services/DataServices/Dal/ReportsDataService.cs:50-60, 91-131, 146-152`
+- **Location**: `src/MobileShop.Services/DataServices/Dal/ReportsDataService.cs` (`GetProfitLossRowsAsync`, `GetProfitLossTrendAsync` ~91-131); `ProfitLossRowViewModel.cs:9`
 - **Root Cause**:
-  1. Nullable `Buy.FinishedPrice ?? 0L` (introduced in `MakeProductAndBuyPricesNullable`) treats unknown purchase cost as `0`, inflating reported profit to **100% of the sale price**.
-  2. In `GetProfitLossTrendAsync`, `hasBuyInRange` (lines 111–122) changes how profit is attributed across periods: if a device is bought in Month 1 and sold in Month 2, viewing Months 1–2 shows `-cost` in Month 1 and `+salePrice` in Month 2, while viewing Month 2 alone shows `+(salePrice - cost)`.
-  3. Lines 126–130 handle non-buy, non-sell glass rows in `filtered`, which appears unreachable/dead.
-  4. Lines 146–148 contain a stale comment claiming `IBaseRepo<T>` applies no soft-delete filter (it inherits the `AppDbContext` global query filter).
-- **Impact**: Unpriced purchases distort P&L profit margins and employee payout amounts; Month 2 profit changes depending on whether Month 1 is included in the query range.
-- **Fix**: Track/display "unpriced cost" count (or exclude unpriced pairs from margin totals with a warning badge), choose one consistent accounting basis (accrual on sale date vs. cash flow) for both table and trend chart, remove dead code, and fix the misleading comment.
+  1. A product bought in month 1 and sold in month 2 shows `-cost` in the month-1 report (it has no sale in range, so "bought" is the buys in range) and `sale - all buy history` in the month-2 report. **The cost is charged twice across periodic reports.**
+  2. The trend chart is cash-basis, so a bucket's value changes with the selected range.
+  3. An unpriced buy (`FinishedPrice ?? 0L`) counts as zero cost.
+  4. There is a dead glass branch and a stale soft-delete comment in `GetEarliestTransactionDateAsync`.
+- **Impact**: Monthly profit does not add up to the profit for the whole period, so employee distribution based on it is wrong.
+- **Fix**: Pick one basis. For profit, charge cost in the period of the sale only, and report unsold purchases separately. Flag unpriced rows. Use the same basis in the table and the chart.
 
 ### MS-005 — Gregorian vs. Jalali Calendar Mismatch & Monthly Chart Drops Days 29–31
+- **Verification**: Confirmed. Days 29-31 are dropped and `currentIndex` can reach 4. The presets in both page models use Monday weeks and Gregorian month/year.
 - **Category**: Calendar / Financial Reporting
 - **Location**:
   - `src/MobileShop.Web/Pages/Reports/ProfitLoss.cshtml.cs:51-60`
@@ -104,7 +68,43 @@ Per `.agents/project.md` and `README.md`:
 - **Impact**: Financial filters cut off the wrong dates for Iranian business periods, and profits/losses recorded on the 29th–31st of any month vanish from the monthly chart.
 - **Fix**: Use `StartOfJalaliWeek`, `StartOfJalaliMonth`, and `StartOfJalaliYear` consistently across filters and chart bounds, and group the monthly chart into 5 buckets (or real Jalali weeks covering the full month length).
 
+### MS-007 — Second-Hand Flag Strips All Hardware Specs from Printed Invoices
+- **Verification**: Confirmed. The early-return order is as described.
+- **Category**: Business Logic / Invoicing
+- **Location**: `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs:580-611`
+- **Root Cause**: `GetProductExtras` uses an early-return `if` chain where `if (product.SecondHandProfile is not null)` (line 586) executes *before* `LaptopProfile`, `CableProfile`, `ChargerProfile`, `PowerBankProfile`, `PortableStorageProfile`, `HeadphoneProfile`, `CaseProfile`, `GlassProfile`, `CameraLensProtectorProfile`, `TabletProfile`, and `SmartWatchProfile`.
+- **Impact**: Any second-hand non-phone device (laptop, tablet, smartwatch, headphone, accessory) prints an invoice missing all of its hardware specifications.
+- **Fix**: Collect extras into a `List<(string, string)>` and append `SecondHandProfile.GetInvoiceExtras()` alongside the device-type profile's extras instead of returning early.
+
+### MS-040 — Removing a Product Permanently Blocks Its IMEI or Apple ID Email
+- **Verification**: New in this pass.
+- **Location**: `ProductsDataService.cs` (`SoftDeleteProductAsync`/`SoftDeleteProductsAsync` ~640-683, `CreatePhoneAsync` ~1165); `PhoneConfiguration.cs`
+- **Root Cause**: Removal soft-deletes only `Product`. The `Phone`/`AppleId` row stays live, so the duplicate check (`phones.AnyAsync(p => p.IMEI1 == imei1)`), the filtered unique index (on `Phone.IsDeleted`) and the Apple ID email check still match it.
+- **Impact**: A phone removed by mistake, or removed and later received again, can never be re-entered. There is no restore.
+- **Fix**: Soft-delete the profile rows with the product, or make the checks ignore profiles of removed products.
+- **Related owner question**: buying back a *sold* phone also has no path. Should it?
+
+### MS-041 — Removing a Customer or Seller Hides Their Transactions but Not Their Money
+- **Verification**: New in this pass.
+- **Location**: `PeopleDataService.cs` (`SoftDeleteCustomerAsync`/`SoftDeleteSellerAsync`); transaction queries in `TransactionsDataService.cs`; `ReportsDataService.cs`
+- **Root Cause**: The only guard is the "Zone Mobile" name. Transaction queries reach the person through required navigations, and the global soft-delete filter turns those into inner joins. Profit & Loss does not join the person.
+- **Impact**: Their transactions vanish from the list and dashboard and their details page returns 404, while the amounts stay in Profit & Loss. The prompt only says "Remove this customer?", with no warning. Derived from EF Core semantics; not executed.
+- **Fix**: Block removal when transactions exist, or load history with `IgnoreQueryFilters` and label the person as removed.
+
+## 3. Medium Severity
+
+### MS-001 — Non-Atomic Double-Sell Race (TOCTOU) & Missing DB Uniqueness Constraint
+- **Verification**: Confirmed. Lowered from High: needs two near-simultaneous requests in a single shop.
+- **Category**: Concurrency / Data Integrity
+- **Location**:
+  - `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs:354-382`
+  - `src/MobileShop.Models/Entities/Configuration/TransactionConfiguration.cs:6-25`
+- **Root Cause**: `RecordSellAsync` reads existing transactions for `input.ProductId`, checks `.Any(t => t.Direction == TransactionDirection.Sell)` in memory, and then inserts a new `Transaction` without a database transaction or unique constraint. `TransactionConfiguration` has no partial unique index on `ProductId` where `Direction = Sell AND IsDeleted = 0`.
+- **Impact**: Two concurrent sell requests (e.g., double-click or two open tabs) can both pass the check and sell the same device twice, corrupting inventory status, invoices, and Profit & Loss totals.
+- **Fix**: Add a SQLite partial unique index on `Transactions(ProductId)` with filter `"Direction = 1 AND IsDeleted = 0"` (matching the enum backing value of `Sell`) via a new migration, and catch `DbUpdateException` in `RecordSellAsync` to return a clean validation failure.
+
 ### MS-006 — Dashboard "In Stock" Counts Include Already-Sold Phones & Apple IDs
+- **Verification**: Confirmed. Lowered from High (display only). The counts also include **removed** products, because removal soft-deletes only `Product`, not the `Phone`/`AppleId` row. `GetRecentTransactionsAsync` loads everything, then takes 20.
 - **Category**: Business Logic / Inventory
 - **Location**:
   - `src/MobileShop.Services/DataServices/Dal/HomeDataService.cs:15-22`
@@ -113,14 +113,175 @@ Per `.agents/project.md` and `README.md`:
 - **Impact**: Dashboard stock counts permanently overstate available inventory by counting every sold phone and Apple ID.
 - **Fix**: Filter both counts with `!p.ProductNavigation.Transactions.Any(t => t.Direction == TransactionDirection.Sell)` (or rename the cards if total historical count is intended).
 
-### MS-007 — Second-Hand Flag Strips All Hardware Specs from Printed Invoices
-- **Category**: Business Logic / Invoicing
-- **Location**: `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs:580-611`
-- **Root Cause**: `GetProductExtras` uses an early-return `if` chain where `if (product.SecondHandProfile is not null)` (line 586) executes *before* `LaptopProfile`, `CableProfile`, `ChargerProfile`, `PowerBankProfile`, `PortableStorageProfile`, `HeadphoneProfile`, `CaseProfile`, `GlassProfile`, `CameraLensProtectorProfile`, `TabletProfile`, and `SmartWatchProfile`.
-- **Impact**: Any second-hand non-phone device (laptop, tablet, smartwatch, headphone, accessory) prints an invoice missing all of its hardware specifications.
-- **Fix**: Collect extras into a `List<(string, string)>` and append `SecondHandProfile.GetInvoiceExtras()` alongside the device-type profile's extras instead of returning early.
+### MS-010 — Empty Model Filter Dropdowns & Substring Name Filtering on Products Index
+- **Verification**: Confirmed. Also: `glass` and `appleid` map to category `Phone`, so their model filter lists the wrong models.
+- **Category**: Business Logic / Filtering
+- **Location**: `src/MobileShop.Web/Pages/Products/Index.cshtml.cs:134-138, 255-271`
+- **Root Cause**:
+  1. `GetCategoryName` returns `"Smart Watch"` (line 261), `"Power Bank"` (line 265), and `"Portable Storage"` (line 266) **with spaces**, whereas `ProductsDataService` creates those categories as `"SmartWatch"`, `"PowerBank"`, and `"PortableStorage"` (no spaces).
+  2. Lines 134–138 filter Manufacturer and Model by `row.Name.StartsWith(manufacturerName)` and `row.Name.Contains(modelName)` instead of matching `ManufacturerId` / `ModelId`.
+- **Impact**: The Model filter dropdown is **always empty** for Smart Watches, Power Banks, and Portable Storage. Substring filtering produces false matches (e.g., `"Mi"` matches `"Microsoft"`, `"15"` matches `"15 Pro Max"`) and fails for Apple IDs where `row.Name` is the customer's name.
+- **Fix**: Return exact DB category names (`"SmartWatch"`, `"PowerBank"`, `"PortableStorage"`) and filter rows by `ManufacturerId` and `ModelId` (shared via constants).
+
+### MS-011 — Unbounded Batch Creation `Count` Enables Memory Exhaustion
+- **Verification**: Confirmed.
+- **Category**: Validation / DoS
+- **Location**:
+  - `src/MobileShop.Models/ViewModels/Web/BindModels/CreateCaseInputModel.cs`
+  - `CreateChargerInputModel.cs`, `CreateGlassInputModel.cs`, `CreateHeadphoneInputModel.cs`, `CreatePortableStorageInputModel.cs`, `CreatePowerBankInputModel.cs`, `CreateCableInputModel.cs`, `CreateCameraLensProtectorInputModel.cs`
+  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1581-1615`
+- **Root Cause**: All 8 batch-creation models use `[Range(1, int.MaxValue)] public int Count { get; set; } = 1;` and services allocate `new List<Product>(input.Count)` with no upper bound.
+- **Impact**: Submitting an extreme `Count` (e.g., `10_000_000`) crashes the web host with `OutOfMemoryException` or stalls SQLite.
+- **Fix**: Cap `Count` at a realistic ceiling (e.g., `[Range(1, 500)]`) in both BindModels and service methods.
+
+### MS-012 — Glass Compatibility Category Mismatch Between Create and Edit/BulkEdit
+- **Verification**: Confirmed. Case compatibility is Phone-only on create, so this applies to glass.
+- **Category**: Business Logic / Product Editing
+- **Location**:
+  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1373, 1821, 2430`
+  - `src/MobileShop.Web/Pages/Products/Edit.cshtml.cs:152`
+  - `src/MobileShop.Web/Pages/Products/BulkEdit.cshtml.cs:280`
+- **Root Cause**: `CreateGlassesAsync` accepts `"Phone" or "Tablet" or "SmartWatch"` compatible models, but `UpdateProductAsync:1821` and `BulkUpdateProductsAsync:2430` restrict fits to `"Phone"` only. Both Edit PageModels also call `GetModelsAsync(manufacturer.Id)` (defaults to `"Phone"`).
+- **Impact**: Any glass created for a Tablet or SmartWatch cannot be edited or bulk-edited without stripping its compatibility or failing validation.
+- **Fix**: Use the same allowed category set (`Phone`, `Tablet`, `SmartWatch`) in `UpdateProductAsync`, `BulkUpdateProductsAsync`, `Edit.cshtml.cs`, and `BulkEdit.cshtml.cs`.
+
+### MS-013 — `GetDetailsAsync` Missing Profile Null-Guards & Inconsistent Details Output
+- **Verification**: Partly confirmed. Missing profile predicates and unformatted `ExpirationDate` confirmed. A 500 occurs only where the projection reads a non-nullable member through a missing profile; not every branch was checked.
+- **Category**: Error Handling / Data Integrity
+- **Location**: `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:695, 712, 742, 755-779, 807, 836-866`
+- **Root Cause**:
+  1. Missing `product.<Type>Profile != null` predicate for 9 of 13 product types — mismatched `(id, type)` parameters dereference null profiles and throw HTTP 500.
+  2. Line 807 (`case`) omits `.Where(fit => !fit.IsDeleted)`, displaying removed compatible models.
+  3. Lines 712 (`glass`) and 742 (`appleid`) format `ExpirationDate` with default `ToString()` (includes time) instead of `ToString("d")`.
+  4. `Phone.Notes` is omitted from `GetDetailsAsync` (lines 836–866) and `Products/Index.cshtml.cs` even though `UpdateProductAsync` saves it.
+- **Fix**: Guard every type branch with `product.<Type>Profile != null` (return `null` -> 404 on mismatch), filter `!fit.IsDeleted` for cases, standardize date formatting, and expose `Phone.Notes`.
+
+### MS-014 — Single-Product Edit Cannot Clear Fields & Disables IMEI Regex Validation
+- **Verification**: Partly confirmed. **The IMEI-regex claim is wrong.** `UpdateProductAsync` re-validates with `Validator.TryValidateObject`, and `EditProductInputModel` has a 15-digit regex. The rest is confirmed; colour cannot be cleared either.
+- **Category**: Business Logic / Validation
+- **Location**:
+  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1859-1889`
+  - `src/MobileShop.Web/Pages/Products/Edit.cshtml.cs:81-89`
+- **Root Cause**:
+  1. `UpdateProductAsync` cannot clear `IMEI2`, `PartNumberId`, `GpuId`, or `Guarantee` in single-product edit, does not update `SupportsDualSim`/`SupportsEsim`, and does not check duplicate `IMEI1` before calling `SaveChangesAsync`.
+  2. `Edit.cshtml.cs:81-82` removes `ModelState` for `Product.IMEI1` and `Product.IMEI2` (erasing `[RegularExpression(@"^[0-9]{15}$")]`) and only checks `Length != 15` — accepting letters or spaces!
+  3. `Edit.cshtml.cs` trusts posted `Product.Type` for dropdowns and redirects.
+- **Fix**: Support explicit clearing of nullable fields, update SIM flags, pre-check duplicate `IMEI1`, validate `Regex`/digits-only for IMEIs in `Edit.cshtml.cs`, and derive `Type` from the database row.
+
+### MS-015 — Incomplete Validation Across Product Creation & Edit Models
+- **Verification**: Partly confirmed. Unchecked `CpuId`/`GpuId` confirmed. The Tablet and Laptop input models have no `ColorId` at all, so the issue is a missing field rather than an ignored one. Other items not re-checked.
+- **Category**: Validation
+- **Location**:
+  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1458-1464, 2951-2974`
+  - `src/MobileShop.Models/ViewModels/Web/BindModels/EditProductInputModel.cs`
+  - `src/MobileShop.Models/ViewModels/Web/BindModels/BulkEditProductsInputModel.cs`
+  - `CreateCableInputModel.cs`, `CreateChargerInputModel.cs`, `CreateHeadphoneInputModel.cs`, `CreatePhoneInputModel.cs`, `CreatePortableStorageInputModel.cs`, `CreatePowerBankInputModel.cs`, `CreateTabletInputModel.cs`, `CreateCameraLensProtectorInputModel.cs`
+- **Root Cause**:
+  - `CreateLaptopAsync`/`CreateDeviceAsync` do not verify `CpuId`/`GpuId` exist, ignore `ColorId` on Tablet/SmartWatch/Laptop creation, and omit `GuaranteeExpiry` (2000–2100) and `TestPeriodDays >= 0` checks.
+  - `EditProductInputModel` and `BulkEditProductsInputModel` lack `[Range]` attributes on `DisplaySize`, `CableLength`, `Wattage`, `PortCount`, `CapacityMah`, `MaxWattage`, and `Speed`.
+  - `[Required]` on non-nullable `int` IDs (`ManufacturerId`, `ModelId`, `GlassManufacturerId`) does not reject `0`; `CreateCableInputModel.Length` permits `0` and `Connector1Id`/`Connector2Id` have no `[Range(1, int.MaxValue)]`.
+- **Fix**: Add `[Range(1, int.MaxValue)]` on required FK IDs, enforce positive/valid ranges on numeric hardware specs across both BindModels and services, and verify `CpuId`/`GpuId` existence before insert.
+
+### MS-020 — Fragile Magic-Name Coupling to `"Zone Mobile"` Across People & Shop Services
+- **Verification**: Confirmed. Item 4 is the one users hit: saving a customer or seller **without changes** reports "could not be updated".
+- **Category**: Business Logic / Data Integrity
+- **Location**:
+  - `src/MobileShop.Services/DataServices/Dal/PeopleDataService.cs:181-243, 255-256, 280-281`
+  - `src/MobileShop.Services/DataServices/Dal/ShopProfileDataService.cs:17-21`
+  - `src/MobileShop.Services/DataServices/Dal/ShopPartyDataService.cs:28-29, 47-51`
+- **Root Cause**:
+  1. `UpdateCustomerAsync`/`UpdateSellerAsync` permit renaming `"Zone Mobile"`, breaking `ShopPartyResolver` for all future purchases/sales.
+  2. `CreateCustomerAsync`/`CreateSellerAsync` allow creating duplicate `"Zone Mobile"` records and lack service-layer blank/length validation.
+  3. `SoftDeleteCustomerAsync`/`SoftDeleteSellerAsync` guard `"Zone Mobile"` with `Ordinal` without `.Trim()`.
+  4. `UpdateCustomerAsync`/`UpdateSellerAsync` treat `SaveChangesAsync() <= 0` (no-op save) as failure (`"could not be updated"`).
+  5. `ShopPartyDataService` overwrites the phone number on any matching `"Zone Mobile"` person; `ShopProfileDataService.EnsureAsync` calls `profiles.FindAsync(_ => true)` without deterministic ordering.
+- **Fix**: Track the shop party with an explicit FK/flag (e.g., `ShopProfile.PersonId` or `IsSystemShopParty`) instead of matching the full name string, order `ShopProfile` lookup by `Id`, and avoid failing on no-op updates.
+
+### MS-024 — Transaction Validation, Null-Guard, Sell Dropdown & Factor Cap Bugs
+- **Verification**: Confirmed.
+- **Category**: Business Logic / Transactions
+- **Location**:
+  - `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs:319-392, 411-436`
+  - `src/MobileShop.Web/Pages/Transactions/Sell.cshtml.cs:20-45`
+  - `src/MobileShop.Web/Pages/Transactions/Index.cshtml.cs:84, 460-509`
+- **Root Cause**:
+  1. `RecordSellAsync` does not check that `input.CustomerId` exists and is live before insert (raw FK `DbUpdateException`).
+  2. `BuildInvoice` accesses `PersonNavigation` without null-checking (unlike `SelectListRowsAsync`).
+  3. `Sell.cshtml.cs` calls `LoadSelectionsAsync()` *before* `RecordSellAsync(Input)`, so when `saveAndAddAnother == false` the just-sold product remains in the dropdown on the confirmation page (and there is no PRG redirect).
+  4. `Transactions/Index.cshtml.cs:84` does not whitelist `direction` (`"all"`, `"buy"`, `"sell"`).
+  5. `GenerateListFactorPdfAsync` falsely reports selected IDs outside the `take` cap (max 500) as `"no longer exist"`.
+- **Fix**: Validate `CustomerId` existence in `RecordSellAsync`, null-guard `PersonNavigation`, reload selections *after* save (or use PRG), whitelist `direction`, and query selected IDs directly by ID list without the list `take` cap.
+
+### MS-025 — Hardcoded Shop Identity & Mismatched Header/Footer on PDFs
+- **Verification**: Confirmed.
+- **Category**: UI / Invoicing / Privacy
+- **Location**: `src/MobileShop.Services/PDF/Configuration/QuestPdfGenerator.cs:14-16, 116, 121-128, 426, 447, 456, 470, 479`
+- **Root Cause**:
+  1. Header address (lines 121–125) reads `_settings.ShopAddress`, while header shop name (line 116) and footer contact block (`RenderFactorContactLines`, lines 447, 456, 470) hardcode `"موبایل زون"`, `"۰۹۱۱۵۰۰۹۱۰۹"`, `"گنبدکاووس٬ خیابان طالقانی شرقی٬ طالقانی دوم ٬ زون موبایل"`, and `"@zonemobile.ir"`. Editing Shop Profile leaves mismatched details on printed invoices.
+  2. Line 426 hardcodes `"گوشی"` ("phone") in receipt confirmation terms even for accessories or purchases.
+  3. Line 479 contains a Persian grammar typo (`"قبل از تغییرات قیمت را بررسی فرماید"` — likely missing `"خرید"` / `"ترک محل"`).
+- **Fix**: Source all invoice header/footer shop fields from `PdfSettings`/`ShopProfileView`, use generic `"کالا"` / `"مورد معامله"` instead of `"گوشی"`, and proofread line 479.
+
+### MS-027 — Global Enter-Key Handler Collides with Custom Combobox & Money Parser Loses Precision/Sign
+- **Verification**: Confirmed.
+- **Category**: UI / JavaScript
+- **Location**:
+  - `src/MobileShop.Web/wwwroot/js/site.js:5-8, 217-221, 277-310`
+  - `src/MobileShop.Web/wwwroot/js/combobox.js:191-194`
+- **Root Cause**:
+  1. `site.js:277-310` listens globally for `Enter` and clicks the form's first submit button without checking `if (event.defaultPrevented) return;`. Meanwhile, `combobox.js:191-194` calls `event.preventDefault()` (without `stopPropagation()`), so pressing Enter to open or choose a combobox option immediately submits the surrounding form.
+  2. `site.js:5-8` (`parseMoneyInput`) strips `-` (silently turning negative inputs positive) and converts to IEEE-754 `Number` (losing precision above `Number.MAX_SAFE_INTEGER`).
+  3. `site.js:217-221` only strips spaces on submit for `moneyInputs` captured at `DOMContentLoaded` (missing dynamically injected modal inputs).
+- **Fix**: Guard `site.js:278` with `if (event.defaultPrevented) return;`, avoid submitting destructive forms on Enter, preserve `-` or reject negative input explicitly, and strip spaces using a live delegated selector on `submit`.
+
+### MS-029 — Persian/Arabic Digits in a Date Cause a 500; Missing Range and Label Guards
+- **Verification**: Confirmed. **Root cause was wrong, and the effect is worse.** See the replacement text below.
+- **Category**: Localization / Error Handling
+- **Location**: `src/MobileShop.Models/Extensions/JalaliDateExtensions.cs` (`ShamsiDatePattern`, `TryParseJalali`, `LooksLikeJalaliDate`); `src/MobileShop.Web/Infrastructure/JalaliDateTimeModelBinder.cs`
+- **Root Cause**: The server regexes use `\d` without `RegexOptions.ECMAScript`, so they **match** Persian and Arabic digits. The captured text then goes to `int.Parse(..., CultureInfo.InvariantCulture)`, which accepts only ASCII digits and throws `FormatException`. The parse is outside the `try` in `TryParseJalali`, and the binder does not catch it.
+- **Impact**: Typing `۱۴۰۵/۰۷/۱۸` into a date field, or passing it in a query string, should return HTTP 500 instead of a validation message. This follows from .NET semantics and was not executed.
+- **Also (from the earlier audit, not re-checked)**: unguarded `AddJalaliMonths`/`Years` bounds, `Hour` labels without a date, no `From > To` validation.
+- **Fix**: Normalize Persian and Arabic digits to ASCII before matching (server, and client for convenience), and add a test.
+
+### MS-042 — Editing a Case's Compatible Phones Does Not Update Its Derived Model Name
+- **Verification**: New in this pass.
+- **Location**: `ProductsDataService.cs` (create ~1598; single edit `case "Case"` ~1948; bulk edit ~2588)
+- **Root Cause**: Create names the model from the compatible phones plus " Case". Both edit paths only sync the fits. Glass and Camera Lens Protector also move to a renamed model.
+- **Impact**: After an edit, the case's name lists the old phones.
+- **Fix**: Apply the same `ResolveOrCreateDerivedModelAsync` step to cases.
+
+### MS-043 — IMEI2 Is Never Checked for Uniqueness
+- **Verification**: New in this pass.
+- **Location**: `ProductsDataService.cs` (`CreatePhoneAsync` ~1165-1228, `UpdateProductAsync` ~1874)
+- **Root Cause**: Only `IMEI1` is checked. `IMEI2` may equal `IMEI1`, or another phone's `IMEI1` or `IMEI2`.
+- **Impact**: Two devices can carry one IMEI, so lookups and invoices become ambiguous.
+- **Fix**: Check both fields against both columns.
+
+### MS-044 — A Sale Can Be Dated Before the Purchase
+- **Verification**: New in this pass.
+- **Location**: `TransactionsDataService.RecordSellAsync` (~319-392)
+- **Root Cause**: Only future dates are rejected.
+- **Impact**: Impossible history, and a profit can land in a period before its cost.
+- **Fix**: Reject a sale date earlier than the product's latest buy date.
+
+### MS-045 — The App Has No Way to Record a Device's RAM or Internal Storage
+- **Verification**: New in this pass.
+- **Location**: `Entities/DeviceSpec.cs`; written only by `SampleDataInitializer`
+- **Root Cause**: No create or edit service writes `DeviceSpec`, and the phone, tablet and laptop create models have no RAM field. Invoices and spec keys read it.
+- **Impact**: Devices entered in the app never show RAM or storage, only seeded sample data does.
+- **Fix**: **Owner decision** first: if this is a planned feature, record it in `TODO.md` instead of treating it as a bug.
+
+## 4. Low Severity
+
+### MS-003 — Toman Amounts Carry Rial Names; `long` Sums Can Overflow
+- **Verification**: Partly confirmed. **Owner answered (2026-12-22): all prices are in Toman.** So the UI is right and there is no 10x conversion error. Lowered from Medium.
+- **Location**: `MoneyExtensions.cs` (`ToIrr`, XML docs); `MoneyLimit.cs` (`MaxRials`); `README.md:170`; `.agents/project.md:19`; migration `20261002060000_UseIntegerRialMoney`
+- **Root Cause**: Names and docs say Rials for Toman values. `MaxRials` is `long.MaxValue`, so adding large valid amounts can wrap negative.
+- **Impact**: A future contributor may add a 10x conversion. Overflow needs unrealistic input.
+- **Fix**: Rename `ToIrr`/`MaxRials` and correct the docs to Toman (leave the applied migration's name), and set a realistic maximum.
 
 ### MS-008 — Missing Security Middleware, Cookie Policy, & Sensitive Cache Headers
+- **Verification**: Partly confirmed. Production returns a blank 500, so no error detail leaks. HSTS and cookie policy are optional hardening, given `project.md`. `no-store` on credential responses is still worth adding.
 - **Category**: Security / Hardening
 - **Location**:
   - `src/MobileShop.Web/Extensions/WebApplicationBuilderExtensions.cs:18-37, 131-136`
@@ -136,6 +297,7 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Add `UseExceptionHandler("/Error")`, `UseHsts()` (when behind HTTPS), `AllowAnonymousToPage("/Error")`/`"/Privacy"`, `Cookie.SecurePolicy` (configurable for TLS termination vs. localhost), and `[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]` on credential-bearing endpoints.
 
 ### MS-009 — Broken Production Smoke Test Assertions
+- **Verification**: Partly confirmed. The assertions are stale, but no workflow or script calls `production-smoke.sh` (`release.yml` runs `publish-smoke.sh` and `installer-smoke.sh`). Fix or delete it.
 - **Category**: CI / Release Verification
 - **Location**: `.github/scripts/production-smoke.sh:185-201`
 - **Root Cause**: The script still checks for legacy UI strings that no longer exist in `src/MobileShop.Web/Pages/` (verified 0 grep hits):
@@ -144,74 +306,8 @@ Per `.agents/project.md` and `README.md`:
 - **Impact**: Running `production-smoke.sh` will always fail on current `main`, masking real regressions in production startup and filtering.
 - **Fix**: Update the smoke test assertions to check `"Toman"` and the current `status-chip` markup (or stable `data-` test attributes).
 
-### MS-010 — Empty Model Filter Dropdowns & Substring Name Filtering on Products Index
-- **Category**: Business Logic / Filtering
-- **Location**: `src/MobileShop.Web/Pages/Products/Index.cshtml.cs:134-138, 255-271`
-- **Root Cause**:
-  1. `GetCategoryName` returns `"Smart Watch"` (line 261), `"Power Bank"` (line 265), and `"Portable Storage"` (line 266) **with spaces**, whereas `ProductsDataService` creates those categories as `"SmartWatch"`, `"PowerBank"`, and `"PortableStorage"` (no spaces).
-  2. Lines 134–138 filter Manufacturer and Model by `row.Name.StartsWith(manufacturerName)` and `row.Name.Contains(modelName)` instead of matching `ManufacturerId` / `ModelId`.
-- **Impact**: The Model filter dropdown is **always empty** for Smart Watches, Power Banks, and Portable Storage. Substring filtering produces false matches (e.g., `"Mi"` matches `"Microsoft"`, `"15"` matches `"15 Pro Max"`) and fails for Apple IDs where `row.Name` is the customer's name.
-- **Fix**: Return exact DB category names (`"SmartWatch"`, `"PowerBank"`, `"PortableStorage"`) and filter rows by `ManufacturerId` and `ModelId` (shared via constants).
-
----
-
-## 4. Medium Severity Findings
-
-### MS-011 — Unbounded Batch Creation `Count` Enables Memory Exhaustion
-- **Category**: Validation / DoS
-- **Location**:
-  - `src/MobileShop.Models/ViewModels/Web/BindModels/CreateCaseInputModel.cs`
-  - `CreateChargerInputModel.cs`, `CreateGlassInputModel.cs`, `CreateHeadphoneInputModel.cs`, `CreatePortableStorageInputModel.cs`, `CreatePowerBankInputModel.cs`, `CreateCableInputModel.cs`, `CreateCameraLensProtectorInputModel.cs`
-  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1581-1615`
-- **Root Cause**: All 8 batch-creation models use `[Range(1, int.MaxValue)] public int Count { get; set; } = 1;` and services allocate `new List<Product>(input.Count)` with no upper bound.
-- **Impact**: Submitting an extreme `Count` (e.g., `10_000_000`) crashes the web host with `OutOfMemoryException` or stalls SQLite.
-- **Fix**: Cap `Count` at a realistic ceiling (e.g., `[Range(1, 500)]`) in both BindModels and service methods.
-
-### MS-012 — Glass Compatibility Category Mismatch Between Create and Edit/BulkEdit
-- **Category**: Business Logic / Product Editing
-- **Location**:
-  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1373, 1821, 2430`
-  - `src/MobileShop.Web/Pages/Products/Edit.cshtml.cs:152`
-  - `src/MobileShop.Web/Pages/Products/BulkEdit.cshtml.cs:280`
-- **Root Cause**: `CreateGlassesAsync` accepts `"Phone" or "Tablet" or "SmartWatch"` compatible models, but `UpdateProductAsync:1821` and `BulkUpdateProductsAsync:2430` restrict fits to `"Phone"` only. Both Edit PageModels also call `GetModelsAsync(manufacturer.Id)` (defaults to `"Phone"`).
-- **Impact**: Any glass created for a Tablet or SmartWatch cannot be edited or bulk-edited without stripping its compatibility or failing validation.
-- **Fix**: Use the same allowed category set (`Phone`, `Tablet`, `SmartWatch`) in `UpdateProductAsync`, `BulkUpdateProductsAsync`, `Edit.cshtml.cs`, and `BulkEdit.cshtml.cs`.
-
-### MS-013 — `GetDetailsAsync` Missing Profile Null-Guards & Inconsistent Details Output
-- **Category**: Error Handling / Data Integrity
-- **Location**: `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:695, 712, 742, 755-779, 807, 836-866`
-- **Root Cause**:
-  1. Missing `product.<Type>Profile != null` predicate for 9 of 13 product types — mismatched `(id, type)` parameters dereference null profiles and throw HTTP 500.
-  2. Line 807 (`case`) omits `.Where(fit => !fit.IsDeleted)`, displaying removed compatible models.
-  3. Lines 712 (`glass`) and 742 (`appleid`) format `ExpirationDate` with default `ToString()` (includes time) instead of `ToString("d")`.
-  4. `Phone.Notes` is omitted from `GetDetailsAsync` (lines 836–866) and `Products/Index.cshtml.cs` even though `UpdateProductAsync` saves it.
-- **Fix**: Guard every type branch with `product.<Type>Profile != null` (return `null` -> 404 on mismatch), filter `!fit.IsDeleted` for cases, standardize date formatting, and expose `Phone.Notes`.
-
-### MS-014 — Single-Product Edit Cannot Clear Fields & Disables IMEI Regex Validation
-- **Category**: Business Logic / Validation
-- **Location**:
-  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1859-1889`
-  - `src/MobileShop.Web/Pages/Products/Edit.cshtml.cs:81-89`
-- **Root Cause**:
-  1. `UpdateProductAsync` cannot clear `IMEI2`, `PartNumberId`, `GpuId`, or `Guarantee` in single-product edit, does not update `SupportsDualSim`/`SupportsEsim`, and does not check duplicate `IMEI1` before calling `SaveChangesAsync`.
-  2. `Edit.cshtml.cs:81-82` removes `ModelState` for `Product.IMEI1` and `Product.IMEI2` (erasing `[RegularExpression(@"^[0-9]{15}$")]`) and only checks `Length != 15` — accepting letters or spaces!
-  3. `Edit.cshtml.cs` trusts posted `Product.Type` for dropdowns and redirects.
-- **Fix**: Support explicit clearing of nullable fields, update SIM flags, pre-check duplicate `IMEI1`, validate `Regex`/digits-only for IMEIs in `Edit.cshtml.cs`, and derive `Type` from the database row.
-
-### MS-015 — Incomplete Validation Across Product Creation & Edit Models
-- **Category**: Validation
-- **Location**:
-  - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:1458-1464, 2951-2974`
-  - `src/MobileShop.Models/ViewModels/Web/BindModels/EditProductInputModel.cs`
-  - `src/MobileShop.Models/ViewModels/Web/BindModels/BulkEditProductsInputModel.cs`
-  - `CreateCableInputModel.cs`, `CreateChargerInputModel.cs`, `CreateHeadphoneInputModel.cs`, `CreatePhoneInputModel.cs`, `CreatePortableStorageInputModel.cs`, `CreatePowerBankInputModel.cs`, `CreateTabletInputModel.cs`, `CreateCameraLensProtectorInputModel.cs`
-- **Root Cause**:
-  - `CreateLaptopAsync`/`CreateDeviceAsync` do not verify `CpuId`/`GpuId` exist, ignore `ColorId` on Tablet/SmartWatch/Laptop creation, and omit `GuaranteeExpiry` (2000–2100) and `TestPeriodDays >= 0` checks.
-  - `EditProductInputModel` and `BulkEditProductsInputModel` lack `[Range]` attributes on `DisplaySize`, `CableLength`, `Wattage`, `PortCount`, `CapacityMah`, `MaxWattage`, and `Speed`.
-  - `[Required]` on non-nullable `int` IDs (`ManufacturerId`, `ModelId`, `GlassManufacturerId`) does not reject `0`; `CreateCableInputModel.Length` permits `0` and `Connector1Id`/`Connector2Id` have no `[Range(1, int.MaxValue)]`.
-- **Fix**: Add `[Range(1, int.MaxValue)]` on required FK IDs, enforce positive/valid ranges on numeric hardware specs across both BindModels and services, and verify `CpuId`/`GpuId` existence before insert.
-
 ### MS-016 — `DatabaseMigrator` Incomplete Schema Fingerprint, Empty Directory Fallback & Connection String Interpolation
+- **Verification**: Partly confirmed. The fingerprint gap is real. The "empty directory fallback" item is **wrong** in practice (`Path.Combine("", file)` is fine). `-journal` and connection-string points are minor.
 - **Category**: Schema / Migrations / Reliability
 - **Location**:
   - `src/MobileShop.Dal/Initialization/DatabaseMigrator.cs:253-278, 281-315`
@@ -225,6 +321,7 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Expand `ReadSchemaFingerprint` to inspect `pragma_foreign_key_list`, `pragma_index_list` (`unique`), `pragma_index_info`, `dflt_value`, and table SQL check constraints; check `string.IsNullOrEmpty(dir)`; delete `-journal`; use `SqliteConnectionStringBuilder`.
 
 ### MS-017 — `PowerBankPort` Missing Soft-Delete Index Filter & `BaseRepo.Delete` Over-Marks Graph
+- **Verification**: Confirmed. Low impact: bulk update hard-removes ports.
 - **Category**: Schema / Data Integrity
 - **Location**:
   - `src/MobileShop.Models/Entities/Configuration/PowerBankPortConfiguration.cs:12-13`
@@ -235,6 +332,7 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Add `.HasFilter("IsDeleted = 0")` to the `PowerBankPort` unique index, and prefer attaching only `IsDeleted` modification (`Entry(entity).Property(e => e.IsDeleted).IsModified = true`) when already tracked or updating without cascading graph state.
 
 ### MS-018 — Employee Share Percentage TOCTOU Race Allows Sum > 100%
+- **Verification**: Confirmed.
 - **Category**: Concurrency / Financial
 - **Location**: `src/MobileShop.Services/DataServices/Dal/ReportsDataService.cs:217-410`
 - **Root Cause**: `UpdateEmployeeSharesAsync`, `CreateEmployeeAsync`, and `UpdateEmployeeAsync` read active employees' `SharePercent`, verify `sum <= 100`, and write outside a serializable transaction or DB lock.
@@ -242,27 +340,15 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Wrap share-mutation reads and writes in a SQLite `BEGIN IMMEDIATE` transaction and re-verify the sum before committing.
 
 ### MS-019 — Unsynchronized In-Place Mutation of Singleton `IOptions<PdfSettings>.Value`
+- **Verification**: Confirmed. The code comments say the mutation is deliberate; only the thread safety is open.
 - **Category**: Concurrency / Thread Safety
 - **Location**: `src/MobileShop.Services/DataServices/Dal/ShopProfileDataService.cs:113-123`
 - **Root Cause**: `ApplyToPdfSettings` directly overwrites `Name`, `Address`, `Phone`, and `Instagram` on the singleton `IOptions<PdfSettings>.Value` instance while concurrent PDF requests read from it.
 - **Impact**: Data race / torn invoice headers (e.g., new shop name paired with old address/phone) when editing Shop Profile while PDFs are being generated.
 - **Fix**: Pass an immutable `ShopProfileView` snapshot into `IPdfGenerator` per render, or swap an immutable snapshot reference atomically via `Interlocked`/`volatile`.
 
-### MS-020 — Fragile Magic-Name Coupling to `"Zone Mobile"` Across People & Shop Services
-- **Category**: Business Logic / Data Integrity
-- **Location**:
-  - `src/MobileShop.Services/DataServices/Dal/PeopleDataService.cs:181-243, 255-256, 280-281`
-  - `src/MobileShop.Services/DataServices/Dal/ShopProfileDataService.cs:17-21`
-  - `src/MobileShop.Services/DataServices/Dal/ShopPartyDataService.cs:28-29, 47-51`
-- **Root Cause**:
-  1. `UpdateCustomerAsync`/`UpdateSellerAsync` permit renaming `"Zone Mobile"`, breaking `ShopPartyResolver` for all future purchases/sales.
-  2. `CreateCustomerAsync`/`CreateSellerAsync` allow creating duplicate `"Zone Mobile"` records and lack service-layer blank/length validation.
-  3. `SoftDeleteCustomerAsync`/`SoftDeleteSellerAsync` guard `"Zone Mobile"` with `Ordinal` without `.Trim()`.
-  4. `UpdateCustomerAsync`/`UpdateSellerAsync` treat `SaveChangesAsync() <= 0` (no-op save) as failure (`"could not be updated"`).
-  5. `ShopPartyDataService` overwrites the phone number on any matching `"Zone Mobile"` person; `ShopProfileDataService.EnsureAsync` calls `profiles.FindAsync(_ => true)` without deterministic ordering.
-- **Fix**: Track the shop party with an explicit FK/flag (e.g., `ShopProfile.PersonId` or `IsSystemShopParty`) instead of matching the full name string, order `ShopProfile` lookup by `Id`, and avoid failing on no-op updates.
-
 ### MS-021 — `SampleDataInitializer.ClearData` Omits Tables & `sqlite_sequence` Can Throw
+- **Verification**: Partly confirmed. The omitted tables are confirmed. `ClearData` has no caller in the running app. The `sqlite_sequence` throw was not executed.
 - **Category**: Data Integrity / Seeding
 - **Location**: `src/MobileShop.Dal/Initialization/SampleDataInitializer.cs:11-51, 122-128`
 - **Root Cause**:
@@ -272,6 +358,7 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Add the missing `ClearSet` calls in FK-safe order, guard `sqlite_sequence` deletion with an existence check, and ensure admin seeding checks `Users`.
 
 ### MS-022 — `ProductSpecExtensions.ToSpecKey` Grouping Bugs
+- **Verification**: Partly confirmed. PowerBank connectors and `AppleIdProfile` are missing from the key. The missing `!IsDeleted` is probably harmless, because the global query filter applies to includes.
 - **Category**: Business Logic / Invoicing
 - **Location**: `src/MobileShop.Models/Extensions/ProductSpecExtensions.cs:16-33, 90-98`
 - **Root Cause**:
@@ -281,6 +368,7 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Filter `!fit.IsDeleted` on all fit collections, include sorted `ConnectorId`s for `PowerBank.Ports`, and include `AppleIdProfile.Id` or `Email` in the spec key.
 
 ### MS-023 — Account Service Rename Lockout, Trimming, Policy & Log Injection Risks
+- **Verification**: Partly confirmed. `GetAdminUsernameAsync` has no callers, so the rename-lockout item is dead code. The username trim mismatch is real, and the Profile page enforces a 6-character minimum.
 - **Category**: Security / Business Logic
 - **Location**: `src/MobileShop.Services/DataServices/Dal/AccountDataService.cs:23-24, 66-89, 118-140`
 - **Root Cause**:
@@ -291,30 +379,8 @@ Per `.agents/project.md` and `README.md`:
   5. Lines 78 and 84 log untrusted `username` verbatim into the plain-text rolling log file (`app-.log`), allowing log-line/newline injection.
 - **Fix**: Query the active user by `Id` or current claim rather than hardcoded `"admin"`, trim usernames on login, enforce minimum password policy in `ChangeCredentialsAsync`, sanitize/strip CR/LF from logged usernames, and use normalized uppercase/ASCII comparison columns if case-insensitive Unicode usernames are needed.
 
-### MS-024 — Transaction Validation, Null-Guard, Sell Dropdown & Factor Cap Bugs
-- **Category**: Business Logic / Transactions
-- **Location**:
-  - `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs:319-392, 411-436`
-  - `src/MobileShop.Web/Pages/Transactions/Sell.cshtml.cs:20-45`
-  - `src/MobileShop.Web/Pages/Transactions/Index.cshtml.cs:84, 460-509`
-- **Root Cause**:
-  1. `RecordSellAsync` does not check that `input.CustomerId` exists and is live before insert (raw FK `DbUpdateException`).
-  2. `BuildInvoice` accesses `PersonNavigation` without null-checking (unlike `SelectListRowsAsync`).
-  3. `Sell.cshtml.cs` calls `LoadSelectionsAsync()` *before* `RecordSellAsync(Input)`, so when `saveAndAddAnother == false` the just-sold product remains in the dropdown on the confirmation page (and there is no PRG redirect).
-  4. `Transactions/Index.cshtml.cs:84` does not whitelist `direction` (`"all"`, `"buy"`, `"sell"`).
-  5. `GenerateListFactorPdfAsync` falsely reports selected IDs outside the `take` cap (max 500) as `"no longer exist"`.
-- **Fix**: Validate `CustomerId` existence in `RecordSellAsync`, null-guard `PersonNavigation`, reload selections *after* save (or use PRG), whitelist `direction`, and query selected IDs directly by ID list without the list `take` cap.
-
-### MS-025 — Hardcoded Shop Identity & Mismatched Header/Footer on PDFs
-- **Category**: UI / Invoicing / Privacy
-- **Location**: `src/MobileShop.Services/PDF/Configuration/QuestPdfGenerator.cs:14-16, 116, 121-128, 426, 447, 456, 470, 479`
-- **Root Cause**:
-  1. Header address (lines 121–125) reads `_settings.ShopAddress`, while header shop name (line 116) and footer contact block (`RenderFactorContactLines`, lines 447, 456, 470) hardcode `"موبایل زون"`, `"۰۹۱۱۵۰۰۹۱۰۹"`, `"گنبدکاووس٬ خیابان طالقانی شرقی٬ طالقانی دوم ٬ زون موبایل"`, and `"@zonemobile.ir"`. Editing Shop Profile leaves mismatched details on printed invoices.
-  2. Line 426 hardcodes `"گوشی"` ("phone") in receipt confirmation terms even for accessories or purchases.
-  3. Line 479 contains a Persian grammar typo (`"قبل از تغییرات قیمت را بررسی فرماید"` — likely missing `"خرید"` / `"ترک محل"`).
-- **Fix**: Source all invoice header/footer shop fields from `PdfSettings`/`ShopProfileView`, use generic `"کالا"` / `"مورد معامله"` instead of `"گوشی"`, and proofread line 479.
-
 ### MS-026 — `ProductCreateRegistry` Duplicate Keys & Missing Product Types in Create Modal
+- **Verification**: Confirmed.
 - **Category**: UI / Functionality
 - **Location**:
   - `src/MobileShop.Web/Pages/Shared/ProductCreateRegistry.cs:16-25`
@@ -323,18 +389,8 @@ Per `.agents/project.md` and `README.md`:
 - **Impact**: Headphones and Camera Lens Protectors are missing from the quick-create product modal (only 11 of 13 types supported).
 - **Fix**: Remove the duplicate dictionary entries and add `headphone` and `cameralensprotector` to both `ProductCreateRegistry.cs` and `product-create-modal.js`.
 
-### MS-027 — Global Enter-Key Handler Collides with Custom Combobox & Money Parser Loses Precision/Sign
-- **Category**: UI / JavaScript
-- **Location**:
-  - `src/MobileShop.Web/wwwroot/js/site.js:5-8, 217-221, 277-310`
-  - `src/MobileShop.Web/wwwroot/js/combobox.js:191-194`
-- **Root Cause**:
-  1. `site.js:277-310` listens globally for `Enter` and clicks the form's first submit button without checking `if (event.defaultPrevented) return;`. Meanwhile, `combobox.js:191-194` calls `event.preventDefault()` (without `stopPropagation()`), so pressing Enter to open or choose a combobox option immediately submits the surrounding form.
-  2. `site.js:5-8` (`parseMoneyInput`) strips `-` (silently turning negative inputs positive) and converts to IEEE-754 `Number` (losing precision above `Number.MAX_SAFE_INTEGER`).
-  3. `site.js:217-221` only strips spaces on submit for `moneyInputs` captured at `DOMContentLoaded` (missing dynamically injected modal inputs).
-- **Fix**: Guard `site.js:278` with `if (event.defaultPrevented) return;`, avoid submitting destructive forms on Enter, preserve `-` or reject negative input explicitly, and strip spaces using a live delegated selector on `submit`.
-
 ### MS-028 — Production Config Defaults, `Login.OnGet` ReturnUrl & Data Protection Key Ring
+- **Verification**: Partly confirmed. The `returnUrl` item is not exploitable: `OnPost` checks `IsLocalUrl`.
 - **Category**: Security / Operations
 - **Location**:
   - `src/MobileShop.Web/appsettings.json:3-7, 16, 19`
@@ -347,30 +403,14 @@ Per `.agents/project.md` and `README.md`:
   3. `DataProtectionExtensions` calls `SetApplicationName("MobileShop")` without explicit `PersistKeysToFileSystem(...)` pointing to the persistent data directory (key ring location depends on the OS service user's home directory).
 - **Fix**: Restrict `AllowedHosts` in production, set `Default`/`File` logging to `Information`/`Warning`, remove the personal-looking phone number from committed config, validate `Url.IsLocalUrl(returnUrl)` in `Login.OnGet`, and persist Data Protection keys under `SolutionPaths.Root` with restricted permissions.
 
-### MS-029 — Jalali Input Rejects Persian/Arabic Digits & Missing Range/Label Guards
-- **Category**: Localization / Calendar
-- **Location**:
-  - `src/MobileShop.Models/Extensions/JalaliDateExtensions.cs:18-21, 127-144`
-  - `src/MobileShop.Web/wwwroot/js/jalali-datepicker.js:20`
-  - `src/MobileShop.Models/Extensions/ProfitLossPeriodExtensions.cs:38`
-  - `src/MobileShop.Web/Pages/Reports/ProfitLoss.cshtml.cs:69-74`
-- **Root Cause**:
-  1. Both server and client Jalali parsers only accept ASCII digits (`\d`), rejecting Persian (`۰-۹`) and Arabic (`٠-٩`) numerals commonly entered on Iranian keyboards.
-  2. `AddJalaliMonths`/`AddJalaliYears` do not guard against `ArgumentOutOfRangeException`.
-  3. `ProfitLossPeriodExtensions:38` formats `Hour` labels as `"h tt"` without the date, causing colliding labels on multi-day hourly ranges.
-  4. `ProfitLoss.cshtml.cs` Manual mode does not validate or swap `From > To`.
-- **Fix**: Normalize Persian/Arabic digits to ASCII before parsing on both client and server, guard date arithmetic bounds, include date in `Hour` labels, and validate/report `From > To`.
-
----
-
-## 5. Low Severity Findings
-
 ### MS-030 — `EditCustomer` / `EditSeller` Corrupt Multi-Word First Names & Lose `BackId` on Error
+- **Verification**: Confirmed.
 - **Location**: `src/MobileShop.Web/Pages/People/EditCustomer.cshtml.cs:15-18, 25-37`, `EditSeller.cshtml.cs:16-19, 25-37`
 - **Details**: `OnGetAsync` splits `details.Name` on the first space (`Split(' ', 2)`), turning e.g. `"Mohammad Ali Rezaei"` into `FirstName="Mohammad"`, `LastName="Ali Rezaei"`. `OnPostAsync` also omits `BackId = id` when returning `Page()` on validation/update error, leaving Cancel/Back links pointing to `id=0`.
 - **Fix**: Expose `FirstName` and `LastName` separately on the details view models and set `BackId = id` in `OnPostAsync`.
 
 ### MS-031 — Minor UI Text, Unit & Error-Banner Defects
+- **Verification**: Partly confirmed. The delete-count item was re-checked; the other items were not.
 - **Location**:
   - `src/MobileShop.Web/Pages/Products/Details.cshtml.cs:24-28` — writes delete failure message into `SuccessMessage`.
   - `src/MobileShop.Web/Pages/Index.cshtml:160` — prints `"Finished price (Toman): @transaction.FinishedPrice.ToIrr()"`, resulting in a double unit (`"Finished price (Toman): ... Toman"`).
@@ -379,6 +419,7 @@ Per `.agents/project.md` and `README.md`:
 - **Fix**: Use an `ErrorMessage` TempData property, drop duplicate `"Toman"` via `ToGroupedDigits()`, append `" m"`, and return the actual deleted count from `SoftDeleteProductsAsync`.
 
 ### MS-032 — Minor JavaScript & Client UX Edge Cases
+- **Verification**: Partly confirmed. The `console.log` was re-checked; the other items were not.
 - **Location**:
   - `src/MobileShop.Web/wwwroot/js/profit-loss-chart.js:60, 158` — leftover `console.log('Chart data:', ...)` in production; `tickLabels[index] || this.getLabelForValue(value)` defeats intentionally blank tick labels.
   - `src/MobileShop.Web/wwwroot/js/create-product-pricing.js:40, 57-61, 64, 78, 81, 97` — blanks profit inputs when `finished < price` (loss case) and uses `Math.floor` on floating-point percentages (can be off by 1 unit on IEEE-754 rounding like `199999.99999999997`).
@@ -389,6 +430,7 @@ Per `.agents/project.md` and `README.md`:
   - `src/MobileShop.Web/wwwroot/js/combobox.js:18, 184-189` — unescaped CSS attribute selector in `findLabel` and `Home`/`End` can land on disabled options.
 
 ### MS-033 — `install.sh` Checksum Fallback, Journal Handling & Rollback Gaps
+- **Verification**: Partly confirmed. The unverified `--archive` install and `-wal`/`-shm`-only cleanup were re-checked.
 - **Location**: `src/MobileShop.Scripts/Bash/install.sh:1453-1460, 1515, 1697-1706, 1874-1877, 2140`
 - **Details**:
   - Lines 1453–1460 (stdin self-download): if `checksums` file exists but has no entry for `install.sh`, skips verification instead of aborting.
@@ -397,6 +439,7 @@ Per `.agents/project.md` and `README.md`:
   - Lines 1874–1877 (rollback on post-migration health failure): restores the DB backup and switches `current` back to `INST_TAG`, but does not revert the launcher script installed at line 1852.
 
 ### MS-034 — Lookup Deduplication, Orphan Rows, IMEI TOCTOU & Price Clamping
+- **Verification**: Partly confirmed. IMEI TOCTOU and Apple orphan rows confirmed. The negative-price clamp is not reachable from the web (`Range >= 0`).
 - **Location**:
   - `src/MobileShop.Services/DataServices/Dal/ProductsDataService.cs:990, 1054, 1165, 1400-1414, 1599, 3032-3040, 3071`
   - `src/MobileShop.Models/ViewModels/Web/BindModels/CreateCustomerInputModel.cs`
@@ -409,6 +452,7 @@ Per `.agents/project.md` and `README.md`:
   - `CreateCustomerInputModel.NationalId` allows arbitrary non-digit strings; `CreateAppleIdInputModel.Email` lacks a `[StringLength]` upper bound.
 
 ### MS-035 — Inconsistent Apple ID Display Name & People Transaction Counts
+- **Verification**: Confirmed.
 - **Location**:
   - `ProductsDataService.cs:135-139, 533-538, 625`
   - `TransactionsDataService.cs:70-72, 107, 249`
@@ -417,6 +461,7 @@ Per `.agents/project.md` and `README.md`:
 - **Details**: Apple ID `Name` renders differently across 5 places: buyer name/`"N/A"` (`GetInventoryRowsAsync`, `SearchInventoryAsync`), `Manufacturer Model` (`GetSecondHandRowsAsync`, `TransactionsDataService.GetDetailsAsync`, `HomeDataService.GetRecentTransactionsAsync`), `string.Empty` (`GetSelectableProductsAsync`), and `ShopLabels.AppleIdProduct` (`SelectListRowsAsync`). In `PeopleDataService`, list views count raw transactions while detail views deduplicate by `ProductId`.
 
 ### MS-036 — Unbounded In-Memory Loads, 13-Query Fan-Outs & N+1 Loops
+- **Verification**: Confirmed.
 - **Location**:
   - `TransactionsDataService.cs` (`GetListAsync`, `GetSelectableProductsAsync`)
   - `ReportsDataService.cs` (`GetProfitLossRowsAsync`, `GetProfitLossTrendAsync`)
@@ -428,6 +473,7 @@ Per `.agents/project.md` and `README.md`:
 - **Impact**: Acceptable at small single-shop volumes, but memory usage and query latency scale linearly with total historical rows as the database grows.
 
 ### MS-037 — Architectural Placement, Sync-in-Async & Logging Lifecycle Nits
+- **Verification**: Partly confirmed. The `DistributionCalculator` namespace was re-checked.
 - **Location**:
   - `src/MobileShop.Services/Logging/Settings/DistributionCalculator.cs` (misplaced under `Logging.Settings` namespace)
   - `src/MobileShop.Services/DataServices/Dal/TransactionsDataService.cs` (`BuildInvoice` runs synchronous EF `FirstOrDefault` wrapped in `Task.FromResult`)
@@ -435,42 +481,35 @@ Per `.agents/project.md` and `README.md`:
   - `src/MobileShop.Services/Logging/Configuration/LoggingsConfiguration.cs:29-44` (creates Serilog `Logger` without host-managed disposal via `UseSerilog()`, risking dropped buffered entries on shutdown)
 
 ### MS-038 — `MakeProductAndBuyPricesNullable.Down` Coerces NULL Prices to `0`
+- **Verification**: Confirmed.
 - **Location**: `src/MobileShop.Dal/Migrations/20261216185328_MakeProductAndBuyPricesNullable.cs:59-77`
 - **Details**: Rolling back the migration sets `defaultValue: 0L`, silently turning previously unknown/unpriced items into `0`. Add a pre-rollback guard or document the data loss before down-migration.
 
 ### MS-039 — Minor Code Quality & Tooling Findings
+- **Verification**: Partly confirmed. The graph is stale, and `CreatePhone.cshtml` interpolates unencoded ids (numeric, so harmless). The test SDK warning was not checked.
 - **Location**:
   - `src/MobileShop.Web/Pages/Account/Login.cshtml.cs:38-39` — stores raw user-typed `Username` casing in cookie claims rather than the canonical DB username.
   - `src/MobileShop.Web/Pages/Products/CreatePhone.cshtml:388, 411` — interpolates `manufacturerId`/`modelId` into query strings without `encodeURIComponent`.
   - `MobileShop.Tests` — `dotnet test` warns about outdated `Microsoft.NET.Test.Sdk` (`VSTEST_ARTIFACTS_DIRECTORY environment variable was not found`).
   - `graphify-out/graph.json` — slightly behind commit `4e60aac` (built against an earlier commit).
 
----
+## 5. Suggested Order of Work
+1. **Data correctness**: MS-004, MS-040, MS-041, MS-002.
+2. **What users see**: MS-005, MS-007, MS-029, MS-020 (item 4), MS-010, MS-012, MS-027, MS-042.
+3. **Validation**: MS-011, MS-014, MS-015, MS-024, MS-043, MS-044, MS-001.
+4. **Everything else** as convenient. Per `AGENTS.md`, Medium and Low are notes and do not block.
 
-## 6. Prioritized Remediation Roadmap
+## 6. Test Gaps
+- Profit reports for a buy and sale in different months (MS-004).
+- Re-entering a removed IMEI (MS-040), and history after removing a customer (MS-041).
+- Persian-digit date input (MS-029).
+- Same model name in two categories (MS-002).
+- Chart data on days 29-31 (MS-005); second-hand non-phone invoice (MS-007); case model name after edit (MS-042).
 
-1. **Immediate (Data Correctness & Concurrency)**
-   - Add SQLite partial unique indexes for `Transactions(ProductId)` (`Direction = Sell`, `MS-001`), `Model(ManufacturerId, CategoryId, Name)` (`MS-002`), and `PowerBankPort(PowerBankId, PortNumber)` (`MS-017`).
-   - Fix `HomeDataService.GetStockAsync` (`MS-006`), `TransactionsDataService.GetProductExtras` (`MS-007`), `Products/Index.cshtml.cs` category/model filters (`MS-010`), and `ProfitLoss.cshtml` days 29–31 drop + Jalali bounds (`MS-005`).
-   - Resolve Rials/Toman naming and overflow safety (`MS-003`) and P&L null-cost / trend consistency (`MS-004`).
-2. **Short Term (Validation, Security & CI)**
-   - Cap batch `Count` (`MS-011`), fix `Edit.cshtml.cs` IMEI validation & `UpdateProductAsync` clearability (`MS-014`), align Glass compatible categories (`MS-012`), and add profile null-guards in `GetDetailsAsync` (`MS-013`).
-   - Add `UseExceptionHandler`, `UseHsts`, `Cookie.SecurePolicy`, `Cache-Control: no-store` on credential endpoints (`MS-008`), tighten `appsettings.json` (`MS-028`), fix `AccountDataService` rename/logging issues (`MS-023`), and fix `production-smoke.sh` (`MS-009`).
-   - Fix `site.js` Enter-key collision (`MS-027`), add `headphone` and `cameralensprotector` to create modal registry (`MS-026`), and make `ShopProfile` snapshots immutable (`MS-019`).
-3. **Medium Term (Hardening & Performance)**
-   - Expand `DatabaseMigrator.ReadSchemaFingerprint`, fix `DeleteDatabaseFiles` / `install.sh` `-journal` handling (`MS-016`, `MS-033`), wrap employee share updates in `BEGIN IMMEDIATE` (`MS-018`), replace `"Zone Mobile"` magic-name matching with a foreign key (`MS-020`), and source PDF footer identity from `ShopProfile` (`MS-025`).
-   - Push sorting/paging/filtering into SQLite (`MS-036`) and unify Apple ID naming (`MS-035`).
+## 7. Coverage Limits
+Not reviewed, or only spot-checked, in this pass: most `.cshtml` markup, CSS, the test suite, most of `install.sh`, PDF layout, migrations other than the nullable-price one, and several JavaScript files. An absence of findings there does not mean they are clean. The "verified clean" list in the earlier audit (filtered indexes, chart JSON encoding, DOM rendering, logout CSRF) was not re-checked.
 
----
-
-## 7. Test Coverage Gaps Identified
-- Concurrent double-sell attempt hitting `RecordSellAsync` (`MS-001`) and concurrent employee-share updates (`MS-018`).
-- Creating two `Model` records with the same manufacturer and name in different categories (`MS-002`).
-- Monthly Profit & Loss chart including transactions on the **29th, 30th, and 31st** of a month (`MS-005`).
-- Invoice rendering for **second-hand non-phone** products verifying hardware specs remain visible (`MS-007`).
-- Editing a Glass product compatible with `Tablet` or `SmartWatch` (`MS-012`).
-- `Products/Index` model filter dropdown for `smartwatch`, `powerbank`, and `portablestorage` (`MS-010`).
-- `HomeDataService.GetStockAsync` excluding sold phones and Apple IDs (`MS-006`).
-- `ProfitLoss` & `Transactions` with Persian/Arabic digit date inputs (`MS-029`).
-- `DatabaseMigrator.ReadSchemaFingerprint` catching changed index uniqueness or missing foreign keys (`MS-016`).
-- `production-smoke.sh` executed in CI against the current Toman/`status-chip` UI (`MS-009`).
+## 8. Open Questions (deferred by the owner)
+- [ ] **MS-004**: Should profit count an item's cost only in the period it sells?
+- [ ] **MS-040**: Should the shop be able to buy back a phone it sold?
+- [ ] **MS-045**: Is entering a device's RAM and internal storage a planned feature?
