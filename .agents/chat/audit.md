@@ -2,7 +2,7 @@
 
 - **Repository**: `https://github.com/migueljocode/MobileShop`
 - **Commit**: `5c85088` (`src/` and `.github/` identical to `8af737a`)
-- **Date**: 2026-12-26
+- **Date**: 2026-12-27
 - **Method**: code review by one agent. No .NET code was built or run (`.agents/chatbot.md`). `site.js`, `combobox.js`, `create-product-pricing.js` and the bulk-edit inline script were also run in a headless DOM (jsdom); results from those runs are marked **Executed**. Everything else comes from reading the code. `~` marks approximate line numbers.
 - **CI evidence**: `5c85088`: `Action: unavailable` (docs-only commit). `8af737a`: .NET CI `Action: #847 — Success`.
 - **Verdict**: no Critical findings. Fix the High findings first, starting with MS-046.
@@ -30,7 +30,7 @@
 - Claims corrected: MS-012 (reach), MS-013 (removed case fits), MS-014 (IMEI regex), MS-015 (edit range checks), MS-016 (empty directory), MS-026 (unused code), MS-029 (reach), MS-032 (capped catalog).
 - Not re-checked: MS-021, MS-039. A few sub-items are marked "carried over".
 
-**Money unit**: Toman (owner, 2026-12-22). Open questions are in section 8.
+**Money unit**: Toman (owner, 2026-12-22). Owner decisions and open questions are in section 8.
 
 **Intentional, not flagged** (`.agents/project.md`, README, code comments): plaintext Apple ID passwords; destructive development DB initialization; default credentials and non-hardened auth; API stubs throwing `NotImplementedException`; hiding a removed *sold* product's transactions (the UI warns); employees getting 0 in a loss period.
 
@@ -46,7 +46,8 @@
   3. An unpriced buy (`FinishedPrice ?? 0L`) counts as zero cost.
   4. There is a dead glass branch and a stale soft-delete comment in `GetEarliestTransactionDateAsync`.
 - **Impact**: Monthly profit does not add up to the profit for the whole period, so employee distribution based on it is wrong.
-- **Fix**: Pick one basis. For profit, charge cost in the period of the sale only, and report unsold purchases separately. Flag unpriced rows. Use the same basis in the table and the chart.
+- **Owner decision** (2026-12-27): profit is sell − buy, counted when the item is sold. Unsold stock shows no loss.
+- **Fix**: Charge cost only in the period of the sale, in both the table and the chart. Unsold purchases may be listed separately, not as a loss. Flag unpriced rows.
 - **Also**: a month with new stock shows less profit, so employees get less (or nothing) for that month.
 
 ### MS-005 — Gregorian vs. Jalali Calendar Mismatch & Monthly Chart Drops Days 29–31
@@ -101,15 +102,17 @@
 - **Location**: `ITransactionsDataService.cs`, `TransactionsDataService.cs`, `src/MobileShop.Web/Pages/Transactions/`
 - **Root Cause**: Transactions are write-once. Only the buy price can be changed, through product edit.
 - **Impact**: A wrong sale price, customer or product stays in history and in profit. A returned item can't be sold again. The only "undo" is removing the product, which hides all of its history.
-- **Fix**: **Owner decision** (section 8). At minimum, let a sale be voided with a reason, which makes the product sellable again.
+- **Owner decision** (2026-12-27): recorded sales must be reversible, both for returns and for mistakes.
+- **Fix**: Add a void (mistake) and a return (goods brought back), each with a reason. Both make the product sellable again and correct the profit reports.
 
-### MS-049 — The Factor Shows the Print Time Instead of the Sale Date, and No IMEI
+### MS-049 — The Factor Shows the Print Time Instead of the Sale Date, Has No IMEI and No Notes
 - **Verification**: New. Confirmed by code.
 - **Category**: Invoicing
 - **Location**: `TransactionsDataService.cs:129, 514` (`new TransactionFactorViewModel(rows, DateTime.Now)`); `QuestPdfGenerator.cs:150`; `ProductSpecExtensions.cs:39-51` (`ToSpecLabel`)
 - **Root Cause**: The only date on the factor is its generation time, and the table has no date column. The product text is manufacturer, model, colour and storage: no IMEI, barcode, guarantee or second-hand note.
 - **Impact**: Reprinting an old sale gives it today's date, and the paper can't identify which phone was sold (disputes, guarantee, registry).
-- **Fix**: Print each line's transaction date, the IMEIs (all of them on a grouped line) and the guarantee expiry.
+- **Owner request** (2026-12-27): the factor page needs a notes section too. The Apple ID factor already has one (توضیحات); the sales factor has none, and a sale has no note to print (`Transaction` has no notes field and the Sell form has no input).
+- **Fix**: Print each line's transaction date, the IMEIs (all of them on a grouped line), the guarantee expiry and a notes section. Planning must settle whether the note is typed per sale or taken from the product.
 
 ### MS-050 — Bulk Edit Turns a Profit Amount Into the Selling Price When Paid Prices Differ
 - **Verification**: New. **Executed** (headless DOM).
@@ -319,7 +322,8 @@
 - **Location**: `ReportsDataService.cs:159-192`; `DistributionCalculator.cs`
 - **Root Cause**: Only currently active employees and their current shares are used; `HireDate` never is.
 - **Impact**: A new hire gets a share of months before joining, someone deactivated disappears from past reports, and changing a share changes past splits.
-- **Fix**: **Owner decision** (section 8). If past splits matter, filter by hire date and keep share history.
+- **Owner decision** (2026-12-27): a past period's profit is shared only among people employed then.
+- **Fix**: Store each employee's leaving date (only `HireDate` exists) and include only people employed in the period. Planning must settle partial periods and whether old periods keep their old share percentages.
 
 ### MS-056 — Purchases Are Always Dated "Now"
 - **Verification**: New. Confirmed by code.
@@ -584,9 +588,14 @@
 - Only spot-checked: other `.cshtml` markup, `jalali-datepicker.js`, `create-glass-fits.js`, `distribution-shares.js`, `DatabaseMigrator`, `install.sh`, CI scripts, the test suite.
 - Not reviewed: CSS and visual layout (nothing was rendered in a real browser) and the helper scripts (`check.sh`, `log.sh`, `log.ps1`).
 
-## 8. Open Questions (for the owner)
-- [ ] **MS-004** (deferred earlier): Should profit count an item's cost only in the period it sells?
-- [ ] **MS-040** (deferred earlier): Should the shop be able to buy back a phone it sold?
-- [ ] **MS-045** (deferred earlier): Is entering a device's RAM and internal storage a planned feature?
-- [ ] **MS-048**: Should a recorded sale be voidable or returnable?
-- [ ] **MS-055**: Should a past period's profit split include only people employed then?
+## 8. Owner Decisions and Open Questions
+
+Decided (2026-12-27):
+- [x] **MS-004**: Profit is sell − buy, counted when the item is sold. Unsold stock shows no loss.
+- [x] **MS-048**: Recorded sales must be reversible, for returns and for mistakes.
+- [x] **MS-049**: The factor needs a notes section too.
+- [x] **MS-055**: A past period's profit is shared only among people employed then.
+
+Still open (deferred earlier):
+- [ ] **MS-040**: Should the shop be able to buy back a phone it sold?
+- [ ] **MS-045**: Is entering a device's RAM and internal storage a planned feature?
