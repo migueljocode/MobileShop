@@ -9,3 +9,4 @@
 - [ ] Stage 9 — Input, localization and validation (MS-029, MS-010, MS-011, MS-013, MS-015, MS-034)
 - [ ] Stage 10 — Data safety, installer and hardening (MS-057, MS-033, MS-038, MS-016, MS-059, MS-008, MS-028, MS-021, MS-009)
 - [ ] Stage 11 — Cleanup and polish (MS-003, MS-017, MS-019, MS-023, MS-026, MS-031, MS-032, MS-036, MS-037, MS-039)
+- [ ] Stage 12 — Device RAM and internal storage, optional (MS-045)
