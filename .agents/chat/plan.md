@@ -3,6 +3,7 @@
 ## Requirements, Constraints & Assumptions
 - **Source:** the bug audit at commit `51ceb5b` (`git show 51ceb5b:.agents/chat/audit.md`), which describes every MS id; this file stands alone. The owner asked (2026-12-28) for all stages and steps at once.
 - **Owner decisions:** profit = sell − buy, counted when sold, and unsold stock shows no loss (MS-004). Sales can be voided or returned (MS-048). A past period's profit is shared only among people employed then (MS-055). The factor gets one empty notes box, filled by pen (MS-049). RAM and internal storage are wanted, both optional for now (MS-045).
+- **Not planned:** buying back a phone the shop already sold (MS-040's open question); MS-019 and MS-059 (reasons given in Stages 11 and 10).
 - **Constraints:** layering Web -> Services -> Dal -> Models; schema changes only where a step says so; no new packages or test tools; `MobileShop.Api` changes only as stubs for new interface members; UI text stays English, factors stay Persian.
 - **Assumptions:** a voided or returned sale is removed from its original period (no negative entry in the return month); today's share percentages apply to past periods (no share history); 500 items per batch is enough; one factor holds one person and one kind of transaction.
 - **Paths** are relative to `src/` unless they start with `.`. "Tests" in a Files line means the test files for the listed classes, plus new ones the step asks for.
@@ -158,17 +159,17 @@
 - Confidence: HIGH
 
 ## [ ] Step 7 — Share each sale only among people employed that day (MS-055)
-- Files: inspect: `MobileShop.Services/Logging/Settings/DistributionCalculator.cs`, `IReportsDataService.cs`, `ReportsDataService.cs` (159-190), `DataServices/Api/ApiReportsDataService.cs`, `Pages/Reports/ProfitLoss.cshtml(.cs)` (~210-225 and share editor ~322-385), `distribution-shares.js` (~105-200), `MobileShop.Tests/Services/Logging/DistributionCalculatorTests.cs`, `ReportsDataServiceTests.cs`; modify: those; do not touch: share validation in `UpdateEmployeeSharesAsync`.
+- Files: inspect: `MobileShop.Services/Logging/Settings/DistributionCalculator.cs`, `IReportsDataService.cs`, `ReportsDataService.cs` (159-190), `DataServices/Api/ApiReportsDataService.cs`, `Pages/Reports/ProfitLoss.cshtml(.cs)` (~210-225 and share editor ~322-385), `distribution-shares.js` (~105-200), `MobileShop.Tests/Services/Logging/DistributionCalculatorTests.cs`, `ReportsDataServiceTests.cs`, `MobileShop.Tests/Web/Pages/Reports/ProfitLossTests.cs` (mocks the old signature, lines 18 and 546); modify: those; do not touch: share validation in `UpdateEmployeeSharesAsync`.
 - Symbols: `DistributionCalculator.Calculate`, `DistributionRow`, `GetDistributionRowsAsync`, `GetSaleProfitsAsync` (Step 4).
 - Current -> Desired: today's active employees split any period's total -> each sale's profit is split among those employed on its date.
 - Change:
-  1. `Calculate(IReadOnlyList<(DateTime Date, long Profit)> sales, IReadOnlyList<Employee> employees)`. Eligible on date d: `HireDate.Date <= d` and (`EndDate is { } end ? d <= end.Date : IsActive`). Per sale, `divisor = Math.Max(100, sum of eligible shares)`; `raw[e] += (decimal)profit * e.SharePercent / divisor`. Total = sum of profits. If total <= 0 every employee gets 0; else `floor(max(0, raw[e]))`. Shop row = total − employee amounts; its share % stays 100 − active shares. Rows: active employees plus anyone eligible for a sale. Add `long EligibleProfit` to `DistributionRow`. Keep the existing 0-100 and active-total checks.
+  1. `Calculate(IReadOnlyList<(DateTime Date, long Profit)> sales, IReadOnlyList<Employee> employees)`. Eligible on date d: `HireDate.Date <= d` and (`EndDate is { } end ? d <= end.Date : IsActive`). Per sale, `divisor = Math.Max(100, sum of eligible shares)`; `raw[e] += (decimal)profit * e.SharePercent / divisor`. Total = sum of profits. If total <= 0 every employee gets 0; else `floor(max(0, raw[e]))`. Shop row = total − employee amounts; its share % stays 100 − active shares. Rows: active employees plus anyone eligible for a sale. Add `long EligibleProfit` to `DistributionRow`. Keep the 0-100 check on every employee and apply `IsActive` only to the active-total check: remove the `activeEmployees` pre-filter from the payout path, or inactive employees lose past shares.
   2. `GetDistributionRowsAsync(DateTime? from, DateTime? to)`: sales from `GetSaleProfitsAsync`, all non-removed employees with `HireDate`, `EndDate`, `IsActive`. Update the interface, the API stub and the page call.
   3. Share editor: put `data-eligible-profit` (from the matching row, else total) on each `[data-share-row]`; in the script use it per row for "was"/"now" (zero when the total is a loss).
   Commit: `fix(reports): split profit by who was employed`.
 - Depends on: Steps 4, 6.
 - Edge cases: no sales -> all 0; removed (deleted) employees never appear; shares over 100 on an old date (changed percentages) are scaled so the shop never goes negative from payouts.
-- Tests: adapt calculator tests (one sale dated inside employment) and service distribution tests (seed a sale instead of passing a total); add: hired after the sale gets 0; left before the sale gets 0; scaled over-100 case.
+- Tests: adapt calculator tests (one sale dated inside employment) and service distribution tests (seed a sale instead of passing a total); add: hired after the sale gets 0; left before the sale gets 0; inactive now but employed on the sale date gets their share; scaled over-100 case.
 - Verify: CI green; manual: a period before a new hire shows 0 for them.
 - Done when: a payout only counts sales from the employee's employment.
 - Risk: HIGH
@@ -224,7 +225,7 @@
 - Symbols: `TransactionConfiguration.Configure`, `RecordSellAsync`.
 - Current -> Desired: two concurrent requests can both sell one item -> the database refuses the second.
 - Change:
-  1. Configuration: keep an explicit `builder.HasIndex(t => t.ProductId);` and add `builder.HasIndex(t => t.ProductId, "IX_Transactions_ActiveSale").IsUnique().HasFilter("Direction = 1 AND IsDeleted = 0 AND CancelledOn IS NULL");` (`Sell` = 1).
+  1. Configuration: add an explicit `builder.HasIndex(t => t.ProductId);` (there is none today; without it the filtered index would replace the FK index) and add `builder.HasIndex(t => t.ProductId, "IX_Transactions_ActiveSale").IsUnique().HasFilter("Direction = 1 AND IsDeleted = 0 AND CancelledOn IS NULL");` (`Sell` = 1).
   2. In the migration `Up`, before creating the index, void duplicates that already exist: `migrationBuilder.Sql("UPDATE Transactions SET CancelledOn = datetime('now'), CancelKind = 0, CancelReason = 'Duplicate sale voided during upgrade' WHERE Direction = 1 AND IsDeleted = 0 AND CancelledOn IS NULL AND Id NOT IN (SELECT MIN(Id) FROM Transactions WHERE Direction = 1 AND IsDeleted = 0 AND CancelledOn IS NULL GROUP BY ProductId);");`
   3. `RecordSellAsync`: catch `DbUpdateException` around `AddAsync` and return the existing "sale could not be recorded" failure.
   Commit: `fix(transactions): one active sale per product`.
@@ -360,8 +361,8 @@
 - Symbols: `EditProductInputModel.ModelId`, `GetModelsAsync(manufacturerId, categoryName)`.
 - Current -> Desired: the model can never change -> phones, tablets, watches, laptops, cables, chargers, power banks, drives and headphones can pick another model of the same category.
 - Change:
-  1. Edit page: "Model" select bound to `Product.ModelId` with all models of the type's category (`type.Replace(" ", "")`), labelled "Manufacturer Model".
-  2. Service: if `ModelId` differs, require an existing model of the same category (else field error), set `ModelId`; if the phone's part number belongs to another model, clear it. Keep rejecting changes for Glass, Case, Camera Lens Protector and Apple ID.
+  1. Edit page: "Model" select bound to `Product.ModelId`, listing all models of the type's category (`type.Replace(" ", "")`) labelled "Manufacturer Model": loop `GetManufacturersAsync()` and call `GetModelsAsync(m.Id, category)`, as the glass labels do.
+  2. Service: if `ModelId` differs, require an existing model of the same category (else field error) and set it; for a phone whose model changes, ignore the posted `PartNumberId` and clear it **before** the belongs-to-model check, which would otherwise reject the save. Keep rejecting changes for Glass, Case, Camera Lens Protector and Apple ID.
   3. Include `ModelId` in the captured state.
   Commit: `feat(products): correct a product's model`.
 - Depends on: Step 17.
@@ -382,7 +383,7 @@
   1. Row: add optional `string? Imei = null, DateTime? GuaranteeUntil = null, bool IsSecondHand = false`; `WithSpecsAsync` fills them ("IMEI1 / IMEI2" when both).
   2. Lines: group key adds `Date.Date`, `GuaranteeUntil`, `IsSecondHand`; each line gets the date and all group IMEIs.
   3. Table: new "تاریخ" column (Jalali date); product cell: product text, then "IMEI: …" per IMEI, "گارانتی تا {Jalali date}", "کارکرده".
-  4. `ToSpecKey`: add the power-bank port connector ids and the Apple ID profile id.
+  4. `IncludeProductGraph`: also `ThenInclude` `PowerBankProfile.Ports` (not loaded today). `ToSpecKey`: add the port connector ids and the Apple ID profile id.
   Commit: `feat(pdf): sale date, IMEI and guarantee on factor lines`.
 - Depends on: Step 9 (cancelled sales excluded from rows).
 - Edge cases: items without IMEI/guarantee show nothing extra; long IMEI lists wrap inside the cell.
@@ -410,7 +411,7 @@
 - Symbols: `FactorShopName`, `FactorContactPhone`, `FactorShopAddress`, `RenderFactorTermsSection`, `RenderFactorContactLines`, `GenerateListFactorPdfAsync`.
 - Current -> Desired: name, address, phone and Instagram are constants; buyer terms print on purchases; mixed selections add buys and sales -> shop fields come from Shop Profile, terms print only on sales, mixed selections are refused.
 - Change:
-  1. Use `_settings.ShopName/ShopAddress/ShopPhone/ShopInstagram` (kept in sync with the profile) instead of the constants and "@zonemobile.ir"; skip a blank line; drop the header address (the footer shows it).
+  1. Use `_settings.ShopName/ShopAddress/ShopPhone/ShopInstagram` (kept in sync with the profile) instead of the constants and "@zonemobile.ir"; print Instagram as `"@" + value.TrimStart('@')`; skip a blank line; drop the header address (the footer shows it).
   2. Set `appsettings.json` `Pdf` to today's printed values and add a data-only migration that updates an existing profile: `Name` 'Mobile Shop' -> 'موبایل زون', empty `Address` -> the current constant address, empty `Instagram` -> 'zonemobile.ir'.
   3. Print the terms only when every row is a sale; print the "گوشی کاملا تست…" sentence only when a row has an IMEI.
   4. List factor: refuse selections that mix sales and purchases or more than one person ("Select transactions of one kind and one person.").
@@ -509,7 +510,7 @@
 - Current -> Desired: notes are saved once, never shown, and edits discard them -> shown on details, prefilled and saved on edit.
 - Change: add `string? Notes` to both view models and projections; show it on details; prefill `Input.Notes`; updates set `Notes` (blank = null). Commit: `fix(people): show and save notes`.
 - Depends on: none.
-- Edge cases: long notes wrap; blank clears.
+- Edge cases: add the new view-model fields as `init` properties (the records are positional); long notes wrap; blank clears.
 - Tests: details returns notes; update changes and clears them.
 - Verify: CI green.
 - Done when: notes survive an edit and are visible.
@@ -527,7 +528,7 @@
   4. View models carry `FirstName`/`LastName`; edit pages use them instead of splitting `Name`.
   Commit: `fix(people): protect the shop record and name fields`.
 - Depends on: Step 28.
-- Edge cases: the shop's phone can still change.
+- Edge cases: add the new view-model fields as `init` properties (the records are positional); the shop's phone can still change.
 - Tests: rename shop fails; reserved name fails; no-change save succeeds; two-word first name round-trips.
 - Verify: CI green.
 - Done when: each case holds.
@@ -535,7 +536,7 @@
 - Confidence: HIGH
 
 ## [ ] Step 30 — Reuse an existing person (MS-058)
-- Files: inspect: `PeopleDataService.cs` (constructor, create methods), `CustomerConfiguration.cs`/`SellerConfiguration.cs` (one-to-one `PersonId`), `ShopPartyResolver.cs`; modify: `PeopleDataService.cs` (add `AppDbContext`), its tests; do not touch: schema, pages.
+- Files: inspect: `PeopleDataService.cs` (constructor, create methods), `CustomerConfiguration.cs`/`SellerConfiguration.cs` (one-to-one `PersonId`), `ShopPartyResolver.cs`; modify: `PeopleDataService.cs` (add `AppDbContext`), its tests, and the page tests that construct it (`MobileShop.Tests/Web/Pages/People/CustomersModelTests.cs`, `DetailsAndCreateModelTests.cs`, `SellersModelTests.cs`); do not touch: schema, pages.
 - Symbols: `CreateCustomerAsync`, `CreateSellerAsync`, `Person`.
 - Current -> Desired: every new customer/seller is a new person -> a person with the same first name, last name and phone is reused.
 - Change: before creating, find that person with `context.People.IgnoreQueryFilters()` (trimmed, case-insensitive names, same phone). If found: if they already have the role and it is live, fail "This person is already registered."; if the role row was deleted, restore and update it (`PersonId` is unique, so never insert a second); else attach the new role to the existing person (keep their person notes unless the form has new ones). Undelete the person if needed. Commit: `feat(people): reuse an existing person`.
@@ -550,17 +551,17 @@
 # Stage 9 — Input, localization and validation (MS-029, MS-010, MS-011, MS-013, MS-015, MS-034)
 
 ## [ ] Step 31 — Accept Persian digits and match ی/ي (MS-029)
-- Files: inspect: `wwwroot/js/site.js` (5-25), `jalali-datepicker.js` (20, 478), `MobileShop.Models/Extensions/JalaliDateExtensions.cs` (18-25, 60-150), `PeopleDataService.cs` (search 140-180), `ProductsDataService.cs` (token match ~490); modify: `site.js`, `JalaliDateExtensions.cs`, both services; create: `MobileShop.Models/Extensions/TextNormalizationExtensions.cs`, tests; do not touch: stored data.
-- Symbols: `NormalizeDigitsAndLetters(this string)` (new), `TryParseJalali`, `LooksLikeJalaliDate`, `SearchCustomersAsync`, `SearchSellersAsync`, inventory token match.
+- Files: inspect: `wwwroot/js/site.js` (5-25), `jalali-datepicker.js` (20, 478), `MobileShop.Models/Extensions/JalaliDateExtensions.cs` (18-25, 60-150), `PeopleDataService.cs` (search 140-180), `ProductsDataService.cs` (token match ~490), `TransactionsDataService.SearchSelectableProductsAsync` (~280-320, the Sell picker); modify: `site.js`, `JalaliDateExtensions.cs`, the three data services; create: `MobileShop.Models/Extensions/TextNormalizationExtensions.cs`, tests; do not touch: stored data.
+- Symbols: `NormalizeDigitsAndLetters(this string)` (new), `TryParseJalali`, `LooksLikeJalaliDate`, `SearchCustomersAsync`, `SearchSellersAsync`, `SearchSelectableProductsAsync`, inventory token match.
 - Current -> Desired: money fields delete Persian digits, dates reject them (server throws on them), search misses ي/ی -> digits are converted as typed and on the server; search matches both letter forms.
 - Change:
   1. C#: map ۰-۹ and ٠-٩ to 0-9, ي -> ی, ك -> ک.
   2. Jalali parsing normalizes first.
-  3. People search: load the rows and filter in memory on normalized text (small lists). Product token match normalizes both sides.
-  4. `site.js`: a capture-phase `input` listener on text/search/tel inputs converts the same characters, keeping the caret, before money formatting runs.
+  3. People search: load the rows and filter in memory on normalized text (small lists). Product token match and the Sell picker matcher normalize both sides.
+  4. `site.js`: a capture-phase `input` listener on text/search/tel inputs converts the same characters, keeping the caret, before money formatting runs. Skip `type="password"` inputs and inputs whose name contains `Password` or `SecurityAnswer` (Apple ID credentials are text inputs).
   Commit: `fix: accept Persian digits and letter variants`.
 - Depends on: none.
-- Edge cases: password inputs are not converted; textareas unchanged.
+- Edge cases: passwords and security answers are never converted; textareas are unchanged.
 - Tests: Persian-digit Jalali date parses; search "علي" finds "علی"; product search with Persian IMEI digits.
 - Verify: CI green; manual: type a price and date on a Persian keyboard.
 - Done when: all three work.
@@ -571,10 +572,10 @@
 - Files: inspect: `Pages/Products/Index.cshtml.cs` (120-140, 253-271), `ProductListItemViewModel.cs`, `ProductsDataService.GetInventoryRowsAsync`; modify: those, tests; do not touch: sorting.
 - Symbols: `GetCategoryName`, `ManufacturerId`/`ModelId` filtering.
 - Current -> Desired: empty model lists (spaces in names), wrong lists for glass and Apple ID, substring matching hides Apple IDs -> real category names and id matching.
-- Change: return `SmartWatch`, `PowerBank`, `PortableStorage`, `Glass`, `AppleId`, `CameraLensProtector`; add `ManufacturerId`/`ModelId` to the row view model and filter by id. Commit: `fix(products): filter by category and model id`.
+- Change: return `SmartWatch`, `PowerBank`, `PortableStorage`, `Glass`, `AppleId`, `CameraLensProtector`; `ProductListItemViewModel` already has `ManufacturerId`/`ModelId`, but only the phone, Apple ID and generic projections in `GetInventoryRowsAsync` set them: set both in every projection (~569-587 too), then filter by id. Commit: `fix(products): filter by category and model id`.
 - Depends on: none.
 - Edge cases: "All types" shows phone models (current behaviour).
-- Tests: each type's model list; filtering Apple IDs by manufacturer.
+- Tests: each type's model list; filtering a tablet by manufacturer and model; filtering Apple IDs by manufacturer.
 - Verify: CI green.
 - Done when: every type's filters work.
 - Risk: LOW
@@ -612,7 +613,7 @@
 - Current -> Desired: "apple" and "Apple" both allowed; a failed Apple ID create leaves a manufacturer/model; a concurrent IMEI save crashes; unbounded fields -> case-insensitive checks, one save, a field error, bounded input.
 - Change: compare names with `OrdinalIgnoreCase`; in Apple ID creation, look up case-insensitively and add missing lookups in the same save as the product; catch `DbUpdateException` when saving a phone and return the IMEI field error; `NationalId` `[RegularExpression("^[0-9]{10}$")]`, `Email` `[StringLength(256)]`. Commit: `fix(catalog): dedupe lookups and validate input`.
 - Depends on: Step 31 (digits), Step 12.
-- Edge cases: the shop's placeholder national id still passes.
+- Edge cases: the shop's placeholder national id still passes; the rule also applies on edit, so an old non-matching record must be corrected on its next edit.
 - Tests: duplicate case variants refused; failed Apple ID leaves no lookup rows.
 - Verify: CI green; stage check: all Stage 9 commits green.
 - Done when: each case holds.
@@ -626,7 +627,7 @@
 - Symbols: `cmd_rollback`, `restore_backup_file`, `lookup_checksum`, launcher install.
 - Current -> Desired: rollback overwrites the live database; a missing checksum entry skips verification; `--archive` installs unverified; `-journal` is ignored; rollback keeps the new launcher -> the live database is saved first, verification is required, journals handled, launcher restored.
 - Change:
-  1. Rollback, after stopping the service and before restoring: run the current version's `--backup-database`; if that fails, copy `MobileShop.db` (and `-wal`/`-journal`) to `pre-rollback-<UTC>.db`; print the path; abort if both fail.
+  1. Rollback, after stopping the service and before restoring: run the current version's `--backup-database`; if that fails, copy `MobileShop.db` (and `-wal`/`-journal`) to `pre-rollback-<UTC>.db`; print the path; abort if both fail. Do not assign it to `INST_LAST_BACKUP`, so rollback still restores the pre-upgrade backup.
   2. Downloaded `install.sh`: die when the checksums file or its entry is missing.
   3. `--archive` without `--sha256` or a listed checksum dies unless `--allow-unverified` is given (add it to usage).
   4. Restore removes `-journal` too; adopt refuses a non-empty `-journal`.
@@ -739,7 +740,7 @@
 - Files: inspect/modify: `Pages/Products/Details.cshtml.cs` (~24-28), `Pages/Index.cshtml` (~160), `Index.cshtml.cs` (~185), `Pages/Products/Index.cshtml.cs` (~153-163), `ProductsDataService.SoftDeleteProductsAsync`; tests.
 - Symbols: `SuccessMessage`, `ErrorMessage` (new TempData), `ToGroupedDigits`.
 - Current -> Desired: failures shown as success, "Toman … Toman", cable length without "m", delete count guessed -> correct.
-- Change: add an `ErrorMessage` alert for failures; use `ToGroupedDigits()` after the "(Toman)" label; append " m"; return the deleted count from the service and use it. Commit: `fix(web): messages and units`.
+- Change: add an `ErrorMessage` alert for failures; use `ToGroupedDigits()` after the "(Toman)" label; append " m"; put the deleted count in the `ServiceResult.Message` returned by `SoftDeleteProductsAsync` and show that message (no signature change). Commit: `fix(web): messages and units`.
 - Depends on: Step 40.
 - Edge cases: deleting nothing shows the error.
 - Tests: page-model tests for both messages.
@@ -775,7 +776,7 @@
 - Confidence: HIGH
 
 ## [ ] Step 47 — Small structure fixes (MS-037)
-- Files: inspect/modify: `MobileShop.Services/Logging/Settings/DistributionCalculator.cs` (move to `Reports/`), `Logging/Configuration/LoggingsConfiguration.cs`, `ServiceCollectionExtensions.cs`; tests' usings.
+- Files: inspect/modify: move `MobileShop.Services/Logging/Settings/DistributionCalculator.cs` (it also declares `DistributionRow`) to `MobileShop.Services/Reports/`; add `global using MobileShop.Services.Reports;` to the `GlobalUsings.cs` of `MobileShop.Services`, `MobileShop.Web` and `MobileShop.Tests`; `Logging/Configuration/LoggingsConfiguration.cs`; do not touch: the `Logging.Settings` usings (`AppLoggingSettings` stays there).
 - Symbols: `DistributionCalculator` namespace, Serilog registration.
 - Current -> Desired: calculator lives under logging; the logger is never flushed -> moved; host-managed Serilog.
 - Change: move the file and namespace to `MobileShop.Services.Reports`; change `builder.Logging.AddSerilog(logger)` to `builder.Logging.AddSerilog(logger, dispose: true)` (line 44). Keep the suppressed migration warning. Commit: `refactor: move calculator and dispose logger`.
@@ -788,10 +789,10 @@
 - Confidence: MEDIUM
 
 ## [ ] Step 48 — Login casing and URL encoding (MS-039)
-- Files: inspect/modify: `Pages/Account/Login.cshtml.cs` (~38), `Pages/Products/CreatePhone.cshtml` (~388, ~411); tests.
-- Symbols: the cookie claims, the fetch query strings.
+- Files: inspect/modify: `IAccountDataService.cs`, `AccountDataService.cs`, `DataServices/Api/ApiAccountDataService.cs`, `Pages/Account/Login.cshtml.cs` (~38), `MobileShop.Tests/Services/DataServices/Dal/AccountDataServiceTests.cs`, `Pages/Products/CreatePhone.cshtml` (~388, ~411).
+- Symbols: `ValidateCredentialsAsync`, the cookie claims, the fetch query strings.
 - Current -> Desired: claims keep the typed casing; ids are put in URLs raw -> stored username in claims; `encodeURIComponent`.
-- Change: use the database username returned by validation; wrap both ids. Commit: `fix(web): canonical username and encoded ids`.
+- Change: `ValidateCredentialsAsync` returns `Task<string?>` (the stored username, or null when invalid); the Login page uses it for the claims; wrap both ids in `encodeURIComponent`. Commit: `fix(web): canonical username and encoded ids`.
 - Depends on: Step 42.
 - Edge cases: none.
 - Tests: login claim uses stored casing.
